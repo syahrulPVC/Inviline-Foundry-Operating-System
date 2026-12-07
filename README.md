@@ -41,6 +41,24 @@ npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
   Website Inviline (marketplace) dan Behance, Instagram, Pinterest (showcase), plus kanal custom;
   masing-masing punya status, tanggal jadwal/tayang, URL, SKU, catatan.
 
+## Tema UI — Dark Metal
+
+Token warna didefinisikan di `src/index.css` (`@theme`) dan dipakai sebagai utilitas Tailwind:
+
+| Token | Peran |
+|---|---|
+| `forge` · `canvas` · `field` · `panel` · `panel-2` · `steel(-2..4)` | Lapisan permukaan gunmetal (gelap → terang) |
+| `line-soft` · `line` · `line-strong` · `line-bright` | Border baja |
+| `ink` · `ink-2` · `ink-3` · `ink-4` | Teks; semuanya ≥ 4.5:1 di atas `panel` |
+| `chrome` / `chrome-hover` | Status aktif/terpilih (teks `forge` di atasnya) |
+| `paper` | Pelat specimen terang untuk uji keterbacaan |
+| `lime-400` | Aksen Inviline (CTA, indikator aktif, fokus keyboard) |
+
+Status semantik memakai tint transparan (`bg-rose-500/10 text-rose-300`), tidak mengandalkan warna saja
+(selalu ada label teks). Font UI dibundel lokal (`@fontsource-variable`): Space Grotesk (judul),
+Inter (isi), JetBrains Mono (data/kode). Gaya dasar global: `cursor-pointer` untuk elemen interaktif,
+transisi 180 ms, cincin fokus lime, `color-scheme: dark`, dan `prefers-reduced-motion` dihormati.
+
 ## Struktur
 
 ```

@@ -85,7 +85,7 @@ export default function StyleForm({ initial, onSubmit, onCancel, submitLabel, co
       {!compact && (
         <div className="flex flex-wrap gap-1">
           {styleStandards.presetStyles.map((p) => (
-            <button key={p} type="button" onClick={() => applyPreset(p)} className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600 hover:bg-zinc-200">
+            <button key={p} type="button" onClick={() => applyPreset(p)} className="rounded-full bg-steel px-2 py-0.5 text-[11px] text-ink-2 hover:bg-steel-2">
               {p}
             </button>
           ))}
@@ -93,10 +93,10 @@ export default function StyleForm({ initial, onSubmit, onCancel, submitLabel, co
       )}
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={v.italic} onChange={(e) => set({ italic: e.target.checked })} className="accent-zinc-900" /> {t('style.italic')}
+          <input type="checkbox" checked={v.italic} onChange={(e) => set({ italic: e.target.checked })} className="accent-lime-400" /> {t('style.italic')}
         </label>
         <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={v.is_variable} onChange={(e) => set({ is_variable: e.target.checked })} className="accent-zinc-900" /> {t('style.variable')}
+          <input type="checkbox" checked={v.is_variable} onChange={(e) => set({ is_variable: e.target.checked })} className="accent-lime-400" /> {t('style.variable')}
         </label>
         <div className="ml-auto flex gap-2">
           {onCancel && (

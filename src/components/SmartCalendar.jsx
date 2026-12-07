@@ -7,11 +7,11 @@ import { Card, HealthBadge, StageBadge, Button, cx } from './ui.jsx';
 import { inputCls } from './Dialog.jsx';
 
 export const EVENT_META = {
-  target_launch_date: { icon: Rocket, cls: 'bg-zinc-900 text-white' },
-  qc_pass_date: { icon: ShieldCheck, cls: 'bg-emerald-100 text-emerald-800' },
-  update_date: { icon: RefreshCw, cls: 'bg-sky-100 text-sky-800' },
-  channel_scheduled: { icon: Store, cls: 'bg-violet-100 text-violet-800' },
-  channel_live: { icon: CircleCheck, cls: 'bg-lime-200 text-lime-900' },
+  target_launch_date: { icon: Rocket, cls: 'bg-chrome text-forge' },
+  qc_pass_date: { icon: ShieldCheck, cls: 'bg-emerald-500/15 text-emerald-200' },
+  update_date: { icon: RefreshCw, cls: 'bg-sky-500/15 text-sky-200' },
+  channel_scheduled: { icon: Store, cls: 'bg-violet-500/15 text-violet-200' },
+  channel_live: { icon: CircleCheck, cls: 'bg-lime-400/25 text-lime-100' },
 };
 
 function monthGrid(year, month) {
@@ -81,7 +81,7 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
         }
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap gap-1.5 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex flex-wrap gap-1.5 border-b border-line-soft px-4 py-2.5">
           {Object.entries(EVENT_META).map(([k, m]) => (
             <button
               key={k}
@@ -92,13 +92,13 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
                   return n;
                 })
               }
-              className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium', kinds.has(k) ? m.cls : 'bg-zinc-100 text-zinc-400 line-through')}
+              className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium', kinds.has(k) ? m.cls : 'bg-steel text-ink-4 line-through')}
             >
               <m.icon className="size-3" /> {t(`schedule.${k}`)}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-7 border-b border-zinc-100 bg-zinc-50 text-center text-[11px] font-medium text-zinc-500">
+        <div className="grid grid-cols-7 border-b border-line-soft bg-panel-2 text-center text-[11px] font-medium text-ink-3">
           {weekdays().map((w) => (
             <div key={w} className="py-1.5">
               {w}
@@ -111,9 +111,9 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
             const evs = byDate.get(iso) ?? [];
             const inMonth = d.getMonth() === cursor.m;
             return (
-              <div key={iso} className={cx('min-h-28 border-r border-b border-zinc-100 p-1.5 [&:nth-child(7n)]:border-r-0', !inMonth && 'bg-zinc-50/70')}>
-                <p className={cx('mb-1 text-right text-[11px]', iso === today ? 'font-bold text-lime-700' : inMonth ? 'text-zinc-600' : 'text-zinc-300')}>
-                  {iso === today ? <span className="rounded-full bg-lime-300 px-1.5 text-zinc-900">{d.getDate()}</span> : d.getDate()}
+              <div key={iso} className={cx('min-h-28 border-r border-b border-line-soft p-1.5 [&:nth-child(7n)]:border-r-0', !inMonth && 'bg-panel-2/70')}>
+                <p className={cx('mb-1 text-right text-[11px]', iso === today ? 'font-bold text-lime-300' : inMonth ? 'text-ink-2' : 'text-steel-4')}>
+                  {iso === today ? <span className="rounded-full bg-lime-300 px-1.5 text-ink">{d.getDate()}</span> : d.getDate()}
                 </p>
                 <div className="space-y-0.5">
                   {evs.map((e) => {
@@ -144,7 +144,7 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
           <Card
             title={t('calendar.edit_date')}
             actions={
-              <button onClick={() => setEditing(null)} className="text-zinc-400 hover:text-zinc-700" aria-label={t('common.close')}>
+              <button onClick={() => setEditing(null)} className="text-ink-4 hover:text-ink-2" aria-label={t('common.close')}>
                 <X className="size-4" />
               </button>
             }
@@ -152,7 +152,7 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
             <p className="text-sm font-semibold">
               {editing.font.tracking_code} · {editing.font.name}
             </p>
-            <p className="mb-3 text-xs text-zinc-500">
+            <p className="mb-3 text-xs text-ink-3">
               {evLabel(editing)}
               {editing.channel && ` — ${t(`schedule.${editing.kind}`)}`}
             </p>
@@ -169,28 +169,28 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
         )}
         <Card title={t('calendar.launch_board')}>
           {upcoming.length === 0 ? (
-            <p className="text-xs text-zinc-500">{t('calendar.no_launch')}</p>
+            <p className="text-xs text-ink-3">{t('calendar.no_launch')}</p>
           ) : (
             <ul className="space-y-2">
               {upcoming.map(({ font, health, days_to_launch, qc, qc_late }) => (
-                <li key={font.id} className="rounded-lg border border-zinc-200 p-2.5">
+                <li key={font.id} className="rounded-lg border border-line p-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <button onClick={() => navigate('catalog', font.id, 'schedule')} className="min-w-0 truncate text-left text-sm font-semibold hover:underline">
-                      <span className="font-mono text-[11px] text-zinc-400">{font.tracking_code}</span> {font.name}
+                      <span className="font-mono text-[11px] text-ink-4">{font.tracking_code}</span> {font.name}
                     </button>
                     <HealthBadge health={health} days={days_to_launch} />
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
                     <StageBadge status={font.stage_status} />
                     <span>
                       <Rocket className="mr-0.5 inline size-3" />
                       {fmtDate(font.schedule.target_launch_date)}
                     </span>
                     <span>
-                      QC: <b className={qc === 'PASS' ? 'text-emerald-700' : qc === 'FAIL' ? 'text-rose-700' : ''}>{qc ?? '—'}</b>
+                      QC: <b className={qc === 'PASS' ? 'text-emerald-300' : qc === 'FAIL' ? 'text-rose-300' : ''}>{qc ?? '—'}</b>
                       {font.schedule.qc_pass_date && ` · ${fmtDate(font.schedule.qc_pass_date)}`}
                     </span>
-                    {qc_late && <span className="font-semibold text-rose-600">{t('schedule.qc_late_short')}</span>}
+                    {qc_late && <span className="font-semibold text-rose-400">{t('schedule.qc_late_short')}</span>}
                   </div>
                 </li>
               ))}

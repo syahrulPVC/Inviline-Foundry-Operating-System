@@ -47,10 +47,10 @@ export default function CategorySelect({ value, onChange, className, inputClassN
           aria-label={t('category.custom_option')}
           className={cx(inputClassName ?? className, 'min-w-0')}
         />
-        <button type="button" onClick={commit} title={t('common.save')} className="rounded p-1 text-emerald-700 hover:bg-emerald-50">
+        <button type="button" onClick={commit} title={t('common.save')} className="rounded p-1 text-emerald-300 hover:bg-emerald-500/10">
           <Check className="size-3.5" />
         </button>
-        <button type="button" onClick={() => setEditing(false)} title={t('common.cancel')} className="rounded p-1 text-zinc-400 hover:bg-zinc-100">
+        <button type="button" onClick={() => setEditing(false)} title={t('common.cancel')} className="rounded p-1 text-ink-4 hover:bg-steel">
           <X className="size-3.5" />
         </button>
       </span>
