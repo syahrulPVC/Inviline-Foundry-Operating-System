@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2, RotateCcw, FileType2, Sparkles, Loader2 } from 'l
 import { useI18n } from '../../i18n/index.jsx';
 import { useStyleRuntime } from '../../hooks/useStore.js';
 import { addStyle, updateStyle, removeStyle, resetStyleToDetected } from '../../services/catalogService.js';
-import { Card, Button, QcBadge, Empty, CATEGORY_FALLBACK, cx } from '../ui.jsx';
+import { Card, Button, QcBadge, Empty, categoryFallback, cx } from '../ui.jsx';
 import StyleForm from '../StyleForm.jsx';
 import UploadXrayButton from '../UploadXrayButton.jsx';
 
@@ -80,7 +80,7 @@ function StyleRow({ font, style, sample, active, editing, onEdit, onDone, onInsp
   const { t } = useI18n();
   const { runtime, loading } = useStyleRuntime(style);
   const d = style.detected;
-  const family = runtime?.cssFamily ? `"${runtime.cssFamily}", ${CATEGORY_FALLBACK[font.category]}` : CATEGORY_FALLBACK[font.category];
+  const family = runtime?.cssFamily ? `"${runtime.cssFamily}", ${categoryFallback(font.category)}` : categoryFallback(font.category);
   const css = runtime?.cssFamily ? {} : { fontWeight: style.weight, fontStyle: style.italic ? 'italic' : 'normal' };
   const differs = d && (d.name !== style.name || d.weight !== style.weight || d.italic !== style.italic || d.width !== style.width);
 

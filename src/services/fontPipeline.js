@@ -1,3 +1,4 @@
+import { guessCategoryFromName } from '../data/categories.js';
 /**
  * fontPipeline — alur "Upload & X-Ray": job → X-Ray → (family, style) →
  * release log → update katalog → alert QC → marketing kit. Semua lewat
@@ -14,11 +15,7 @@ import { buildTechFacts, cleanVersion } from '../utils/techFacts.js';
 export const ACCEPTED_EXT = ['.otf', '.ttf', '.woff2'];
 
 function guessCategory(summary) {
-  const name = `${summary.metadata.family ?? ''} ${summary.metadata.subfamily ?? ''}`.toLowerCase();
-  if (/script|brush|hand|signature/.test(name)) return 'Script';
-  if (/grunge|rough|distress|grit/.test(name)) return 'Grunge';
-  if (/display|poster|headline/.test(name)) return 'Display';
-  return 'Sans';
+  return guessCategoryFromName(`${summary.metadata.family ?? ''} ${summary.metadata.subfamily ?? ''}`);
 }
 
 function nextStage(current, status, allStylesPass) {

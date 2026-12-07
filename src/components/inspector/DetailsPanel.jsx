@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Save, Trash2, Undo2 } from 'lucide-react';
-import { STAGE_STATUS, STYLE_CATEGORIES } from '../../data/schema.js';
+import { STAGE_STATUS } from '../../data/schema.js';
 import { updateFont } from '../../services/catalogService.js';
 import { useI18n } from '../../i18n/index.jsx';
 import { useToast } from '../Toaster.jsx';
 import { Card, Button, cx } from '../ui.jsx';
 import { Field, inputCls } from '../Dialog.jsx';
 import DeleteFontDialog from '../catalog/DeleteFontDialog.jsx';
+import CategorySelect from '../CategorySelect.jsx';
 
 const toForm = (f) => ({
   tracking_code: f.tracking_code,
@@ -80,11 +81,7 @@ export default function DetailsPanel({ font, navigate }) {
             <input value={form.current_version} onChange={(e) => set({ current_version: e.target.value })} placeholder="1.000" className={cx(inputCls, 'font-mono')} />
           </Field>
           <Field label={t('field.category')}>
-            <select value={form.category} onChange={(e) => set({ category: e.target.value })} className={inputCls}>
-              {STYLE_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+            <CategorySelect value={form.category} onChange={(category) => set({ category })} className={inputCls} />
           </Field>
           <Field label={t('field.stage')}>
             <select value={form.stage_status} onChange={(e) => set({ stage_status: e.target.value })} className={inputCls}>

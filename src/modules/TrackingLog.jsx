@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { scheduleHealth } from '../utils/schedule.js';
 import { PageHeader, Card, StageSelect, QcBadge, HealthBadge, cx, fmtBytes } from '../components/ui.jsx';
 import SmartCalendar from '../components/SmartCalendar.jsx';
+import { categoryLabel } from '../data/categories.js';
 
 export default function TrackingLog({ navigate, view }) {
   const { t } = useI18n();
@@ -102,7 +103,7 @@ function ReleaseLog({ fonts, releases, navigate }) {
                         <button onClick={() => navigate('catalog', f.id)} className="font-medium hover:underline">
                           {f.name}
                         </button>
-                        <p className="text-[11px] text-zinc-400">{f.category}</p>
+                        <p className="text-[11px] text-zinc-400">{categoryLabel(f.category, t)}</p>
                       </td>
                       <td className="max-w-48 truncate px-3 py-2.5 text-xs text-zinc-600" title={(f.styles ?? []).map((s) => s.name).join(', ')}>
                         {(f.styles ?? []).map((s) => s.name).join(', ') || '—'}

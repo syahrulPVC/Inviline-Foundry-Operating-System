@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { messages } from '../src/i18n/messages.js';
+import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
 const files = [];
@@ -33,7 +34,8 @@ const dyn = {
   channels: ['group_MARKETPLACE', 'group_SHOWCASE'],
   fstype: ['INSTALLABLE', 'RESTRICTED', 'PREVIEW_PRINT', 'EDITABLE', 'NO_SUBSETTING', 'BITMAP_ONLY'],
   lang: ['id', 'en'],
-  errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED'],
+  category: PRESET_CATEGORIES.map(categoryKey),
+  errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
 for (const [ns, keys] of Object.entries(dyn)) keys.forEach((k) => used.add(`${ns}.${k}`));
 

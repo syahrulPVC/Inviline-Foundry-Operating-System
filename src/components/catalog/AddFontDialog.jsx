@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { PencilLine, ScanLine } from 'lucide-react';
 import { useI18n } from '../../i18n/index.jsx';
-import { STAGE_STATUS, STYLE_CATEGORIES } from '../../data/schema.js';
+import { STAGE_STATUS } from '../../data/schema.js';
 import { nextTrackingCode } from '../../services/storageService.js';
 import { createFont, makeStyle } from '../../services/catalogService.js';
 import Dialog, { Field, inputCls } from '../Dialog.jsx';
 import { Button, cx } from '../ui.jsx';
 import UploadXrayButton from '../UploadXrayButton.jsx';
+import CategorySelect from '../CategorySelect.jsx';
 
 /** Tambah font: entri manual atau dari hasil upload & audit. */
 export default function AddFontDialog({ open, onClose, onCreated }) {
@@ -99,11 +100,7 @@ export default function AddFontDialog({ open, onClose, onCreated }) {
             <input value={val.name} onChange={(e) => set({ name: e.target.value })} className={inputCls} required autoFocus />
           </Field>
           <Field label={t('field.category')}>
-            <select value={val.category} onChange={(e) => set({ category: e.target.value })} className={inputCls}>
-              {STYLE_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+            <CategorySelect value={val.category} onChange={(category) => set({ category })} className={inputCls} />
           </Field>
           <Field label={t('field.stage')}>
             <select value={val.stage_status} onChange={(e) => set({ stage_status: e.target.value })} className={inputCls}>

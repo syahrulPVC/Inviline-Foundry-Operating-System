@@ -165,6 +165,7 @@ Sumber, berurutan: nameID 17 → 2 (subfamily), nameID 4 (full name, sisa setela
 ### Pencocokan file → katalog (pipeline)
 
 1. Family: target eksplisit (`targetFontId`), lalu `family_name`/`name` yang sama (case-insensitive); tidak ada → font baru dengan kode tracking berikutnya.
+   Kategori font baru ditebak dari nama family/subfamily lewat `guessCategoryFromName()` di `src/data/categories.js` (Monospace, Blackletter, Slab Serif, Brush, Handwritten, Script, Grunge, Decorative, Sans, Serif, Display; default Sans). Kategori bukan bagian `summary` X-Ray, sehingga tidak memengaruhi PASS/FAIL maupun `XRAY_ENGINE_VERSION`.
 2. Style: target eksplisit (`targetStyleId`) → PostScript name sama → nama style sama; tidak ada → style baru.
 3. Style dengan `source = 'MANUAL'` (override pengguna) **tidak** diubah nama/atributnya oleh upload berikutnya; `detected` selalu diperbarui sehingga bisa dikembalikan ("Kembalikan ke hasil deteksi").
 4. Saat **semua** style ber-file PASS dan `schedule.qc_pass_date` kosong → diisi tanggal hari ini.

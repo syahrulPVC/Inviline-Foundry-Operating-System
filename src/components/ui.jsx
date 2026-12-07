@@ -31,7 +31,19 @@ export const CATEGORY_FALLBACK = {
   Script: '"Brush Script MT", "Segoe Script", "Snell Roundhand", cursive',
   Grunge: '"Rockwell Extra Bold", "Courier New", fantasy',
   Sans: 'ui-sans-serif, system-ui, "Helvetica Neue", Arial, sans-serif',
+  Serif: 'ui-serif, Georgia, "Times New Roman", serif',
+  'Slab Serif': '"Rockwell", "Roboto Slab", "Courier New", serif',
+  Brush: '"Brush Script MT", "Segoe Script", cursive',
+  Handwritten: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive',
+  Blackletter: '"Old English Text MT", "UnifrakturMaguntia", "Engravers MT", fantasy',
+  Monospace: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
+  Decorative: '"Papyrus", "Copperplate", "Rockwell Extra Bold", fantasy',
 };
+
+/** Font sistem pengganti untuk preview; kategori kustom memakai fallback Sans. */
+export function categoryFallback(category) {
+  return CATEGORY_FALLBACK[category] ?? CATEGORY_FALLBACK.Sans;
+}
 
 export function cx(...a) {
   return a.filter(Boolean).join(' ');

@@ -9,7 +9,7 @@
  * Bentuk record seragam: { id, created_at, updated_at, ...fields }.
  */
 import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
-import { migrateData } from '../data/migrations.js';
+import { migrateData, normalizeFont } from '../data/migrations.js';
 
 const PREFIX = 'inviline.v1.';
 const META_KEY = `${PREFIX}__meta`;
@@ -240,7 +240,9 @@ export const storage = {
     }
     // Backup lama (mis. v1) dinaikkan ke skema terbaru sebelum disimpan.
     const fromVersion = parsed.schema_version ?? 1;
-    const data = fromVersion < SCHEMA_VERSION ? migrateData(parsed.data, fromVersion) : parsed.data;
+    const raw = fromVersion < SCHEMA_VERSION ? migrateData(parsed.data, fromVersion) : parsed.data;
+    // Rapikan record font (idempoten): kategori, jadwal, kanal, style yang hilang/salah bentuk.
+    const data = Array.isArray(raw.fonts) ? { ...raw, fonts: raw.fonts.map((f) => normalizeFont(f, raw.font_releases_and_xray ?? [])) } : raw;
     const summary = {};
     for (const entity of ENTITY_NAMES) {
       const incoming = Array.isArray(data[entity]) ? data[entity] : [];
