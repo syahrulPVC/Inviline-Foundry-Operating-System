@@ -12,7 +12,7 @@ export function ToastProvider({ children }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
   }, []);
   const icons = { success: CheckCircle2, error: AlertTriangle, info: Info };
-  const tones = { success: 'border-emerald-300 bg-emerald-50 text-emerald-900', error: 'border-rose-300 bg-rose-50 text-rose-900', info: 'border-zinc-300 bg-white text-zinc-800' };
+  const tones = { success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100', error: 'border-rose-500/40 bg-rose-500/10 text-rose-100', info: 'border-line-strong bg-panel text-ink' };
   return (
     <ToastCtx.Provider value={push}>
       {children}

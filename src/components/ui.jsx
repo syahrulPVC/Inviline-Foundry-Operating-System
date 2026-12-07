@@ -2,28 +2,28 @@ import { STAGE_STATUS } from '../data/schema.js';
 import { useI18n } from '../i18n/index.jsx';
 
 export const STAGE_META = {
-  DRAFT: { cls: 'bg-zinc-100 text-zinc-700 ring-zinc-300', dot: 'bg-zinc-400' },
-  QC_PASSED: { cls: 'bg-sky-50 text-sky-700 ring-sky-200', dot: 'bg-sky-500' },
-  NEEDS_FIX: { cls: 'bg-rose-50 text-rose-700 ring-rose-200', dot: 'bg-rose-500' },
-  READY_FOR_MARKETING: { cls: 'bg-amber-50 text-amber-800 ring-amber-200', dot: 'bg-amber-500' },
-  PUBLISHED: { cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+  DRAFT: { cls: 'bg-steel text-ink-2 ring-line-strong', dot: 'bg-steel-4' },
+  QC_PASSED: { cls: 'bg-sky-500/10 text-sky-300 ring-sky-500/30', dot: 'bg-sky-500' },
+  NEEDS_FIX: { cls: 'bg-rose-500/10 text-rose-300 ring-rose-500/30', dot: 'bg-rose-500' },
+  READY_FOR_MARKETING: { cls: 'bg-amber-500/10 text-amber-200 ring-amber-500/30', dot: 'bg-amber-500' },
+  PUBLISHED: { cls: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30', dot: 'bg-emerald-500' },
 };
 
 export const HEALTH_META = {
-  LAUNCHED: 'bg-emerald-100 text-emerald-800',
+  LAUNCHED: 'bg-emerald-500/15 text-emerald-200',
   OVERDUE: 'bg-rose-600 text-white',
-  BLOCKED: 'bg-rose-100 text-rose-800',
-  AT_RISK: 'bg-amber-100 text-amber-800',
-  ON_TRACK: 'bg-sky-100 text-sky-800',
-  NO_DATE: 'bg-zinc-100 text-zinc-500',
+  BLOCKED: 'bg-rose-500/15 text-rose-200',
+  AT_RISK: 'bg-amber-500/15 text-amber-200',
+  ON_TRACK: 'bg-sky-500/15 text-sky-200',
+  NO_DATE: 'bg-steel text-ink-3',
 };
 
 export const CHANNEL_STATUS_META = {
-  NOT_STARTED: 'bg-zinc-100 text-zinc-600',
-  IN_PROGRESS: 'bg-sky-100 text-sky-800',
-  SCHEDULED: 'bg-violet-100 text-violet-800',
-  LIVE: 'bg-emerald-100 text-emerald-800',
-  PAUSED: 'bg-amber-100 text-amber-800',
+  NOT_STARTED: 'bg-steel text-ink-2',
+  IN_PROGRESS: 'bg-sky-500/15 text-sky-200',
+  SCHEDULED: 'bg-violet-500/15 text-violet-200',
+  LIVE: 'bg-emerald-500/15 text-emerald-200',
+  PAUSED: 'bg-amber-500/15 text-amber-200',
 };
 
 export const CATEGORY_FALLBACK = {
@@ -66,7 +66,7 @@ export function StageSelect({ value, onChange, className }) {
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={cx('rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs font-medium', className)}
+      className={cx('rounded-md border border-line-strong bg-panel px-2 py-1 text-xs font-medium', className)}
     >
       {STAGE_STATUS.map((s) => (
         <option key={s} value={s}>
@@ -91,18 +91,18 @@ export function QcBadge({ status }) {
   const map = {
     PASS: 'bg-emerald-600 text-white',
     FAIL: 'bg-rose-600 text-white',
-    PENDING: 'bg-zinc-200 text-zinc-600',
+    PENDING: 'bg-steel-2 text-ink-2',
   };
   return <span className={cx('rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider', map[status] ?? map.PENDING)}>{status ?? 'PENDING'}</span>;
 }
 
 export function Card({ title, icon: Icon, actions, children, className, bodyClassName }) {
   return (
-    <section className={cx('rounded-xl border border-zinc-200 bg-white shadow-sm', className)}>
+    <section className={cx('metal-panel min-w-0 rounded-xl border border-line bg-panel', className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-800">
-            {Icon && <Icon className="size-4 text-zinc-400" />}
+        <header className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-3">
+          <h3 className="flex min-w-0 items-center gap-2 font-display text-sm font-semibold tracking-tight text-ink">
+            {Icon && <Icon className="size-4 shrink-0 text-ink-3" aria-hidden="true" />}
             {title}
           </h3>
           {actions}
@@ -115,17 +115,17 @@ export function Card({ title, icon: Icon, actions, children, className, bodyClas
 
 export function Button({ variant = 'secondary', size = 'md', className, children, ...props }) {
   const variants = {
-    primary: 'bg-zinc-900 text-white hover:bg-zinc-800 disabled:bg-zinc-400',
-    accent: 'bg-lime-400 text-zinc-950 hover:bg-lime-300 disabled:opacity-50',
-    secondary: 'bg-white text-zinc-700 ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50 disabled:opacity-50',
-    ghost: 'text-zinc-600 hover:bg-zinc-100 disabled:opacity-50',
-    danger: 'bg-white text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50',
+    primary: 'bg-chrome text-forge hover:bg-chrome-hover disabled:bg-steel-4',
+    accent: 'bg-lime-400 text-forge hover:bg-lime-300 disabled:opacity-50',
+    secondary: 'bg-steel text-ink-2 ring-1 ring-inset ring-line-strong shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] hover:bg-steel-2 hover:text-ink disabled:opacity-50',
+    ghost: 'text-ink-2 hover:bg-steel hover:text-ink disabled:opacity-50',
+    danger: 'bg-steel text-rose-300 ring-1 ring-inset ring-rose-500/30 hover:bg-rose-500/15',
   };
   const sizes = { sm: 'h-7 px-2.5 text-xs gap-1.5', md: 'h-9 px-3.5 text-sm gap-2' };
   return (
     <button
       type="button"
-      className={cx('inline-flex items-center justify-center rounded-lg font-medium transition-colors disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
+      className={cx('inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors duration-200 disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
       {...props}
     >
       {children}
@@ -136,11 +136,11 @@ export function Button({ variant = 'secondary', size = 'md', className, children
 export function PageHeader({ index, title, subtitle, actions }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 bg-white px-8 py-5">
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line bg-linear-to-b from-panel to-canvas px-8 py-5">
       <div>
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400">{t('common.module', { n: index })}</p>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
+        <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-4"><span className="h-px w-5 bg-lime-400" aria-hidden="true" />{t('common.module', { n: index })}</p>
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-ink-3">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -149,26 +149,26 @@ export function PageHeader({ index, title, subtitle, actions }) {
 
 export function PhaseBadge({ phase }) {
   const { t } = useI18n();
-  return <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-700">{t('common.phase', { n: phase })}</span>;
+  return <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-300">{t('common.phase', { n: phase })}</span>;
 }
 
 export function Empty({ icon: Icon, title, children }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-10 text-center">
-      {Icon && <Icon className="mb-3 size-8 text-zinc-300" />}
-      <p className="text-sm font-medium text-zinc-700">{title}</p>
-      {children && <div className="mt-1 max-w-md text-xs text-zinc-500">{children}</div>}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-panel-2/50 px-6 py-10 text-center">
+      {Icon && <Icon className="mb-3 size-8 text-steel-4" />}
+      <p className="text-sm font-medium text-ink-2">{title}</p>
+      {children && <div className="mt-1 max-w-md text-xs text-ink-3">{children}</div>}
     </div>
   );
 }
 
 export function Stat({ label, value, hint, tone = 'zinc' }) {
-  const tones = { zinc: 'text-zinc-900', rose: 'text-rose-600', emerald: 'text-emerald-600', amber: 'text-amber-600', sky: 'text-sky-600' };
+  const tones = { zinc: 'text-ink', rose: 'text-rose-400', emerald: 'text-emerald-400', amber: 'text-amber-400', sky: 'text-sky-400' };
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-medium text-zinc-500">{label}</p>
-      <p className={cx('mt-1 text-2xl font-semibold tabular-nums tracking-tight', tones[tone])}>{value}</p>
-      {hint && <p className="mt-1 text-[11px] text-zinc-400">{hint}</p>}
+    <div className="metal-panel min-w-0 rounded-xl border border-line bg-panel p-4">
+      <p className="text-xs font-medium text-ink-3">{label}</p>
+      <p className={cx('mt-1 font-display text-3xl font-semibold tabular-nums tracking-tight', tones[tone])}>{value}</p>
+      {hint && <p className="mt-1 text-[11px] text-ink-4">{hint}</p>}
     </div>
   );
 }

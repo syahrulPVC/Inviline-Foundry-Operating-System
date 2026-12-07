@@ -63,13 +63,14 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
     fontFeatureSettings: featureSettings || 'normal',
   };
 
-  const fg = dark ? 'text-zinc-50' : 'text-zinc-900';
-  const bg = dark ? 'bg-zinc-950' : 'bg-white';
+  // Pelat gelap (forge) atau kertas terang (paper) — dua kondisi uji keterbacaan specimen.
+  const fg = dark ? 'text-ink' : 'text-forge';
+  const bg = dark ? 'bg-forge' : 'bg-paper';
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
       <Card bodyClassName="p-0" className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
           <div className="flex gap-1">
             {Object.entries(CONTEXTS).map(([id, c]) => (
               <button
@@ -77,14 +78,14 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
                 onClick={() => switchContext(id)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium',
-                  context === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100',
+                  context === id ? 'bg-chrome text-forge' : 'text-ink-2 hover:bg-steel',
                 )}
               >
                 <c.icon className="size-3.5" /> {t(`specimen.ctx_${id}`)}
               </button>
             ))}
           </div>
-          <button onClick={() => setDark((d) => !d)} className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100">
+          <button onClick={() => setDark((d) => !d)} className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-steel">
             {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
             {dark ? t('specimen.light') : t('specimen.dark')}
           </button>
@@ -105,7 +106,7 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
           )}
           {context === 'badge' && (
             <div className="grid min-h-[420px] place-items-center p-10">
-              <div className={cx('grid aspect-square w-[340px] max-w-full place-items-center rounded-full border-4 p-8 text-center', dark ? 'border-lime-400' : 'border-zinc-900')}>
+              <div className={cx('grid aspect-square w-[340px] max-w-full place-items-center rounded-full border-4 p-8 text-center', dark ? 'border-lime-400' : 'border-forge')}>
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.35em] opacity-60">Est. 2026</p>
                   <p style={style} className="my-2 break-words">
@@ -135,18 +136,18 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
       <Card title={t('specimen.controls')}>
         <div className="space-y-4 text-xs">
           <label className="block">
-            <span className="font-medium text-zinc-600">{t('specimen.free_text')}</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className="mt-1 w-full rounded-md border border-zinc-300 p-2 text-sm" />
+            <span className="font-medium text-ink-2">{t('specimen.free_text')}</span>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className="mt-1 w-full rounded-md border border-line-strong p-2 text-sm" />
           </label>
           <Slider label={t('specimen.size')} value={size} min={8} max={240} step={1} unit="px" onChange={setSize} />
           <Slider label={t('specimen.tracking')} value={tracking} min={-0.1} max={0.5} step={0.005} unit="em" onChange={setTracking} />
           <Slider label={t('specimen.leading')} value={leading} min={0.7} max={2.5} step={0.05} onChange={setLeading} />
-          <button onClick={() => switchContext(context)} className="flex items-center gap-1 text-zinc-500 hover:text-zinc-900">
+          <button onClick={() => switchContext(context)} className="flex items-center gap-1 text-ink-3 hover:text-ink">
             <RotateCcw className="size-3" /> {t('specimen.reset_preset', { name: t(`specimen.ctx_${context}`) })}
           </button>
 
-          <div className="border-t border-zinc-100 pt-3">
-            <p className="font-medium text-zinc-600">{t('specimen.ot_features')}</p>
+          <div className="border-t border-line-soft pt-3">
+            <p className="font-medium text-ink-2">{t('specimen.ot_features')}</p>
             {available.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {available.map((tag) => {
@@ -166,9 +167,9 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
                       }
                       className={cx(
                         'rounded px-1.5 py-0.5 font-mono text-[11px] ring-1 ring-inset',
-                        state === true && 'bg-lime-300 text-zinc-900 ring-lime-400',
-                        state === false && 'bg-rose-50 text-rose-700 line-through ring-rose-200',
-                        state === undefined && 'bg-white text-zinc-600 ring-zinc-300',
+                        state === true && 'bg-lime-400 text-forge ring-lime-400',
+                        state === false && 'bg-rose-500/10 text-rose-300 line-through ring-rose-500/30',
+                        state === undefined && 'bg-panel text-ink-2 ring-line-strong',
                       )}
                     >
                       {tag}
@@ -177,7 +178,7 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
                 })}
               </div>
             ) : (
-              <p className="mt-1 text-zinc-400">{summary ? t('specimen.no_toggle') : t('specimen.after_xray')}</p>
+              <p className="mt-1 text-ink-4">{summary ? t('specimen.no_toggle') : t('specimen.after_xray')}</p>
             )}
           </div>
         </div>
@@ -189,14 +190,14 @@ export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary
 export function Slider({ label, value, min, max, step, unit = '', onChange }) {
   return (
     <label className="block">
-      <span className="flex justify-between font-medium text-zinc-600">
+      <span className="flex justify-between font-medium text-ink-2">
         {label}
-        <span className="font-mono text-zinc-900">
+        <span className="font-mono text-ink">
           {Number(value.toFixed(3))}
           {unit}
         </span>
       </span>
-      <input type="range" value={value} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 w-full accent-zinc-900" />
+      <input type="range" value={value} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 w-full accent-lime-400" />
     </label>
   );
 }

@@ -35,15 +35,15 @@ export function LanguageSwitcher({ className }) {
   const { lang, setLang, t } = useI18n();
   return (
     <div className={cx('flex items-center gap-2', className)} role="group" aria-label={t('lang.label')}>
-      <Languages className="size-3.5 text-zinc-500" />
-      <div className="flex rounded-md bg-zinc-900 p-0.5 ring-1 ring-zinc-800">
+      <Languages className="size-3.5 text-ink-4" aria-hidden="true" />
+      <div className="flex rounded-md bg-panel p-0.5 ring-1 ring-line">
         {LANGS.map((l) => (
           <button
             key={l}
             onClick={() => setLang(l)}
             aria-pressed={lang === l}
             title={t(`lang.${l}`)}
-            className={cx('rounded px-2 py-0.5 font-mono text-[11px] font-semibold uppercase', lang === l ? 'bg-lime-400 text-zinc-950' : 'text-zinc-400 hover:text-white')}
+            className={cx('rounded px-2.5 py-1 font-mono text-[11px] font-semibold uppercase', lang === l ? 'bg-lime-400 text-forge' : 'text-ink-3 hover:bg-steel hover:text-ink')}
           >
             {l}
           </button>
@@ -101,12 +101,12 @@ function Shell() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-64 shrink-0 flex-col bg-zinc-950 text-zinc-300">
+      <aside className="brushed-steel flex w-64 shrink-0 flex-col border-r border-line text-ink-2">
         <div className="flex items-center gap-3 px-5 pt-6 pb-4">
-          <div className="grid size-9 place-items-center rounded-lg bg-lime-400 font-black text-zinc-950">In</div>
+          <div className="grid size-9 place-items-center rounded-lg bg-lime-400 font-display font-bold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_0_0_1px_rgb(163_230_53/0.35)]">In</div>
           <div>
-            <p className="text-sm font-semibold tracking-tight text-white">Inviline</p>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">Foundry OS · v0.2</p>
+            <p className="font-display text-sm font-semibold tracking-tight text-ink">Inviline</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-4">Foundry OS · v0.3</p>
           </div>
         </div>
         <LanguageSwitcher className="px-5 pb-4" />
@@ -116,32 +116,35 @@ function Shell() {
               key={id}
               onClick={() => navigate(id)}
               className={cx(
-                'group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] transition-colors',
-                mod === id ? 'bg-zinc-800 text-white' : 'hover:bg-zinc-900 hover:text-white',
+                'group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px]',
+                mod === id
+                  ? 'bg-steel text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ring-1 ring-line-strong before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-lime-400'
+                  : 'hover:bg-panel hover:text-ink',
               )}
+              aria-current={mod === id ? 'page' : undefined}
             >
-              <span className={cx('font-mono text-[10px]', mod === id ? 'text-lime-400' : 'text-zinc-600')}>{n}</span>
-              <Icon className={cx('size-4 shrink-0', mod === id ? 'text-lime-400' : 'text-zinc-500 group-hover:text-zinc-300')} />
+              <span className={cx('font-mono text-[10px]', mod === id ? 'text-lime-400' : 'text-ink-4')}>{n}</span>
+              <Icon className={cx('size-4 shrink-0', mod === id ? 'text-lime-400' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
               <span className="flex-1 leading-tight">{t(`nav.${id}`)}</span>
-              {id === 'notes' && openAlerts > 0 && <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-semibold text-white">{openAlerts}</span>}
+              {id === 'notes' && openAlerts > 0 && <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-semibold text-white tabular-nums">{openAlerts}</span>}
             </button>
           ))}
         </nav>
-        <div className="space-y-1 border-t border-zinc-800 p-3">
-          <p className="px-2 pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-600">{t('backup.section')}</p>
-          <button onClick={() => storage.downloadBackup()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-zinc-900 hover:text-white">
+        <div className="space-y-1 border-t border-line p-3">
+          <p className="px-2 pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-4">{t('backup.section')}</p>
+          <button onClick={() => storage.downloadBackup()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-panel hover:text-ink">
             <Download className="size-3.5" /> {t('backup.export')}
           </button>
-          <button onClick={() => importRef.current?.click()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-zinc-900 hover:text-white">
+          <button onClick={() => importRef.current?.click()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-panel hover:text-ink">
             <Upload className="size-3.5" /> {t('backup.import')}
           </button>
-          <button onClick={onReset} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-zinc-500 hover:bg-zinc-900 hover:text-rose-300">
+          <button onClick={onReset} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-ink-3 hover:bg-rose-500/10 hover:text-rose-300">
             <RotateCcw className="size-3.5" /> {t('backup.reset')}
           </button>
           <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={(e) => onImport(e.target.files[0])} />
         </div>
       </aside>
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Active fontId={fontId && fontId !== '-' ? fontId : null} view={view} navigate={navigate} />
       </main>
     </div>

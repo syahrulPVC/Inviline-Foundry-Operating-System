@@ -1,18 +1,158 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
+/*
+ * Tema Dark Metal — Inviline Foundry OS
+ * Permukaan gunmetal berlapis (forge → canvas → panel → steel), border baja,
+ * teks "ink" berkontras tinggi (≥ 4.5:1 di semua permukaan), krom untuk status
+ * aktif, dan lime Inviline sebagai aksen tunggal. Token dipakai sebagai utilitas
+ * Tailwind: bg-panel, text-ink-3, border-line, bg-chrome, dst.
+ */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Lapisan permukaan (gelap → terang) */
+  --color-forge: #0a0c0f; /* sidebar, pelat specimen gelap */
+  --color-canvas: #101317; /* latar aplikasi */
+  --color-field: #0d1013; /* input (terbenam) */
+  --color-panel: #161a1f; /* kartu */
+  --color-panel-2: #1b2026; /* area inset, header tabel */
+  --color-steel: #232930; /* chip, kontrol terangkat */
+  --color-steel-2: #2b3239;
+  --color-steel-3: #353d46;
+  --color-steel-4: #4a535e;
+
+  /* Border metalik */
+  --color-line-soft: #20262d;
+  --color-line: #2c333b;
+  --color-line-strong: #3a424c;
+  --color-line-bright: #56606c;
+
+  /* Teks */
+  --color-ink: #e6eaee;
+  --color-ink-2: #c2c9d1;
+  --color-ink-3: #97a1ac;
+  --color-ink-4: #8a949f;
+
+  /* Krom (status aktif/terpilih) & kertas (preview specimen terang) */
+  --color-chrome: #d5dbe1;
+  --color-chrome-hover: #e8ecef;
+  --color-paper: #eceef0;
 }
 
-html, body, #root { height: 100%; }
-body { @apply bg-zinc-100 text-zinc-900 antialiased; }
+@layer base {
+  :root {
+    color-scheme: dark; /* date picker, scrollbar, popup select ikut gelap */
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    overflow-x: hidden;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
 
+  /* Interaksi: pointer, transisi 150–200ms, fokus keyboard terlihat */
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  [role='tab'],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='range']:not(:disabled),
+  input[type='color'],
+  label:has(> input[type='checkbox']),
+  ::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+  a,
+  button,
+  select,
+  input,
+  textarea,
+  [role='tab'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, outline-color;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lime-400);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+  ::placeholder {
+    color: var(--color-ink-4);
+    opacity: 1;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-lime-400) 35%, transparent);
+    color: var(--color-ink);
+  }
+  option,
+  optgroup {
+    background-color: var(--color-panel);
+    color: var(--color-ink);
+  }
+  ::-webkit-calendar-picker-indicator {
+    filter: invert(0.85);
+  }
+
+  /* Scrollbar baja */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-steel-3) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Kartu logam: gradasi tipis + kilau tepi atas */
+  .metal-panel {
+    background-image: linear-gradient(180deg, #191d23 0%, var(--color-panel) 60%);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.045),
+      0 1px 2px 0 rgb(0 0 0 / 0.45);
+  }
+  /* Sidebar baja tergosok */
+  .brushed-steel {
+    background-color: var(--color-forge);
+    background-image:
+      linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%),
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 3px);
+  }
+}
+
+/* Pola papan catur untuk sel glyph & pasangan huruf (versi gelap) */
 .checker {
-  background-image: linear-gradient(45deg, #f4f4f5 25%, transparent 25%),
-    linear-gradient(-45deg, #f4f4f5 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #f4f4f5 75%),
-    linear-gradient(-45deg, transparent 75%, #f4f4f5 75%);
+  background-color: var(--color-panel);
+  background-image: linear-gradient(45deg, var(--color-panel-2) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--color-panel-2) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--color-panel-2) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--color-panel-2) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }

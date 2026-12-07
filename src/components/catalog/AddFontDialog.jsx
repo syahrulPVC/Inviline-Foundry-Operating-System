@@ -77,18 +77,18 @@ export default function AddFontDialog({ open, onClose, onCreated }) {
           ['manual', PencilLine, t('add.mode_manual'), t('add.mode_manual_hint')],
           ['upload', ScanLine, t('add.mode_upload'), t('add.mode_upload_hint')],
         ].map(([id, Icon, label, hint]) => (
-          <button key={id} type="button" onClick={() => setMode(id)} className={cx('rounded-lg border p-3 text-left', mode === id ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200 hover:border-zinc-400')}>
+          <button key={id} type="button" onClick={() => setMode(id)} className={cx('rounded-lg border p-3 text-left', mode === id ? 'border-chrome bg-panel-2' : 'border-line hover:border-line-bright')}>
             <p className="flex items-center gap-2 text-sm font-semibold">
               <Icon className="size-4" /> {label}
             </p>
-            <p className="mt-1 text-[11px] text-zinc-500">{hint}</p>
+            <p className="mt-1 text-[11px] text-ink-3">{hint}</p>
           </button>
         ))}
       </div>
 
       {mode === 'upload' ? (
-        <div className="rounded-lg border-2 border-dashed border-zinc-200 bg-zinc-50 p-6 text-center">
-          <p className="mb-3 text-xs text-zinc-500">{t('add.upload_explain')}</p>
+        <div className="rounded-lg border-2 border-dashed border-line bg-panel-2 p-6 text-center">
+          <p className="mb-3 text-xs text-ink-3">{t('add.upload_explain')}</p>
           <UploadXrayButton onDone={(font) => onCreated?.(font)} onReviewClose={close} />
         </div>
       ) : (
@@ -123,7 +123,7 @@ export default function AddFontDialog({ open, onClose, onCreated }) {
           <Field label={t('field.description')} className="col-span-2">
             <textarea value={val.description} onChange={(e) => set({ description: e.target.value })} rows={3} className={cx(inputCls, 'h-auto py-1.5')} />
           </Field>
-          {error && <p className="col-span-2 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+          {error && <p className="col-span-2 rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{error}</p>}
         </form>
       )}
     </Dialog>

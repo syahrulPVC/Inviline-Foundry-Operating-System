@@ -101,9 +101,9 @@ export default function DetailsPanel({ font, navigate }) {
           <Field label={t('field.description')} className="col-span-2">
             <textarea value={form.description} onChange={(e) => set({ description: e.target.value })} rows={4} className={cx(inputCls, 'h-auto py-1.5')} />
           </Field>
-          {error && <p className="col-span-2 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+          {error && <p className="col-span-2 rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{error}</p>}
           <div className="col-span-2 flex items-center justify-between gap-2">
-            <p className="text-[11px] text-zinc-400">{t('details.updated', { when: fmtDateTime(font.updated_at) })}</p>
+            <p className="text-[11px] text-ink-4">{t('details.updated', { when: fmtDateTime(font.updated_at) })}</p>
             <div className="flex gap-2">
               <Button
                 variant="ghost"
@@ -126,20 +126,20 @@ export default function DetailsPanel({ font, navigate }) {
       <div className="space-y-4">
         <Card title={t('details.summary')}>
           <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 text-xs">
-            <dt className="text-zinc-500">{t('field.styles')}</dt>
+            <dt className="text-ink-3">{t('field.styles')}</dt>
             <dd className="font-medium">{(font.styles ?? []).map((s) => s.name).join(', ') || '—'}</dd>
-            <dt className="text-zinc-500">{t('details.files')}</dt>
+            <dt className="text-ink-3">{t('details.files')}</dt>
             <dd className="font-medium">{(font.styles ?? []).filter((s) => s.binary_key).length}</dd>
-            <dt className="text-zinc-500">{t('details.channels_live')}</dt>
+            <dt className="text-ink-3">{t('details.channels_live')}</dt>
             <dd className="font-medium">
               {(font.channels ?? []).filter((c) => c.status === 'LIVE').length} / {(font.channels ?? []).length}
             </dd>
-            <dt className="text-zinc-500">{t('details.created')}</dt>
+            <dt className="text-ink-3">{t('details.created')}</dt>
             <dd className="font-medium">{fmtDateTime(font.created_at)}</dd>
           </dl>
         </Card>
-        <Card title={t('details.danger')} className="border-rose-200">
-          <p className="mb-3 text-xs text-zinc-600">{t('details.danger_hint')}</p>
+        <Card title={t('details.danger')} className="border-rose-500/30">
+          <p className="mb-3 text-xs text-ink-2">{t('details.danger_hint')}</p>
           <Button variant="danger" onClick={() => setDeleting(true)}>
             <Trash2 className="size-4" /> {t('details.delete')}
           </Button>

@@ -70,21 +70,21 @@ export default function FontCatalog({ fontId, view, navigate }) {
 
       <div className="flex min-h-0 flex-1">
         {/* --- Katalog --- */}
-        <div className="w-80 shrink-0 border-r border-zinc-200 bg-white">
-          <div className="space-y-3 border-b border-zinc-100 p-4">
+        <div className="w-80 shrink-0 border-r border-line bg-panel">
+          <div className="space-y-3 border-b border-line-soft p-4">
             <label className="relative block">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={t('catalog.search')}
-                className="h-9 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-3 pl-9 text-sm focus:border-zinc-500 focus:bg-white focus:outline-none"
+                className="h-9 w-full rounded-lg border border-line-strong bg-panel-2 pr-3 pl-9 text-sm focus:border-line-bright focus:bg-panel focus:outline-none"
               />
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className={cx('h-8 w-full rounded-md border bg-white px-2 text-xs', category === 'ALL' ? 'border-zinc-300' : 'border-zinc-900 font-medium')}
+              className={cx('h-8 w-full rounded-md border bg-panel px-2 text-xs', category === 'ALL' ? 'border-line-strong' : 'border-chrome font-medium')}
               aria-label={t('field.category')}
             >
               <option value="ALL">{t('catalog.all_categories')}</option>
@@ -106,7 +106,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
               )}
             </select>
             <div className="grid grid-cols-2 gap-2">
-              <select value={mood} onChange={(e) => setMood(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs" aria-label={t('field.mood_tags')}>
+              <select value={mood} onChange={(e) => setMood(e.target.value)} className="h-8 rounded-md border border-line-strong bg-field px-2 text-xs" aria-label={t('field.mood_tags')}>
                 <option value="ALL">{t('catalog.all_moods')}</option>
                 {allMoods.map((m) => (
                   <option key={m} value={m}>
@@ -114,7 +114,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
                   </option>
                 ))}
               </select>
-              <select value={stage} onChange={(e) => setStage(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs" aria-label={t('field.stage')}>
+              <select value={stage} onChange={(e) => setStage(e.target.value)} className="h-8 rounded-md border border-line-strong bg-field px-2 text-xs" aria-label={t('field.stage')}>
                 <option value="ALL">{t('catalog.all_stages')}</option>
                 {STAGE_STATUS.map((s) => (
                   <option key={s} value={s}>
@@ -123,13 +123,13 @@ export default function FontCatalog({ fontId, view, navigate }) {
                 ))}
               </select>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-zinc-500">
+            <div className="flex items-center justify-between text-[11px] text-ink-3">
               <span className="flex items-center gap-1">
                 <Filter className="size-3" /> {t('catalog.count', { shown: filtered.length, total: fonts.length })}
               </span>
               {anyFilter && (
                 <button
-                  className="flex items-center gap-0.5 hover:text-zinc-900"
+                  className="flex items-center gap-0.5 hover:text-ink"
                   onClick={() => {
                     setQ('');
                     setCategory('ALL');
@@ -142,28 +142,28 @@ export default function FontCatalog({ fontId, view, navigate }) {
               )}
             </div>
           </div>
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-line-soft">
             {filtered.map((f) => {
               const h = scheduleHealth(f, releases);
               return (
                 <li key={f.id}>
                   <button
                     onClick={() => select(f.id)}
-                    className={cx('w-full px-4 py-3 text-left transition-colors', f.id === fontId ? 'bg-lime-50 ring-1 ring-inset ring-lime-300' : 'hover:bg-zinc-50')}
+                    className={cx('relative w-full px-4 py-3 text-left transition-colors duration-200', f.id === fontId ? 'bg-steel shadow-[inset_2px_0_0_var(--color-lime-400)]' : 'hover:bg-panel-2')}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-zinc-500">{f.tracking_code}</span>
+                      <span className="font-mono text-[11px] font-semibold text-ink-3">{f.tracking_code}</span>
                       <StageBadge status={f.stage_status} />
                     </div>
-                    <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{f.name}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">{categoryLabel(f.category, t)}</span>
+                    <p className="mt-1 truncate text-sm font-semibold text-ink">{f.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
+                      <span className="rounded bg-steel px-1.5 py-0.5 font-medium text-ink-2">{categoryLabel(f.category, t)}</span>
                       <span className="flex items-center gap-0.5" title={(f.styles ?? []).map((s) => s.name).join(', ')}>
                         <Layers className="size-3" /> {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
                       </span>
                       {f.current_version && <span>v{f.current_version}</span>}
                       {f.has_binary && (
-                        <span className="flex items-center gap-0.5 text-emerald-600">
+                        <span className="flex items-center gap-0.5 text-emerald-400">
                           <FileType2 className="size-3" /> {t('catalog.file')}
                         </span>
                       )}
@@ -177,7 +177,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
                 </li>
               );
             })}
-            {filtered.length === 0 && <li className="p-6 text-center text-sm text-zinc-500">{t('catalog.no_match')}</li>}
+            {filtered.length === 0 && <li className="p-6 text-center text-sm text-ink-3">{t('catalog.no_match')}</li>}
           </ul>
         </div>
 
@@ -201,16 +201,16 @@ function Overview({ fonts, onSelect }) {
   if (!fonts.length) return <Empty icon={Search} title={t('catalog.no_match')} />;
   return (
     <div>
-      <p className="mb-4 text-sm text-zinc-500">{t('catalog.overview_hint')}</p>
+      <p className="mb-4 text-sm text-ink-3">{t('catalog.overview_hint')}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {fonts.map((f) => (
-          <button key={f.id} onClick={() => onSelect(f.id)} className="group overflow-hidden rounded-xl border border-zinc-200 bg-white text-left shadow-sm transition hover:border-zinc-400 hover:shadow-md">
-            <div className="flex h-32 items-center overflow-hidden bg-zinc-900 px-5 text-4xl text-white" style={{ fontFamily: categoryFallback(f.category) }}>
+          <button key={f.id} onClick={() => onSelect(f.id)} className="group overflow-hidden rounded-xl border border-line bg-panel text-left shadow-sm transition hover:border-line-bright hover:shadow-md">
+            <div className="flex h-32 items-center overflow-hidden border-b border-line-soft bg-forge px-5 text-4xl text-ink" style={{ fontFamily: categoryFallback(f.category) }}>
               <span className="truncate">{f.name}</span>
             </div>
             <div className="flex items-center justify-between gap-2 px-4 py-3">
               <div className="min-w-0">
-                <p className="font-mono text-[11px] text-zinc-500">
+                <p className="font-mono text-[11px] text-ink-3">
                   {f.tracking_code} · {categoryLabel(f.category, t)} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
                 </p>
                 <p className="truncate text-sm font-semibold">{f.name}</p>
@@ -220,7 +220,7 @@ function Overview({ fonts, onSelect }) {
           </button>
         ))}
       </div>
-      <p className="mt-4 text-[11px] text-zinc-400">{t('catalog.thumb_note')}</p>
+      <p className="mt-4 text-[11px] text-ink-4">{t('catalog.thumb_note')}</p>
     </div>
   );
 }

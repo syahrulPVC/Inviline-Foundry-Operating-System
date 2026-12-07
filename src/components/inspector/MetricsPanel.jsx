@@ -5,11 +5,11 @@ import standards from '../../data/glyphStandards.json';
 import { useI18n } from '../../i18n/index.jsx';
 
 const LINES = [
-  { key: 'ascender', label: 'Ascender', color: '#8b5cf6' },
-  { key: 'cap_height', label: 'Cap Height', color: '#0ea5e9' },
-  { key: 'x_height', label: 'x-Height', color: '#f59e0b' },
-  { key: 'baseline', label: 'Baseline', color: '#e11d48' },
-  { key: 'descender', label: 'Descender', color: '#10b981' },
+  { key: 'ascender', label: 'Ascender', color: '#a78bfa' },
+  { key: 'cap_height', label: 'Cap Height', color: '#38bdf8' },
+  { key: 'x_height', label: 'x-Height', color: '#fbbf24' },
+  { key: 'baseline', label: 'Baseline', color: '#fb7185' },
+  { key: 'descender', label: 'Descender', color: '#34d399' },
 ];
 
 export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summary }) {
@@ -36,11 +36,11 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
     <div className="space-y-4">
       <Card
         title={t('metrics.title')}
-        actions={metrics.estimated ? <span className="text-[11px] text-amber-700">{t('metrics.estimated')}</span> : <span className="font-mono text-[11px] text-zinc-400">UPM {upm}</span>}
+        actions={metrics.estimated ? <span className="text-[11px] text-amber-300">{t('metrics.estimated')}</span> : <span className="font-mono text-[11px] text-ink-4">UPM {upm}</span>}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-4 py-2.5">
-          <input value={text} onChange={(e) => setText(e.target.value)} className="h-8 w-64 rounded-md border border-zinc-300 px-2 text-sm" />
+        <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-4 py-2.5">
+          <input value={text} onChange={(e) => setText(e.target.value)} className="h-8 w-64 rounded-md border border-line-strong px-2 text-sm" />
           <div className="w-48">
             <Slider label={t('metrics.size')} value={size} min={40} max={260} step={1} unit="px" onChange={setSize} />
           </div>
@@ -49,7 +49,7 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
               <button
                 key={l.key}
                 onClick={() => setVisible((v) => ({ ...v, [l.key]: !v[l.key] }))}
-                className={cx('flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ring-1 ring-inset', visible[l.key] ? 'bg-white ring-zinc-300' : 'bg-zinc-100 text-zinc-400 ring-transparent')}
+                className={cx('flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ring-1 ring-inset', visible[l.key] ? 'bg-panel ring-line-strong' : 'bg-steel text-ink-4 ring-transparent')}
               >
                 <span className="size-2 rounded-full" style={{ background: l.color, opacity: visible[l.key] ? 1 : 0.3 }} /> {t(`metrics.${l.key}`)}
               </button>
@@ -57,7 +57,7 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
           </div>
         </div>
         <div className="overflow-x-auto">
-          <svg width="100%" height={height} className="block min-w-[700px] bg-white">
+          <svg width="100%" height={height} className="block min-w-[700px] bg-forge text-ink">
             {LINES.map((l) => {
               const v = metrics[l.key];
               if (!visible[l.key] || v == null) return null;
@@ -70,20 +70,20 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
                 </g>
               );
             })}
-            <text x="150" y={baselineY} fontSize={size} style={{ ...cssStyle, fontFamily, fontKerning: 'normal' }} fill="#18181b">
+            <text x="150" y={baselineY} fontSize={size} style={{ ...cssStyle, fontFamily, fontKerning: 'normal' }} fill="currentColor">
               {text}
             </text>
           </svg>
         </div>
-        <div className="grid grid-cols-2 gap-px border-t border-zinc-100 bg-zinc-100 text-xs sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-px border-t border-line-soft bg-steel text-xs sm:grid-cols-5">
           {LINES.map((l) => (
-            <div key={l.key} className="bg-white px-4 py-2">
-              <p className="text-[11px] text-zinc-500">{t(`metrics.${l.key}`)}</p>
+            <div key={l.key} className="bg-panel px-4 py-2">
+              <p className="text-[11px] text-ink-3">{t(`metrics.${l.key}`)}</p>
               <p className="font-mono font-semibold" style={{ color: l.color }}>
                 {metrics[l.key] ?? '—'}
-                {metrics[l.key] != null && <span className="ml-1 font-normal text-zinc-400">({Math.round((metrics[l.key] / upm) * 1000) / 10}%)</span>}
+                {metrics[l.key] != null && <span className="ml-1 font-normal text-ink-4">({Math.round((metrics[l.key] / upm) * 1000) / 10}%)</span>}
               </p>
-              {metrics.sources?.[l.key] && <p className="text-[10px] text-zinc-400">{sourceLabel(metrics.sources[l.key], t)}</p>}
+              {metrics.sources?.[l.key] && <p className="text-[10px] text-ink-4">{sourceLabel(metrics.sources[l.key], t)}</p>}
             </div>
           ))}
         </div>
@@ -96,8 +96,8 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
             <div className="w-40">
               <Slider label={t('metrics.size')} value={pairSize} min={32} max={200} step={1} unit="px" onChange={setPairSize} />
             </div>
-            <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-              <input type="checkbox" checked={kerning} onChange={(e) => setKerning(e.target.checked)} className="accent-zinc-900" /> {t('metrics.kerning_on')}
+            <label className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
+              <input type="checkbox" checked={kerning} onChange={(e) => setKerning(e.target.checked)} className="accent-lime-400" /> {t('metrics.kerning_on')}
             </label>
           </div>
         }
@@ -106,15 +106,15 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
           {standards.kerningPairPresets.map((preset) => {
             const pairs = kernMap.get(preset);
             return (
-              <div key={preset} className="overflow-hidden rounded-lg border border-zinc-200">
+              <div key={preset} className="overflow-hidden rounded-lg border border-line">
                 <div className="checker grid h-36 place-items-center">
                   <span style={{ ...cssStyle, fontFamily, fontSize: `${pairSize}px`, lineHeight: 1, fontKerning: kerning ? 'normal' : 'none', fontFeatureSettings: kerning ? 'normal' : '"kern" 0' }} className="whitespace-nowrap">
                     {preset}
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50 px-2 py-1.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between border-t border-line-soft bg-panel-2 px-2 py-1.5 font-mono text-[11px]">
                   <span className="font-semibold">{preset}</span>
-                  <span className="text-zinc-500">
+                  <span className="text-ink-3">
                     {pairs
                       ? pairs.map((p) => (p.value == null ? '?' : p.value > 0 ? `+${p.value}` : p.value)).join(' / ')
                       : '—'}
@@ -124,7 +124,7 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
             );
           })}
         </div>
-        <p className="mt-3 text-[11px] text-zinc-500">
+        <p className="mt-3 text-[11px] text-ink-3">
           {t('metrics.pair_note')}
           {summary?.pair_kerning?.unreadable_lookups && ` ${t('metrics.pair_unreadable')}`}
         </p>

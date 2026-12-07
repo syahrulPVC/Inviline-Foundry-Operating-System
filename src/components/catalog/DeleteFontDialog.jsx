@@ -48,17 +48,17 @@ export default function DeleteFontDialog({ font, open, onClose, onDeleted }) {
         </>
       }
     >
-      <p className="text-sm text-zinc-700">{t('delete.intro')}</p>
-      <ul className="mt-3 space-y-1 text-xs text-zinc-600">
+      <p className="text-sm text-ink-2">{t('delete.intro')}</p>
+      <ul className="mt-3 space-y-1 text-xs text-ink-2">
         <li>• {t('delete.impact_releases', { count: impact.releases })}</li>
         <li>• {t('delete.impact_kits', { count: impact.kits })}</li>
         <li>• {t('delete.impact_files', { count: impact.files })}</li>
         <li>• {t('delete.impact_notes', { count: impact.notes })}</li>
       </ul>
-      <p className="mt-3 text-[11px] text-zinc-500">{t('delete.backup_tip')}</p>
+      <p className="mt-3 text-[11px] text-ink-3">{t('delete.backup_tip')}</p>
       <label className="mt-4 block text-xs">
-        <span className="font-medium text-zinc-700">{t('delete.type_code', { code: font.tracking_code })}</span>
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-rose-300 px-2 font-mono text-sm focus:border-rose-500 focus:outline-none" autoFocus />
+        <span className="font-medium text-ink-2">{t('delete.type_code', { code: font.tracking_code })}</span>
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-rose-500/40 px-2 font-mono text-sm focus:border-rose-500 focus:outline-none" autoFocus />
       </label>
     </Dialog>
   );

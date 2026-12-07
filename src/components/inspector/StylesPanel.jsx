@@ -24,7 +24,7 @@ export default function StylesPanel({ font, style: active, setStyleId, setTab })
         title={t('styles.title', { count: styles.length })}
         actions={
           <div className="flex items-center gap-2">
-            <input value={sample} onChange={(e) => setSample(e.target.value)} className="h-8 w-56 rounded-md border border-zinc-300 px-2 text-xs" aria-label={t('styles.sample')} />
+            <input value={sample} onChange={(e) => setSample(e.target.value)} className="h-8 w-56 rounded-md border border-line-strong px-2 text-xs" aria-label={t('styles.sample')} />
             <Button size="sm" onClick={() => setAdding((x) => !x)}>
               <Plus className="size-3.5" /> {t('styles.add')}
             </Button>
@@ -33,7 +33,7 @@ export default function StylesPanel({ font, style: active, setStyleId, setTab })
         bodyClassName="p-0"
       >
         {adding && (
-          <div className="border-b border-zinc-100 bg-zinc-50 p-4">
+          <div className="border-b border-line-soft bg-panel-2 p-4">
             <StyleForm
               submitLabel={t('styles.add')}
               onCancel={() => setAdding(false)}
@@ -51,7 +51,7 @@ export default function StylesPanel({ font, style: active, setStyleId, setTab })
             </Empty>
           </div>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-line-soft">
             {styles.map((s) => (
               <StyleRow
                 key={s.id}
@@ -71,7 +71,7 @@ export default function StylesPanel({ font, style: active, setStyleId, setTab })
           </ul>
         )}
       </Card>
-      <p className="text-[11px] text-zinc-400">{t('styles.footer')}</p>
+      <p className="text-[11px] text-ink-4">{t('styles.footer')}</p>
     </div>
   );
 }
@@ -85,31 +85,31 @@ function StyleRow({ font, style, sample, active, editing, onEdit, onDone, onInsp
   const differs = d && (d.name !== style.name || d.weight !== style.weight || d.italic !== style.italic || d.width !== style.width);
 
   return (
-    <li className={cx('px-4 py-3', active && 'bg-lime-50/60')}>
+    <li className={cx('px-4 py-3', active && 'bg-lime-400/10')}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-44 shrink-0">
           <p className="flex items-center gap-1.5 text-sm font-semibold">
             {style.name}
             {style.source === 'MANUAL' ? (
-              <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800" title={t('style.manual_hint')}>
+              <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-bold text-amber-200" title={t('style.manual_hint')}>
                 {t('style.manual')}
               </span>
             ) : (
-              <span className="rounded bg-lime-100 px-1 py-0.5 text-[9px] font-bold text-lime-800" title={t('style.auto_hint')}>
+              <span className="rounded bg-lime-400/15 px-1 py-0.5 text-[9px] font-bold text-lime-200" title={t('style.auto_hint')}>
                 {t('style.auto')}
               </span>
             )}
           </p>
-          <p className="mt-0.5 font-mono text-[10px] text-zinc-500">
+          <p className="mt-0.5 font-mono text-[10px] text-ink-3">
             {style.weight} · {style.width}
             {style.italic ? ` · ${t('style.italic')}` : ''}
             {style.is_variable ? ' · VF' : ''}
             {style.tags?.length ? ` · ${style.tags.join(', ')}` : ''}
           </p>
-          <p className="mt-0.5 flex items-center gap-1 text-[10px] text-zinc-400">
+          <p className="mt-0.5 flex items-center gap-1 text-[10px] text-ink-4">
             {style.file_name ? (
               <>
-                <FileType2 className="size-3 text-emerald-600" /> <span className="truncate">{style.file_name}</span>
+                <FileType2 className="size-3 text-emerald-400" /> <span className="truncate">{style.file_name}</span>
               </>
             ) : (
               t('styles.no_file')
@@ -117,7 +117,7 @@ function StyleRow({ font, style, sample, active, editing, onEdit, onDone, onInsp
           </p>
         </div>
         <button onClick={onInspect} className="min-w-0 flex-1 truncate text-left text-3xl leading-tight hover:opacity-70" style={{ fontFamily: family, ...css }} title={t('styles.inspect')}>
-          {loading ? <Loader2 className="size-4 animate-spin text-zinc-400" /> : sample}
+          {loading ? <Loader2 className="size-4 animate-spin text-ink-4" /> : sample}
         </button>
         <div className="flex shrink-0 items-center gap-1">
           {style.xray_status && <QcBadge status={style.xray_status} />}
@@ -131,20 +131,20 @@ function StyleRow({ font, style, sample, active, editing, onEdit, onDone, onInsp
             title={t('common.delete')}
             onClick={() => window.confirm(t('styles.delete_confirm', { style: style.name, file: style.file_name ? t('styles.delete_confirm_file') : '' })) && removeStyle(font.id, style.id)}
           >
-            <Trash2 className="size-3.5 text-rose-600" />
+            <Trash2 className="size-3.5 text-rose-400" />
           </Button>
         </div>
       </div>
       {differs && !editing && (
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
           {t('styles.detected_was', { name: d.name, weight: d.weight, width: d.width, italic: d.italic ? t('style.italic') : t('style.upright') })}
-          <button onClick={() => resetStyleToDetected(font.id, style.id)} className="flex items-center gap-1 text-zinc-700 underline-offset-2 hover:underline">
+          <button onClick={() => resetStyleToDetected(font.id, style.id)} className="flex items-center gap-1 text-ink-2 underline-offset-2 hover:underline">
             <RotateCcw className="size-3" /> {t('style.reset_detected')}
           </button>
         </p>
       )}
       {editing && (
-        <div className="mt-3 rounded-md border border-zinc-200 bg-white p-3">
+        <div className="mt-3 rounded-md border border-line bg-panel p-3">
           <StyleForm
             initial={style}
             onCancel={onDone}
@@ -154,7 +154,7 @@ function StyleRow({ font, style, sample, active, editing, onEdit, onDone, onInsp
             }}
           />
           {d && (
-            <p className="mt-2 text-[11px] text-zinc-400">
+            <p className="mt-2 text-[11px] text-ink-4">
               {t('styles.detection_sources')}: {[d.sources?.weight, d.sources?.width, ...(d.sources?.italic ?? [])].filter(Boolean).join(' · ') || '—'}
             </p>
           )}

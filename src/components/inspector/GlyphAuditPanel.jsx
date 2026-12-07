@@ -40,15 +40,15 @@ function Verdict({ summary }) {
   const { t, tNote } = useI18n();
   const pass = summary.status === 'PASS';
   const icons = { error: XCircle, warn: AlertTriangle, info: Info };
-  const tones = { error: 'text-rose-600', warn: 'text-amber-600', info: 'text-sky-600' };
+  const tones = { error: 'text-rose-400', warn: 'text-amber-400', info: 'text-sky-400' };
   const order = { error: 0, warn: 1, info: 2 };
   return (
-    <Card title={t('audit.result')} icon={ScanLine} actions={<span className="font-mono text-[10px] text-zinc-400">{summary.engine}</span>}>
-      <div className={cx('flex items-center gap-4 rounded-lg p-4', pass ? 'bg-emerald-50' : 'bg-rose-50')}>
-        {pass ? <CheckCircle2 className="size-10 text-emerald-600" /> : <XCircle className="size-10 text-rose-600" />}
+    <Card title={t('audit.result')} icon={ScanLine} actions={<span className="font-mono text-[10px] text-ink-4">{summary.engine}</span>}>
+      <div className={cx('flex items-center gap-4 rounded-lg p-4', pass ? 'bg-emerald-500/10' : 'bg-rose-500/10')}>
+        {pass ? <CheckCircle2 className="size-10 text-emerald-400" /> : <XCircle className="size-10 text-rose-400" />}
         <div>
-          <p className={cx('text-2xl font-bold tracking-tight', pass ? 'text-emerald-700' : 'text-rose-700')}>{summary.status}</p>
-          <p className="text-xs text-zinc-600">
+          <p className={cx('text-2xl font-bold tracking-tight', pass ? 'text-emerald-300' : 'text-rose-300')}>{summary.status}</p>
+          <p className="text-xs text-ink-2">
             {t('audit.counts', { errors: summary.counts.errors, warnings: summary.counts.warnings, info: summary.counts.info })}
           </p>
         </div>
@@ -62,12 +62,12 @@ function Verdict({ summary }) {
               <li key={i} className="flex gap-2">
                 <Icon className={cx('mt-0.5 size-3.5 shrink-0', tones[n.level])} />
                 <span>
-                  <span className="font-mono text-[10px] text-zinc-400">{n.code}</span> <span className="text-zinc-700">{tNote(n)}</span>
+                  <span className="font-mono text-[10px] text-ink-4">{n.code}</span> <span className="text-ink-2">{tNote(n)}</span>
                 </span>
               </li>
             );
           })}
-        {summary.notes.length === 0 && <li className="text-zinc-500">{t('audit.no_notes')}</li>}
+        {summary.notes.length === 0 && <li className="text-ink-3">{t('audit.no_notes')}</li>}
       </ul>
     </Card>
   );
@@ -78,7 +78,7 @@ function Metadata({ summary }) {
   const md = summary.metadata;
   const link = (url) =>
     url && /^https?:\/\//i.test(url) ? (
-      <a href={url} target="_blank" rel="noreferrer noopener" className="text-sky-700 underline-offset-2 hover:underline">
+      <a href={url} target="_blank" rel="noreferrer noopener" className="text-sky-300 underline-offset-2 hover:underline">
         {url}
       </a>
     ) : (
@@ -140,16 +140,16 @@ function Metadata({ summary }) {
   // Ringkasan X-Ray dari engine lama (xray-1.0.0) belum memuat field baru.
   const legacy = !('unique_id' in md);
   return (
-    <Card title={t('audit.metadata')} actions={legacy ? <span className="text-[11px] text-amber-700">{t('audit.legacy_report')}</span> : null}>
+    <Card title={t('audit.metadata')} actions={legacy ? <span className="text-[11px] text-amber-300">{t('audit.legacy_report')}</span> : null}>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
         {groups.map((g) => (
           <div key={g.id}>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">{t(`meta.group_${g.id}`)}</p>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-4">{t(`meta.group_${g.id}`)}</p>
             <dl className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5 text-xs">
               {g.rows.map(([k, v]) => (
                 <div key={k} className="contents">
-                  <dt className="text-zinc-500">{t(k)}</dt>
-                  <dd className={cx('font-medium break-words text-zinc-900', k === 'meta.license' && 'max-h-24 overflow-y-auto font-normal')} title={typeof v === 'string' ? v : undefined}>
+                  <dt className="text-ink-3">{t(k)}</dt>
+                  <dd className={cx('font-medium break-words text-ink', k === 'meta.license' && 'max-h-24 overflow-y-auto font-normal')} title={typeof v === 'string' ? v : undefined}>
                     {v == null || v === '' ? '—' : v}
                   </dd>
                 </div>
@@ -168,7 +168,7 @@ function StyleDetection({ summary }) {
   if (!d) {
     return (
       <Card title={t('audit.style_detection')}>
-        <p className="text-xs text-zinc-500">{t('audit.legacy_report')}</p>
+        <p className="text-xs text-ink-3">{t('audit.legacy_report')}</p>
       </Card>
     );
   }
@@ -188,18 +188,18 @@ function StyleDetection({ summary }) {
       <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="text-zinc-500">{k}</dt>
-            <dd className="font-medium text-zinc-900">{v ?? '—'}</dd>
+            <dt className="text-ink-3">{k}</dt>
+            <dd className="font-medium text-ink">{v ?? '—'}</dd>
           </div>
         ))}
       </dl>
       {d.named_instances?.length > 0 && (
-        <p className="mt-3 text-[11px] text-zinc-500">
+        <p className="mt-3 text-[11px] text-ink-3">
           {t('style.instances')}: {d.named_instances.map((i) => i.name ?? '?').join(', ')}
         </p>
       )}
-      {d.custom && <p className="mt-2 text-[11px] text-violet-700">{t('style.custom_hint', { tokens: d.unknown_tokens.join(', ') })}</p>}
-      <p className="mt-3 text-[11px] text-zinc-400">
+      {d.custom && <p className="mt-2 text-[11px] text-violet-300">{t('style.custom_hint', { tokens: d.unknown_tokens.join(', ') })}</p>}
+      <p className="mt-3 text-[11px] text-ink-4">
         {t('styles.detection_sources')}: {[d.sources?.weight, d.sources?.width, ...(d.sources?.italic ?? [])].filter(Boolean).join(' · ') || '—'}
       </p>
     </Card>
@@ -219,8 +219,8 @@ function Coverage({ summary }) {
   const cov = summary.coverage;
   return (
     <Card title={t('audit.coverage')} actions={<QcBadge status={cov.status} />}>
-      <p className="mb-3 text-xs text-zinc-500">
-        {t('audit.required_chars')}: <span className="font-semibold text-zinc-900">{cov.required_ok}/{cov.required_total}</span> ({cov.percent}%)
+      <p className="mb-3 text-xs text-ink-3">
+        {t('audit.required_chars')}: <span className="font-semibold text-ink">{cov.required_ok}/{cov.required_total}</span> ({cov.percent}%)
       </p>
       <div className="space-y-3">
         {cov.groups.map((g) => (
@@ -228,41 +228,41 @@ function Coverage({ summary }) {
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium">{t(`coverage.${g.id}`)}</span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-zinc-500">
+                <span className="font-mono text-ink-3">
                   {g.ok}/{g.total}
                 </span>
                 <QcBadge status={g.status} />
               </span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-steel">
               <div className={cx('h-full', g.status === 'PASS' ? 'bg-emerald-500' : 'bg-rose-500')} style={{ width: `${g.coverage}%` }} />
             </div>
             {(g.missing.length > 0 || g.empty.length > 0) && (
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {g.missing.map((c) => (
-                  <CharChip key={c.unicode} c={c} tone="bg-rose-100 text-rose-800" />
+                  <CharChip key={c.unicode} c={c} tone="bg-rose-500/15 text-rose-200" />
                 ))}
                 {g.empty.map((c) => (
-                  <CharChip key={c.unicode} c={c} tone="bg-amber-100 text-amber-800" />
+                  <CharChip key={c.unicode} c={c} tone="bg-amber-500/15 text-amber-200" />
                 ))}
               </div>
             )}
           </div>
         ))}
       </div>
-      <div className="mt-4 border-t border-zinc-100 pt-3">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">{t('audit.informational')}</p>
+      <div className="mt-4 border-t border-line-soft pt-3">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-4">{t('audit.informational')}</p>
         {cov.informational.map((g) => (
           <div key={g.id} className="mb-1.5 flex items-center gap-3 text-xs">
-            <span className="w-56 truncate text-zinc-600">{t(`coverage.${g.id}`)}</span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
+            <span className="w-56 truncate text-ink-2">{t(`coverage.${g.id}`)}</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-steel">
               <div className="h-full bg-sky-500" style={{ width: `${g.coverage}%` }} />
             </div>
-            <span className="w-12 text-right font-mono text-zinc-500">{g.coverage}%</span>
+            <span className="w-12 text-right font-mono text-ink-3">{g.coverage}%</span>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[10px] text-zinc-400">{t('audit.legend')}</p>
+      <p className="mt-3 text-[10px] text-ink-4">{t('audit.legend')}</p>
     </Card>
   );
 }
@@ -277,27 +277,27 @@ function Features({ summary }) {
         {highlight.map((tag) => {
           const on = f.list.some((x) => x.tag === tag);
           return (
-            <span key={tag} className={cx('rounded-md px-2 py-1 font-mono text-[11px] font-semibold', on ? 'bg-lime-300 text-zinc-900' : 'bg-zinc-100 text-zinc-400 line-through')}>
+            <span key={tag} className={cx('rounded-md px-2 py-1 font-mono text-[11px] font-semibold', on ? 'bg-lime-400 text-forge' : 'bg-steel text-ink-4 line-through')}>
               {tag}
             </span>
           );
         })}
       </div>
       {f.list.length ? (
-        <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto text-xs">
+        <ul className="max-h-72 divide-y divide-line-soft overflow-y-auto text-xs">
           {f.list.map((x) => (
             <li key={x.tag} className="flex items-center justify-between py-1.5">
               <span>
-                <span className="font-mono font-semibold">{x.tag}</span> <span className="text-zinc-500">{x.label === 'Fitur lain' ? t('audit.feature_other') : x.label}</span>
+                <span className="font-mono font-semibold">{x.tag}</span> <span className="text-ink-3">{x.label === 'Fitur lain' ? t('audit.feature_other') : x.label}</span>
               </span>
-              <span className="font-mono text-[10px] text-zinc-400">{x.tables.join(' + ')}</span>
+              <span className="font-mono text-[10px] text-ink-4">{x.tables.join(' + ')}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-zinc-500">{t('audit.no_gsub_gpos')}</p>
+        <p className="text-xs text-ink-3">{t('audit.no_gsub_gpos')}</p>
       )}
-      {f.scripts.length > 0 && <p className="mt-3 text-[11px] text-zinc-500">Script: {f.scripts.map((s) => s.trim()).join(', ')}</p>}
+      {f.scripts.length > 0 && <p className="mt-3 text-[11px] text-ink-3">Script: {f.scripts.map((s) => s.trim()).join(', ')}</p>}
     </Card>
   );
 }
@@ -352,10 +352,10 @@ function GlyphGrid({ glyphs, metrics, truncated, total }) {
       actions={
         <div className="flex items-center gap-2">
           <label className="relative">
-            <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-zinc-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('audit.grid_search')} className="h-8 w-56 rounded-md border border-zinc-300 pr-2 pl-7 text-xs" />
+            <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-ink-4" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('audit.grid_search')} className="h-8 w-56 rounded-md border border-line-strong pr-2 pl-7 text-xs" />
           </label>
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 rounded-md border border-zinc-300 px-2 text-xs">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 rounded-md border border-line-strong px-2 text-xs">
             <option value="unicode">{t('audit.filter_unicode')}</option>
             <option value="all">{t('audit.filter_all')}</option>
             <option value="unmapped">{t('audit.filter_unmapped')}</option>
@@ -373,44 +373,44 @@ function GlyphGrid({ glyphs, metrics, truncated, total }) {
                 onClick={() => setSelected(g.index)}
                 className={cx(
                   'group flex flex-col items-center rounded-md border p-1 transition',
-                  sel?.index === g.index ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400',
+                  sel?.index === g.index ? 'border-chrome bg-chrome text-forge' : 'border-line bg-panel text-ink hover:border-line-bright',
                 )}
                 title={`${g.name ?? ''} ${g.unicodes.join(' ')}`}
               >
                 <GlyphSvg glyph={g} metrics={metrics} className="h-12 w-full" />
-                <span className={cx('w-full truncate text-center font-mono text-[9px]', sel?.index === g.index ? 'text-zinc-300' : 'text-zinc-400')}>
+                <span className={cx('w-full truncate text-center font-mono text-[9px]', sel?.index === g.index ? 'text-steel-4' : 'text-ink-4')}>
                   {g.unicodes[0]?.replace('U+', '') ?? `#${g.index}`}
                 </span>
               </button>
             ))}
           </div>
           {list.length > limit && (
-            <button onClick={() => setLimit((l) => l + PAGE)} className="mt-3 w-full rounded-md border border-zinc-200 py-2 text-xs text-zinc-600 hover:bg-zinc-50">
+            <button onClick={() => setLimit((l) => l + PAGE)} className="mt-3 w-full rounded-md border border-line py-2 text-xs text-ink-2 hover:bg-panel-2">
               {t('audit.show_more', { count: list.length - limit })}
             </button>
           )}
-          {list.length === 0 && <p className="py-6 text-center text-xs text-zinc-500">{t('audit.no_glyph_match')}</p>}
+          {list.length === 0 && <p className="py-6 text-center text-xs text-ink-3">{t('audit.no_glyph_match')}</p>}
         </div>
 
         {sel && (
-          <div className="self-start rounded-lg border border-zinc-200 lg:sticky lg:top-4">
-            <div className="checker relative grid h-56 place-items-center border-b border-zinc-200">
-              <GlyphSvg glyph={sel} metrics={metrics} className="h-48 w-full text-zinc-900" />
+          <div className="self-start rounded-lg border border-line lg:sticky lg:top-4">
+            <div className="checker relative grid h-56 place-items-center border-b border-line">
+              <GlyphSvg glyph={sel} metrics={metrics} className="h-48 w-full text-ink" />
             </div>
             <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 p-3 text-xs">
-              <dt className="text-zinc-500">{t('glyph.char')}</dt>
+              <dt className="text-ink-3">{t('glyph.char')}</dt>
               <dd className="font-semibold">{sel.char ? (sel.char === ' ' ? `␠ (${t('glyph.space')})` : sel.char) : '—'}</dd>
-              <dt className="text-zinc-500">{t('glyph.unicode')}</dt>
+              <dt className="text-ink-3">{t('glyph.unicode')}</dt>
               <dd className="font-mono">{sel.unicodes.length ? sel.unicodes.join(', ') : `— (${t('glyph.unmapped')})`}</dd>
-              <dt className="text-zinc-500">{t('glyph.index')}</dt>
+              <dt className="text-ink-3">{t('glyph.index')}</dt>
               <dd className="font-mono">{sel.index}</dd>
-              <dt className="text-zinc-500">{t('glyph.name')}</dt>
+              <dt className="text-ink-3">{t('glyph.name')}</dt>
               <dd className="truncate font-mono">{sel.name ?? '—'}</dd>
-              <dt className="text-zinc-500">{t('glyph.advance')}</dt>
+              <dt className="text-ink-3">{t('glyph.advance')}</dt>
               <dd className="font-mono">{sel.advance_width ?? '—'}</dd>
-              <dt className="text-zinc-500">{t('glyph.lsb')}</dt>
+              <dt className="text-ink-3">{t('glyph.lsb')}</dt>
               <dd className="font-mono">{sel.lsb ?? '—'}</dd>
-              <dt className="text-zinc-500">{t('glyph.bbox')}</dt>
+              <dt className="text-ink-3">{t('glyph.bbox')}</dt>
               <dd className="font-mono text-[11px]">{sel.bbox ? `${sel.bbox.xMin}, ${sel.bbox.yMin} → ${sel.bbox.xMax}, ${sel.bbox.yMax}` : t('glyph.empty')}</dd>
             </dl>
           </div>

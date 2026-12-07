@@ -54,17 +54,17 @@ export default function ControlRoom({ navigate }) {
               <div key={s} className={STAGE_META[s].dot} style={{ width: `${fonts.length ? (byStage[s].length / fonts.length) * 100 : 0}%` }} />
             ))}
           </div>
-          <div className="grid grid-cols-1 divide-y divide-zinc-100 md:grid-cols-5 md:divide-x md:divide-y-0">
+          <div className="grid grid-cols-1 divide-y divide-line-soft md:grid-cols-5 md:divide-x md:divide-y-0">
             {STAGE_STATUS.map((s) => (
               <div key={s} className="min-h-40 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <StageBadge status={s} />
-                  <span className="font-mono text-xs text-zinc-400">{byStage[s].length}</span>
+                  <span className="font-mono text-xs text-ink-4">{byStage[s].length}</span>
                 </div>
                 <div className="space-y-1.5">
                   {byStage[s].map((f) => (
-                    <button key={f.id} onClick={() => navigate('catalog', f.id)} className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-left hover:border-zinc-400">
-                      <p className="font-mono text-[10px] text-zinc-400">
+                    <button key={f.id} onClick={() => navigate('catalog', f.id)} className="w-full rounded-md border border-line bg-panel px-2.5 py-2 text-left hover:border-line-bright">
+                      <p className="font-mono text-[10px] text-ink-4">
                         {f.tracking_code} · {categoryLabel(f.category, t)} · {t('catalog.styles_count', { count: f.styles?.length ?? 0 })}
                       </p>
                       <p className="truncate text-xs font-semibold">{f.name}</p>
@@ -81,20 +81,20 @@ export default function ControlRoom({ navigate }) {
             title={t('control.schedule')}
             icon={CalendarClock}
             actions={
-              <button onClick={() => navigate('tracking', null, 'calendar')} className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900">
+              <button onClick={() => navigate('tracking', null, 'calendar')} className="flex items-center gap-1 text-xs text-ink-3 hover:text-ink">
                 {t('control.open_calendar')} <ArrowRight className="size-3" />
               </button>
             }
           >
             {healthRows.length ? (
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-line-soft">
                 {healthRows.slice(0, 6).map(({ font, health, days_to_launch, qc }) => (
                   <li key={font.id} className="flex items-center justify-between gap-3 py-2 text-xs">
                     <button onClick={() => navigate('catalog', font.id, 'schedule')} className="min-w-0 truncate text-left hover:underline">
-                      <span className="font-mono text-zinc-400">{font.tracking_code}</span> <span className="font-semibold">{font.name}</span>
+                      <span className="font-mono text-ink-4">{font.tracking_code}</span> <span className="font-semibold">{font.name}</span>
                     </button>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-zinc-500">{fmtDate(font.schedule.target_launch_date)}</span>
+                      <span className="font-mono text-ink-3">{fmtDate(font.schedule.target_launch_date)}</span>
                       <QcBadge status={qc ?? 'PENDING'} />
                       <HealthBadge health={health} days={days_to_launch} />
                     </span>
@@ -102,7 +102,7 @@ export default function ControlRoom({ navigate }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-zinc-500">{t('control.no_schedule')}</p>
+              <p className="text-xs text-ink-3">{t('control.no_schedule')}</p>
             )}
           </Card>
 
@@ -110,19 +110,19 @@ export default function ControlRoom({ navigate }) {
             <div className="space-y-2">
               {presetLive.map((p) => (
                 <div key={p.key} className="flex items-center gap-3 text-xs">
-                  <span className="w-36 truncate text-zinc-600">{p.name}</span>
-                  <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-zinc-100">
+                  <span className="w-36 truncate text-ink-2">{p.name}</span>
+                  <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-steel">
                     <div className="h-full bg-lime-500" style={{ width: `${fonts.length ? (p.live / fonts.length) * 100 : 0}%` }} />
                     <div className="h-full bg-violet-400" style={{ width: `${fonts.length ? (p.scheduled / fonts.length) * 100 : 0}%` }} />
                   </div>
-                  <span className="w-20 text-right font-mono text-zinc-500">
+                  <span className="w-20 text-right font-mono text-ink-3">
                     {p.live}/{fonts.length}
                     {p.scheduled ? ` +${p.scheduled}` : ''}
                   </span>
                 </div>
               ))}
             </div>
-            <p className="mt-3 flex gap-3 text-[11px] text-zinc-400">
+            <p className="mt-3 flex gap-3 text-[11px] text-ink-4">
               <span>
                 <span className="mr-1 inline-block size-2 rounded-full bg-lime-500" />
                 {t('channel_status.LIVE')}
@@ -145,9 +145,9 @@ export default function ControlRoom({ navigate }) {
                 .map(([c, n]) => {
                 return (
                   <div key={c} className="flex items-center gap-3 text-xs">
-                    <span className="w-24 truncate text-zinc-600" title={categoryLabel(c, t)}>{categoryLabel(c, t)}</span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100">
-                      <div className="h-full rounded-full bg-zinc-800" style={{ width: `${fonts.length ? (n / fonts.length) * 100 : 0}%` }} />
+                    <span className="w-24 truncate text-ink-2" title={categoryLabel(c, t)}>{categoryLabel(c, t)}</span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-steel">
+                      <div className="h-full rounded-full bg-chrome-hover" style={{ width: `${fonts.length ? (n / fonts.length) * 100 : 0}%` }} />
                     </div>
                     <span className="w-6 text-right font-mono">{n}</span>
                   </div>
@@ -160,7 +160,7 @@ export default function ControlRoom({ navigate }) {
             title={t('control.alerts')}
             icon={AlertTriangle}
             actions={
-              <button onClick={() => navigate('notes')} className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900">
+              <button onClick={() => navigate('notes')} className="flex items-center gap-1 text-xs text-ink-3 hover:text-ink">
                 {t('common.all')} <ArrowRight className="size-3" />
               </button>
             }
@@ -170,9 +170,9 @@ export default function ControlRoom({ navigate }) {
                 {openAlerts.slice(0, 4).map((n) => {
                   const f = fonts.find((x) => x.id === n.font_id);
                   return (
-                    <li key={n.id} className="rounded-md bg-rose-50 px-3 py-2 text-xs">
-                      <p className="font-semibold text-rose-800">{f ? `${f.tracking_code} · ${f.name}` : t('notes.general')}</p>
-                      <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-rose-700">
+                    <li key={n.id} className="rounded-md bg-rose-500/10 px-3 py-2 text-xs">
+                      <p className="font-semibold text-rose-200">{f ? `${f.tracking_code} · ${f.name}` : t('notes.general')}</p>
+                      <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-rose-300">
                         <NoteBodyText note={n} />
                       </p>
                     </li>
@@ -180,7 +180,7 @@ export default function ControlRoom({ navigate }) {
                 })}
               </ul>
             ) : (
-              <p className="text-xs text-zinc-500">{t('control.no_alerts')}</p>
+              <p className="text-xs text-ink-3">{t('control.no_alerts')}</p>
             )}
           </Card>
 
@@ -190,14 +190,14 @@ export default function ControlRoom({ navigate }) {
                 {recentJobs.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-2">
                     <span className="truncate">
-                      <span className="font-mono text-[10px] text-zinc-400">{j.type}</span> {j.input?.file_name}
+                      <span className="font-mono text-[10px] text-ink-4">{j.type}</span> {j.input?.file_name}
                     </span>
                     <span
                       className={cx(
                         'shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold',
-                        j.status === 'DONE' && 'bg-emerald-100 text-emerald-700',
-                        j.status === 'FAILED' && 'bg-rose-100 text-rose-700',
-                        (j.status === 'RUNNING' || j.status === 'QUEUED') && 'bg-sky-100 text-sky-700',
+                        j.status === 'DONE' && 'bg-emerald-500/15 text-emerald-300',
+                        j.status === 'FAILED' && 'bg-rose-500/15 text-rose-300',
+                        (j.status === 'RUNNING' || j.status === 'QUEUED') && 'bg-sky-500/15 text-sky-300',
                       )}
                     >
                       {t(`job_status.${j.status}`)}
@@ -206,64 +206,68 @@ export default function ControlRoom({ navigate }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-zinc-500">{t('control.no_jobs')}</p>
+              <p className="text-xs text-ink-3">{t('control.no_jobs')}</p>
             )}
           </Card>
         </div>
 
         <Card title={t('control.latest_releases')} bodyClassName="p-0">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-50 text-[11px] text-zinc-500">
-              <tr>
-                <th className="px-4 py-2 font-medium">{t('tracking.col_code')}</th>
-                <th className="px-4 py-2 font-medium">{t('style.name')}</th>
-                <th className="px-4 py-2 font-medium">{t('tracking.col_version')}</th>
-                <th className="px-4 py-2 font-medium">{t('control.source')}</th>
-                <th className="px-4 py-2 font-medium">X-Ray</th>
-                <th className="px-4 py-2 font-medium">{t('control.time')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {[...releases]
-                .sort((a, b) => b.created_at.localeCompare(a.created_at))
-                .slice(0, 6)
-                .map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-4 py-2 font-mono font-semibold">{r.tracking_code}</td>
-                    <td className="px-4 py-2">{r.style_name ?? '—'}</td>
-                    <td className="px-4 py-2">v{r.version}</td>
-                    <td className="px-4 py-2 text-zinc-500">{r.source === 'UPLOAD' ? r.file_name : t('tracking.seed')}</td>
-                    <td className="px-4 py-2">
-                      <QcBadge status={r.xray_status} />
-                    </td>
-                    <td className="px-4 py-2 text-zinc-500">{fmtDateTime(r.created_at)}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-panel-2 text-[11px] text-ink-3">
+                <tr>
+                  <th className="px-4 py-2 font-medium">{t('tracking.col_code')}</th>
+                  <th className="px-4 py-2 font-medium">{t('style.name')}</th>
+                  <th className="px-4 py-2 font-medium">{t('tracking.col_version')}</th>
+                  <th className="px-4 py-2 font-medium">{t('control.source')}</th>
+                  <th className="px-4 py-2 font-medium">X-Ray</th>
+                  <th className="px-4 py-2 font-medium">{t('control.time')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {[...releases]
+                  .sort((a, b) => b.created_at.localeCompare(a.created_at))
+                  .slice(0, 6)
+                  .map((r) => (
+                    <tr key={r.id}>
+                      <td className="px-4 py-2 font-mono font-semibold">{r.tracking_code}</td>
+                      <td className="px-4 py-2">{r.style_name ?? '—'}</td>
+                      <td className="px-4 py-2">v{r.version}</td>
+                      <td className="px-4 py-2 text-ink-3">{r.source === 'UPLOAD' ? r.file_name : t('tracking.seed')}</td>
+                      <td className="px-4 py-2">
+                        <QcBadge status={r.xray_status} />
+                      </td>
+                      <td className="px-4 py-2 text-ink-3">{fmtDateTime(r.created_at)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
 
         {/* Fase 2 placeholder */}
         <Card title={t('control.csv_title')} icon={FileSpreadsheet} actions={<PhaseBadge phase={2} />} className="border-dashed">
           <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-            <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-zinc-200 bg-zinc-50 p-8 text-center">
-              <UploadCloud className="mb-2 size-8 text-zinc-300" />
-              <p className="text-sm font-medium text-zinc-500">{t('control.csv_drop')}</p>
-              <p className="mt-1 text-xs text-zinc-400">{t('control.csv_drop_hint')}</p>
+            <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-panel-2 p-8 text-center">
+              <UploadCloud className="mb-2 size-8 text-steel-4" />
+              <p className="text-sm font-medium text-ink-3">{t('control.csv_drop')}</p>
+              <p className="mt-1 text-xs text-ink-4">{t('control.csv_drop_hint')}</p>
             </div>
             <div>
-              <p className="mb-2 text-xs font-semibold text-zinc-600">{t('control.csv_contract')}</p>
-              <table className="w-full text-xs">
-                <tbody className="divide-y divide-zinc-100">
-                  {Object.entries(ENTITIES.market_metrics_monthly.fields).map(([k, v]) => (
-                    <tr key={k}>
-                      <td className="py-1.5 pr-3 font-mono font-semibold">{k}</td>
-                      <td className="py-1.5 text-zinc-500">{v}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[11px] text-zinc-400">{t('control.csv_widgets')}</p>
+              <p className="mb-2 text-xs font-semibold text-ink-2">{t('control.csv_contract')}</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <tbody className="divide-y divide-line-soft">
+                    {Object.entries(ENTITIES.market_metrics_monthly.fields).map(([k, v]) => (
+                      <tr key={k}>
+                        <td className="py-1.5 pr-3 font-mono font-semibold">{k}</td>
+                        <td className="py-1.5 text-ink-3">{v}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-[11px] text-ink-4">{t('control.csv_widgets')}</p>
             </div>
           </div>
         </Card>
