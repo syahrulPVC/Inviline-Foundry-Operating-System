@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, FileType2, Filter, X, Plus, Layers } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
-import { STAGE_STATUS, STYLE_CATEGORIES } from '../data/schema.js';
+import { STAGE_STATUS } from '../data/schema.js';
 import { scheduleHealth } from '../utils/schedule.js';
-import { PageHeader, StageBadge, HealthBadge, CATEGORY_FALLBACK, cx, Empty, Button } from '../components/ui.jsx';
+import { PageHeader, StageBadge, HealthBadge, categoryFallback, cx, Empty, Button } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import FontInspector from '../components/inspector/FontInspector.jsx';
 import AddFontDialog from '../components/catalog/AddFontDialog.jsx';
+import { PRESET_CATEGORIES, customCategories, categoryLabel } from '../data/categories.js';
 
 export default function FontCatalog({ fontId, view, navigate }) {
   const { t } = useI18n();
@@ -18,6 +19,17 @@ export default function FontCatalog({ fontId, view, navigate }) {
   const [mood, setMood] = useState('ALL');
   const [stage, setStage] = useState('ALL');
   const [adding, setAdding] = useState(false);
+
+  const customs = useMemo(() => customCategories(fonts), [fonts]);
+  const categoryCounts = useMemo(() => {
+    const m = new Map();
+    for (const f of fonts) m.set(f.category, (m.get(f.category) ?? 0) + 1);
+    return m;
+  }, [fonts]);
+  // Filter kategori kustom yang sudah tidak dipakai lagi → kembali ke Semua.
+  useEffect(() => {
+    if (category !== 'ALL' && !PRESET_CATEGORIES.includes(category) && !customs.includes(category)) setCategory('ALL');
+  }, [category, customs]);
 
   const allMoods = useMemo(() => [...new Set(fonts.flatMap((f) => f.mood_tags ?? []))].sort(), [fonts]);
 
@@ -69,17 +81,30 @@ export default function FontCatalog({ fontId, view, navigate }) {
                 className="h-9 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-3 pl-9 text-sm focus:border-zinc-500 focus:bg-white focus:outline-none"
               />
             </label>
-            <div className="flex flex-wrap gap-1">
-              {['ALL', ...STYLE_CATEGORIES].map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setCategory(c)}
-                  className={cx('rounded-full px-2.5 py-1 text-xs font-medium', category === c ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200')}
-                >
-                  {c === 'ALL' ? t('common.all') : c}
-                </button>
-              ))}
-            </div>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={cx('h-8 w-full rounded-md border bg-white px-2 text-xs', category === 'ALL' ? 'border-zinc-300' : 'border-zinc-900 font-medium')}
+              aria-label={t('field.category')}
+            >
+              <option value="ALL">{t('catalog.all_categories')}</option>
+              <optgroup label={t('category.group_preset')}>
+                {PRESET_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {categoryLabel(c, t)} ({categoryCounts.get(c) ?? 0})
+                  </option>
+                ))}
+              </optgroup>
+              {customs.length > 0 && (
+                <optgroup label={t('category.group_custom')}>
+                  {customs.map((c) => (
+                    <option key={c} value={c}>
+                      {c} ({categoryCounts.get(c) ?? 0})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
             <div className="grid grid-cols-2 gap-2">
               <select value={mood} onChange={(e) => setMood(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs" aria-label={t('field.mood_tags')}>
                 <option value="ALL">{t('catalog.all_moods')}</option>
@@ -132,7 +157,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
                     </div>
                     <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{f.name}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">{f.category}</span>
+                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">{categoryLabel(f.category, t)}</span>
                       <span className="flex items-center gap-0.5" title={(f.styles ?? []).map((s) => s.name).join(', ')}>
                         <Layers className="size-3" /> {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
                       </span>
@@ -180,13 +205,13 @@ function Overview({ fonts, onSelect }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {fonts.map((f) => (
           <button key={f.id} onClick={() => onSelect(f.id)} className="group overflow-hidden rounded-xl border border-zinc-200 bg-white text-left shadow-sm transition hover:border-zinc-400 hover:shadow-md">
-            <div className="flex h-32 items-center overflow-hidden bg-zinc-900 px-5 text-4xl text-white" style={{ fontFamily: CATEGORY_FALLBACK[f.category] }}>
+            <div className="flex h-32 items-center overflow-hidden bg-zinc-900 px-5 text-4xl text-white" style={{ fontFamily: categoryFallback(f.category) }}>
               <span className="truncate">{f.name}</span>
             </div>
             <div className="flex items-center justify-between gap-2 px-4 py-3">
               <div className="min-w-0">
                 <p className="font-mono text-[11px] text-zinc-500">
-                  {f.tracking_code} · {f.category} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
+                  {f.tracking_code} · {categoryLabel(f.category, t)} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
                 </p>
                 <p className="truncate text-sm font-semibold">{f.name}</p>
               </div>

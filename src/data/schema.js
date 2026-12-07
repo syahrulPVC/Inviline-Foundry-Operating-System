@@ -1,3 +1,4 @@
+import { PRESET_CATEGORIES } from './categories.js';
 /**
  * Skema entitas Inviline Foundry OS.
  *
@@ -12,7 +13,8 @@ export const SCHEMA_VERSION = 2;
 // Migrasi otomatis: src/data/migrations.js
 
 export const STAGE_STATUS = ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'];
-export const STYLE_CATEGORIES = ['Display', 'Script', 'Grunge', 'Sans'];
+/** Kategori preset (lihat src/data/categories.js); `fonts.category` juga menerima kategori kustom. */
+export const STYLE_CATEGORIES = PRESET_CATEGORIES;
 export const JOB_STATUS = ['QUEUED', 'RUNNING', 'DONE', 'FAILED'];
 export const NOTE_TYPES = ['NOTE', 'QC_ALERT', 'HANDOVER'];
 
@@ -23,7 +25,7 @@ export const ENTITIES = {
       tracking_code: 'string — INV-001 dst. (unik)',
       name: 'string — nama tampilan',
       family_name: 'string|null — nama family dari file (hasil X-Ray)',
-      category: `enum ${STYLE_CATEGORIES.join('|')}`,
+      category: `string — preset ${STYLE_CATEGORIES.join('|')} atau kategori kustom (≤ 40 karakter)`,
       mood_tags: 'string[]',
       stage_status: `enum ${STAGE_STATUS.join('|')}`,
       designer: 'string',

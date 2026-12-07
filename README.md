@@ -33,6 +33,10 @@ npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
 - **Kalender Smart Foundry** — Target/Launch, QC Pass, Update, serta jadwal & tanggal tayang per kanal;
   status jadwal vs QC: Sudah rilis / Lewat jadwal / Terblokir QC / Berisiko (≤ 14 hari, QC belum lolos) /
   Sesuai jadwal.
+- **Kategori font** — preset Display, Script, Grunge, Sans, Serif, Slab Serif, Brush, Handwritten,
+  Blackletter, Monospace, Decorative, plus kategori kustom ("+ Kategori kustom…"). Nilai tersimpan
+  memakai nama kanonik Inggris (stabil di backup JSON); label mengikuti bahasa aktif. Input dirapikan dan
+  dicocokkan ke preset tanpa peduli huruf (`slab-serif` → `Slab Serif`), juga saat import backup.
 - **Kanal per font** — preset Creative Market, Creative Fabrica, Gumroad, Envato Elements, MyFonts,
   Website Inviline (marketplace) dan Behance, Instagram, Pinterest (showcase), plus kanal custom;
   masing-masing punya status, tanggal jadwal/tayang, URL, SKU, catatan.
@@ -47,6 +51,7 @@ src/
     migrations.js          Migrasi data lama (v1 → v2: styles, schedule, channels)
     glyphStandards.json    Karakter wajib/informasional, fitur OT, preset kerning, batas
     styleStandards.json    Nama weight/width, kata kunci slope & dekorasi, style preset
+    categories.js          Kategori preset/kustom: normalisasi, label i18n, tebakan dari nama
     channelPresets.js      Preset kanal marketplace & showcase + status kanal
     seedFonts.js           7 font contoh INV-001…INV-007 + style, jadwal, kanal, rilis & catatan
   services/
@@ -66,7 +71,7 @@ src/
     schedule.js            Status jadwal vs QC + event kalender
   hooks/useStore.js        useEntity(), useStyleRuntime()
   components/
-    ui.jsx, Toaster.jsx, Dialog.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
+    ui.jsx, Toaster.jsx, Dialog.jsx, CategorySelect.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
     catalog/               AddFontDialog, DeleteFontDialog
     inspector/             FontInspector, DetailsPanel, StylesPanel, SpecimenPanel, WaterfallPanel,
                            MetricsPanel, GlyphAuditPanel, SchedulePanel

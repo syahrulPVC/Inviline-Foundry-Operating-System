@@ -1,11 +1,12 @@
 import { FileSpreadsheet, Activity, AlertTriangle, ArrowRight, Cpu, UploadCloud, CalendarClock, Store } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
-import { STAGE_STATUS, STYLE_CATEGORIES, ENTITIES } from '../data/schema.js';
+import { STAGE_STATUS, ENTITIES } from '../data/schema.js';
 import { CHANNEL_PRESETS } from '../data/channelPresets.js';
 import { scheduleHealth, SCHEDULE_HEALTH } from '../utils/schedule.js';
 import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_META, PhaseBadge, QcBadge, cx } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
+import { listCategories, categoryLabel } from '../data/categories.js';
 
 export default function ControlRoom({ navigate }) {
   const { t, fmtDate, fmtDateTime } = useI18n();
@@ -64,7 +65,7 @@ export default function ControlRoom({ navigate }) {
                   {byStage[s].map((f) => (
                     <button key={f.id} onClick={() => navigate('catalog', f.id)} className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-2 text-left hover:border-zinc-400">
                       <p className="font-mono text-[10px] text-zinc-400">
-                        {f.tracking_code} · {f.category} · {t('catalog.styles_count', { count: f.styles?.length ?? 0 })}
+                        {f.tracking_code} · {categoryLabel(f.category, t)} · {t('catalog.styles_count', { count: f.styles?.length ?? 0 })}
                       </p>
                       <p className="truncate text-xs font-semibold">{f.name}</p>
                     </button>
@@ -137,11 +138,14 @@ export default function ControlRoom({ navigate }) {
         <div className="grid gap-6 lg:grid-cols-3">
           <Card title={t('control.categories')}>
             <div className="space-y-2.5">
-              {STYLE_CATEGORIES.map((c) => {
-                const n = fonts.filter((f) => f.category === c).length;
+              {listCategories(fonts)
+                .map((c) => [c, fonts.filter((f) => f.category === c).length])
+                .filter(([, n]) => n > 0)
+                .sort((a, b) => b[1] - a[1])
+                .map(([c, n]) => {
                 return (
                   <div key={c} className="flex items-center gap-3 text-xs">
-                    <span className="w-16 text-zinc-600">{c}</span>
+                    <span className="w-24 truncate text-zinc-600" title={categoryLabel(c, t)}>{categoryLabel(c, t)}</span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100">
                       <div className="h-full rounded-full bg-zinc-800" style={{ width: `${fonts.length ? (n / fonts.length) * 100 : 0}%` }} />
                     </div>

@@ -1,3 +1,4 @@
+import { normalizeCategory, DEFAULT_CATEGORY } from '../data/categories.js';
 /**
  * catalogService — operasi domain katalog di atas storageService:
  * tambah/edit/hapus font, kelola style family, kanal marketplace, dan
@@ -43,7 +44,7 @@ export function createFont(fields = {}) {
       tracking_code,
       name,
       family_name: fields.family_name ?? null,
-      category: fields.category ?? 'Sans',
+      category: normalizeCategory(fields.category) ?? DEFAULT_CATEGORY,
       mood_tags: fields.mood_tags ?? [],
       stage_status: fields.stage_status ?? 'DRAFT',
       designer: fields.designer ?? '',
@@ -66,6 +67,10 @@ export function updateFont(id, patch) {
   if ('name' in next) {
     next.name = String(next.name ?? '').trim();
     if (!next.name) throw new CatalogError('NAME_REQUIRED');
+  }
+  if ('category' in next) {
+    next.category = normalizeCategory(next.category);
+    if (!next.category) throw new CatalogError('CATEGORY_REQUIRED');
   }
   if ('tracking_code' in next && next.tracking_code !== font.tracking_code) {
     next.tracking_code = validateTrackingCode(next.tracking_code, id);

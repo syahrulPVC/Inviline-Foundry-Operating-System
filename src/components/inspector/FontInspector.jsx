@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Type, Layers, Ruler, Grid3x3, Loader2, AlertTriangle, ArrowLeft, Info, Shapes, CalendarClock } from 'lucide-react';
-import { STYLE_CATEGORIES } from '../../data/schema.js';
 import storage from '../../services/storageService.js';
 import { updateFont } from '../../services/catalogService.js';
 import { useEntity, useStyleRuntime } from '../../hooks/useStore.js';
 import { useI18n } from '../../i18n/index.jsx';
 import { scheduleHealth } from '../../utils/schedule.js';
-import { StageSelect, QcBadge, HealthBadge, CATEGORY_FALLBACK, cx } from '../ui.jsx';
+import { StageSelect, QcBadge, HealthBadge, categoryFallback, cx } from '../ui.jsx';
 import UploadXrayButton from '../UploadXrayButton.jsx';
 import SpecimenPanel from './SpecimenPanel.jsx';
 import WaterfallPanel from './WaterfallPanel.jsx';
@@ -15,6 +14,8 @@ import GlyphAuditPanel from './GlyphAuditPanel.jsx';
 import DetailsPanel from './DetailsPanel.jsx';
 import StylesPanel from './StylesPanel.jsx';
 import SchedulePanel from './SchedulePanel.jsx';
+import CategorySelect from '../CategorySelect.jsx';
+import { categoryLabel } from '../../data/categories.js';
 
 const TABS = [
   { id: 'details', icon: Info },
@@ -47,7 +48,7 @@ export default function FontInspector({ font, navigate, initialTab }) {
   const health = scheduleHealth(font, releases);
 
   const summary = runtime?.summary ?? (style?.latest_release_id ? latest?.xray_report : null) ?? (!styles.length ? latest?.xray_report : null) ?? null;
-  const fallback = CATEGORY_FALLBACK[font.category];
+  const fallback = categoryFallback(font.category);
   const fontFamily = runtime?.cssFamily ? `"${runtime.cssFamily}", ${fallback}` : fallback;
   const metrics = summary?.metrics ?? ESTIMATED_METRICS;
   const usingFallback = !runtime?.cssFamily;
@@ -67,17 +68,14 @@ export default function FontInspector({ font, navigate, initialTab }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-zinc-900 px-2 py-0.5 font-mono text-xs font-semibold text-lime-400">{font.tracking_code}</span>
-              <select
+              <CategorySelect
                 value={font.category}
-                onChange={(e) => updateFont(font.id, { category: e.target.value })}
+                onChange={(category) => updateFont(font.id, { category })}
                 className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-600"
+                inputClassName="h-6 w-40 rounded border border-zinc-300 px-1.5 text-xs"
                 title={t('field.category')}
                 aria-label={t('field.category')}
-              >
-                {STYLE_CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
+              />
               {summary && <QcBadge status={summary.status} />}
               {health.health !== 'NO_DATE' && <HealthBadge health={health.health} days={health.days_to_launch} />}
             </div>
@@ -139,7 +137,7 @@ export default function FontInspector({ font, navigate, initialTab }) {
         {usingFallback && !loading && STYLE_TABS.has(tab) && (
           <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-            {t('inspector.fallback_warning', { category: font.category })}
+            {t('inspector.fallback_warning', { category: categoryLabel(font.category, t) })}
           </p>
         )}
       </div>

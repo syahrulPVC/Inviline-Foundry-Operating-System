@@ -1,3 +1,4 @@
+import { normalizeCategory, DEFAULT_CATEGORY } from './categories.js';
 /**
  * Migrasi data antar versi skema. Dipanggil storageService saat aplikasi
  * dibuka (data lokal lama) dan saat import backup JSON versi lama.
@@ -12,6 +13,8 @@ const EMPTY_SCHEDULE = { target_launch_date: null, qc_pass_date: null, update_da
 export function normalizeFont(font, releases = []) {
   const f = { ...font };
   f.mood_tags = Array.isArray(f.mood_tags) ? f.mood_tags : [];
+  // Preset dicocokkan tanpa peduli huruf; kategori kustom dipertahankan; kosong → default.
+  f.category = normalizeCategory(f.category) ?? DEFAULT_CATEGORY;
   f.schedule = { ...EMPTY_SCHEDULE, ...(f.schedule ?? {}) };
   if (!Array.isArray(f.channels)) f.channels = presetChannels(f.id);
   if (!Array.isArray(f.styles)) {
