@@ -1,0 +1,237 @@
+/**
+ * storageService — abstraksi penyimpanan Inviline Foundry OS.
+ *
+ * Fase 1: localStorage (satu key per entitas) + Export/Import backup JSON.
+ * Semua UI hanya bicara ke API di bawah ini (list/get/create/update/remove),
+ * sehingga di fase berikutnya adapter bisa diganti ke database tim
+ * (REST/Supabase/Postgres) tanpa menyentuh komponen.
+ *
+ * Bentuk record seragam: { id, created_at, updated_at, ...fields }.
+ */
+import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
+
+const PREFIX = 'inviline.v1.';
+const META_KEY = `${PREFIX}__meta`;
+
+// ---------------------------------------------------------------------------
+// Adapter: localStorage (dengan fallback in-memory bila tidak tersedia).
+// ---------------------------------------------------------------------------
+function createLocalAdapter() {
+  const memory = new Map();
+  const ls = (() => {
+    try {
+      const k = '__inviline_probe__';
+      window.localStorage.setItem(k, '1');
+      window.localStorage.removeItem(k);
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })();
+  return {
+    read(key) {
+      const raw = ls ? ls.getItem(key) : memory.get(key);
+      if (raw == null) return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    },
+    write(key, value) {
+      const raw = JSON.stringify(value);
+      if (ls) ls.setItem(key, raw);
+      else memory.set(key, raw);
+    },
+    remove(key) {
+      if (ls) ls.removeItem(key);
+      else memory.delete(key);
+    },
+  };
+}
+
+let adapter = createLocalAdapter();
+const listeners = new Set();
+const cache = new Map();
+
+function assertEntity(entity) {
+  if (!ENTITY_NAMES.includes(entity)) {
+    throw new Error(`Entitas tidak dikenal: "${entity}". Pilihan: ${ENTITY_NAMES.join(', ')}`);
+  }
+}
+
+function load(entity) {
+  if (!cache.has(entity)) cache.set(entity, adapter.read(PREFIX + entity) ?? []);
+  return cache.get(entity);
+}
+
+function save(entity, rows) {
+  cache.set(entity, rows);
+  adapter.write(PREFIX + entity, rows);
+  emit(entity);
+}
+
+function emit(entity) {
+  for (const fn of listeners) fn(entity);
+}
+
+export function newId(prefix = 'id') {
+  const rand =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${Date.now().toString(36)}${rand}`;
+}
+
+const now = () => new Date().toISOString();
+
+// ---------------------------------------------------------------------------
+// CRUD API
+// ---------------------------------------------------------------------------
+export const storage = {
+  list(entity, predicate) {
+    assertEntity(entity);
+    const rows = load(entity);
+    return predicate ? rows.filter(predicate) : rows.slice();
+  },
+
+  get(entity, id) {
+    assertEntity(entity);
+    return load(entity).find((r) => r.id === id) ?? null;
+  },
+
+  create(entity, fields) {
+    assertEntity(entity);
+    const ts = now();
+    const record = { id: fields.id ?? newId(entity.slice(0, 4)), created_at: ts, updated_at: ts, ...fields };
+    save(entity, [...load(entity), record]);
+    return record;
+  },
+
+  update(entity, id, patch) {
+    assertEntity(entity);
+    let updated = null;
+    const rows = load(entity).map((r) => {
+      if (r.id !== id) return r;
+      updated = { ...r, ...patch, id: r.id, created_at: r.created_at, updated_at: now() };
+      return updated;
+    });
+    if (!updated) throw new Error(`${entity}/${id} tidak ditemukan`);
+    save(entity, rows);
+    return updated;
+  },
+
+  remove(entity, id) {
+    assertEntity(entity);
+    save(entity, load(entity).filter((r) => r.id !== id));
+  },
+
+  /** Ganti seluruh isi entitas (dipakai import & seed). */
+  replaceAll(entity, rows) {
+    assertEntity(entity);
+    save(entity, rows);
+  },
+
+  subscribe(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+
+  meta() {
+    return adapter.read(META_KEY) ?? { schema_version: SCHEMA_VERSION, seeded_at: null };
+  },
+
+  /** Isi data awal sekali saja (saat storage kosong). */
+  seedIfEmpty(seed) {
+    const meta = this.meta();
+    if (meta.seeded_at) return false;
+    for (const entity of ENTITY_NAMES) {
+      if (seed[entity] && load(entity).length === 0) save(entity, seed[entity]);
+    }
+    adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, seeded_at: now() });
+    return true;
+  },
+
+  resetAll() {
+    for (const entity of ENTITY_NAMES) {
+      adapter.remove(PREFIX + entity);
+      cache.delete(entity);
+      emit(entity);
+    }
+    adapter.remove(META_KEY);
+  },
+
+  // -------------------------------------------------------------------------
+  // Backup JSON
+  // -------------------------------------------------------------------------
+  exportBackup() {
+    const data = {};
+    for (const entity of ENTITY_NAMES) data[entity] = load(entity);
+    return {
+      app: 'inviline-foundry-os',
+      schema_version: SCHEMA_VERSION,
+      exported_at: now(),
+      data,
+    };
+  },
+
+  downloadBackup() {
+    const backup = this.exportBackup();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `inviline-backup-${backup.exported_at.slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  /**
+   * @param {object|string} backup  hasil exportBackup() (objek atau teks JSON)
+   * @param {{mode?: 'replace'|'merge'}} opts  merge = upsert berdasarkan id
+   */
+  importBackup(backup, { mode = 'replace' } = {}) {
+    const parsed = typeof backup === 'string' ? JSON.parse(backup) : backup;
+    if (!parsed || parsed.app !== 'inviline-foundry-os' || typeof parsed.data !== 'object') {
+      throw new Error('File bukan backup Inviline Foundry OS yang valid.');
+    }
+    if (parsed.schema_version > SCHEMA_VERSION) {
+      throw new Error(`Backup memakai skema v${parsed.schema_version}, aplikasi ini v${SCHEMA_VERSION}. Perbarui aplikasi dulu.`);
+    }
+    const summary = {};
+    for (const entity of ENTITY_NAMES) {
+      const incoming = Array.isArray(parsed.data[entity]) ? parsed.data[entity] : [];
+      if (mode === 'merge') {
+        const byId = new Map(load(entity).map((r) => [r.id, r]));
+        for (const r of incoming) byId.set(r.id, r);
+        save(entity, [...byId.values()]);
+      } else {
+        save(entity, incoming);
+      }
+      summary[entity] = incoming.length;
+    }
+    adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, seeded_at: this.meta().seeded_at ?? now() });
+    return summary;
+  },
+
+  /** Ganti adapter (mis. ke API tim di fase 2). Adapter: { read, write, remove }. */
+  useAdapter(next) {
+    adapter = next;
+    cache.clear();
+    for (const entity of ENTITY_NAMES) emit(entity);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Helper domain kecil
+// ---------------------------------------------------------------------------
+export function nextTrackingCode() {
+  const max = storage
+    .list('fonts')
+    .map((f) => parseInt(String(f.tracking_code).replace(/\D/g, ''), 10))
+    .filter(Number.isFinite)
+    .reduce((a, b) => Math.max(a, b), 0);
+  return `INV-${String(max + 1).padStart(3, '0')}`;
+}
+
+export default storage;
