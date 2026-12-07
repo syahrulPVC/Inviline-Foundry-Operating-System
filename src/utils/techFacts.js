@@ -1,6 +1,7 @@
 /**
- * Menurunkan "fakta teknis" marketing dari ringkasan X-Ray.
+ * Menurunkan "fakta teknis" marketing dari ringkasan X-Ray (+ style family).
  * Murni fungsi data → data, siap dipakai generator copy AI di Fase 3.
+ * Kalimat bullet dibuat saat render (buildFactBullets) agar ikut bahasa UI.
  */
 export function cleanVersion(v) {
   if (!v) return null;
@@ -12,13 +13,13 @@ export function buildTechFacts(summary, font) {
   if (!summary) return null;
   const { metadata: md, coverage, features, metrics } = summary;
   const featureTags = features.list.map((f) => f.tag);
-  const stylisticSets = featureTags.filter((t) => /^ss\d\d$/.test(t));
-  const languages = ['Basic Latin (A–Z, a–z, 0–9)'];
-  for (const g of coverage.informational) if (g.coverage >= 95) languages.push(g.label);
+  const languages = ['basic_latin'];
+  for (const g of coverage.informational) if (g.coverage >= 95) languages.push(g.id);
 
-  const facts = {
+  return {
     family: md.family ?? font?.name ?? null,
-    style: md.subfamily,
+    style: summary.style?.name ?? md.subfamily,
+    family_styles: (font?.styles ?? []).map((s) => s.name),
     version: cleanVersion(md.version),
     file_format: summary.file.format,
     outline: md.outline_format,
@@ -32,21 +33,33 @@ export function buildTechFacts(summary, font) {
     has_ligatures: featureTags.some((t) => ['liga', 'dlig', 'rlig'].includes(t)),
     has_contextual_alternates: featureTags.includes('calt'),
     has_swashes: featureTags.includes('swsh'),
-    stylistic_sets: stylisticSets,
+    stylistic_sets: featureTags.filter((t) => /^ss\d\d$/.test(t)),
     has_kerning: features.has_kerning,
     x_height_ratio: metrics.x_height && metrics.cap_height ? Math.round((metrics.x_height / metrics.cap_height) * 100) / 100 : null,
+    license: md.license ?? null,
+    license_url: md.license_url ?? null,
     qc_status: summary.status,
   };
+}
 
-  const bullets = [];
-  bullets.push(`${facts.glyph_count} glyph${facts.is_variable ? ' · Variable font' : ''} dalam format ${facts.file_format} (${facts.outline} outlines)`);
-  bullets.push(`Kelengkapan karakter wajib ${facts.required_coverage_percent}% — ${languages.join(', ')}`);
-  if (facts.has_ligatures) bullets.push('Dilengkapi ligatur (liga/dlig)');
-  if (facts.has_contextual_alternates) bullets.push('Contextual alternates (calt) untuk tulisan lebih natural');
-  if (facts.has_swashes) bullets.push('Swash alternates (swsh)');
-  if (stylisticSets.length) bullets.push(`${stylisticSets.length} stylistic set (${stylisticSets.join(', ')})`);
-  if (facts.has_kerning) bullets.push('Kerning profesional (GPOS)');
-  if (facts.is_variable) bullets.push(`Sumbu variable: ${md.variable_axes.map((a) => `${a.tag} ${a.min}–${a.max}`).join(', ')}`);
-  facts.bullets = bullets;
-  return facts;
+/** Kalimat fakta untuk ditampilkan; `t` = fungsi terjemahan aktif. */
+export function buildFactBullets(facts, t, styles = facts.family_styles ?? []) {
+  const b = [];
+  if (styles.length) b.push(t('facts.family', { count: styles.length, list: styles.join(', ') }));
+  b.push(t('facts.glyphs', { count: facts.glyph_count, format: facts.file_format, outline: facts.outline, variable: facts.is_variable ? t('facts.variable_suffix') : '' }));
+  b.push(t('facts.coverage', { percent: facts.required_coverage_percent, languages: facts.language_support.map((l) => coverageLabel(l, t)).join(', ') }));
+  if (facts.has_ligatures) b.push(t('facts.ligatures'));
+  if (facts.has_contextual_alternates) b.push(t('facts.calt'));
+  if (facts.has_swashes) b.push(t('facts.swsh'));
+  if (facts.stylistic_sets.length) b.push(t('facts.ss', { count: facts.stylistic_sets.length, list: facts.stylistic_sets.join(', ') }));
+  if (facts.has_kerning) b.push(t('facts.kerning'));
+  if (facts.is_variable) b.push(t('facts.axes', { list: facts.variable_axes.map((a) => `${a.tag} ${a.min}–${a.max}`).join(', ') }));
+  return b;
+}
+
+/** Label coverage; data v1 menyimpan teks bebas → tampilkan apa adanya. */
+export function coverageLabel(id, t) {
+  const key = `coverage.${id}`;
+  const out = t(key);
+  return out === key ? id : out;
 }

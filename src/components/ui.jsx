@@ -1,11 +1,29 @@
 import { STAGE_STATUS } from '../data/schema.js';
+import { useI18n } from '../i18n/index.jsx';
 
 export const STAGE_META = {
-  DRAFT: { label: 'Draft', cls: 'bg-zinc-100 text-zinc-700 ring-zinc-300', dot: 'bg-zinc-400' },
-  QC_PASSED: { label: 'QC Passed', cls: 'bg-sky-50 text-sky-700 ring-sky-200', dot: 'bg-sky-500' },
-  NEEDS_FIX: { label: 'Needs Fix', cls: 'bg-rose-50 text-rose-700 ring-rose-200', dot: 'bg-rose-500' },
-  READY_FOR_MARKETING: { label: 'Ready for Marketing', cls: 'bg-amber-50 text-amber-800 ring-amber-200', dot: 'bg-amber-500' },
-  PUBLISHED: { label: 'Published', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+  DRAFT: { cls: 'bg-zinc-100 text-zinc-700 ring-zinc-300', dot: 'bg-zinc-400' },
+  QC_PASSED: { cls: 'bg-sky-50 text-sky-700 ring-sky-200', dot: 'bg-sky-500' },
+  NEEDS_FIX: { cls: 'bg-rose-50 text-rose-700 ring-rose-200', dot: 'bg-rose-500' },
+  READY_FOR_MARKETING: { cls: 'bg-amber-50 text-amber-800 ring-amber-200', dot: 'bg-amber-500' },
+  PUBLISHED: { cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+};
+
+export const HEALTH_META = {
+  LAUNCHED: 'bg-emerald-100 text-emerald-800',
+  OVERDUE: 'bg-rose-600 text-white',
+  BLOCKED: 'bg-rose-100 text-rose-800',
+  AT_RISK: 'bg-amber-100 text-amber-800',
+  ON_TRACK: 'bg-sky-100 text-sky-800',
+  NO_DATE: 'bg-zinc-100 text-zinc-500',
+};
+
+export const CHANNEL_STATUS_META = {
+  NOT_STARTED: 'bg-zinc-100 text-zinc-600',
+  IN_PROGRESS: 'bg-sky-100 text-sky-800',
+  SCHEDULED: 'bg-violet-100 text-violet-800',
+  LIVE: 'bg-emerald-100 text-emerald-800',
+  PAUSED: 'bg-amber-100 text-amber-800',
 };
 
 export const CATEGORY_FALLBACK = {
@@ -20,16 +38,18 @@ export function cx(...a) {
 }
 
 export function StageBadge({ status, className }) {
+  const { t } = useI18n();
   const m = STAGE_META[status] ?? STAGE_META.DRAFT;
   return (
     <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-nowrap', m.cls, className)}>
       <span className={cx('size-1.5 rounded-full', m.dot)} />
-      {m.label}
+      {t(`stage.${status ?? 'DRAFT'}`)}
     </span>
   );
 }
 
 export function StageSelect({ value, onChange, className }) {
+  const { t } = useI18n();
   return (
     <select
       value={value}
@@ -38,10 +58,20 @@ export function StageSelect({ value, onChange, className }) {
     >
       {STAGE_STATUS.map((s) => (
         <option key={s} value={s}>
-          {STAGE_META[s].label}
+          {t(`stage.${s}`)}
         </option>
       ))}
     </select>
+  );
+}
+
+export function HealthBadge({ health, days }) {
+  const { t } = useI18n();
+  return (
+    <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', HEALTH_META[health] ?? HEALTH_META.NO_DATE)}>
+      {t(`health.${health}`)}
+      {days != null && health !== 'LAUNCHED' && <span className="font-mono font-normal opacity-80">{days >= 0 ? `D-${days}` : `D+${-days}`}</span>}
+    </span>
   );
 }
 
@@ -92,10 +122,11 @@ export function Button({ variant = 'secondary', size = 'md', className, children
 }
 
 export function PageHeader({ index, title, subtitle, actions }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 bg-white px-8 py-5">
       <div>
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400">Modul {index}</p>
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400">{t('common.module', { n: index })}</p>
         <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>}
       </div>
@@ -105,7 +136,8 @@ export function PageHeader({ index, title, subtitle, actions }) {
 }
 
 export function PhaseBadge({ phase }) {
-  return <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-700">Fase {phase}</span>;
+  const { t } = useI18n();
+  return <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-700">{t('common.phase', { n: phase })}</span>;
 }
 
 export function Empty({ icon: Icon, title, children }) {
@@ -129,7 +161,4 @@ export function Stat({ label, value, hint, tone = 'zinc' }) {
   );
 }
 
-export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
-export const fmtDateTime = (iso) =>
-  iso ? new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 export const fmtBytes = (n) => (n == null ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);

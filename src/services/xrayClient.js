@@ -15,7 +15,7 @@ function getWorker() {
       if (!p) return;
       pending.delete(data.id);
       if (data.ok) p.resolve(data.report);
-      else p.reject(Object.assign(new Error(data.error.message), { code: data.error.code }));
+      else p.reject(Object.assign(new Error(data.error.message), { code: data.error.code, params: data.error.params ?? {} }));
     };
     worker.onerror = (e) => {
       for (const p of pending.values()) p.reject(new Error(`Worker X-Ray gagal: ${e.message ?? 'unknown'}`));

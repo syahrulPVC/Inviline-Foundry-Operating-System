@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Sun, Moon, RotateCcw, Megaphone, BadgeCheck, AlignLeft } from 'lucide-react';
 import { Card, cx } from '../ui.jsx';
+import { useI18n } from '../../i18n/index.jsx';
 
 const CONTEXTS = {
   poster: {
-    label: 'Headline Poster',
     icon: Megaphone,
     text: 'MIDNIGHT FESTIVAL 2026',
     size: 96,
@@ -12,7 +12,6 @@ const CONTEXTS = {
     leading: 1.0,
   },
   badge: {
-    label: 'Badge / Logo',
     icon: BadgeCheck,
     text: 'Inviline Co.',
     size: 56,
@@ -20,7 +19,6 @@ const CONTEXTS = {
     leading: 1.05,
   },
   paragraph: {
-    label: 'Paragraph',
     icon: AlignLeft,
     text: 'Huruf yang baik tidak berteriak; ia menuntun mata dari satu kata ke kata berikutnya. The quick brown fox jumps over the lazy dog — 0123456789 (&@#%).',
     size: 18,
@@ -31,7 +29,8 @@ const CONTEXTS = {
 
 const TOGGLEABLE = ['liga', 'dlig', 'calt', 'salt', 'swsh', 'kern', 'smcp', 'onum', 'tnum', 'zero', 'case', 'frac'];
 
-export default function SpecimenPanel({ font, fontFamily, summary }) {
+export default function SpecimenPanel({ font, fontFamily, cssStyle = {}, summary }) {
+  const { t } = useI18n();
   const [context, setContext] = useState('poster');
   const [text, setText] = useState(CONTEXTS.poster.text);
   const [size, setSize] = useState(CONTEXTS.poster.size);
@@ -56,6 +55,7 @@ export default function SpecimenPanel({ font, fontFamily, summary }) {
     .join(', ');
 
   const style = {
+    ...cssStyle,
     fontFamily,
     fontSize: `${size}px`,
     letterSpacing: `${tracking}em`,
@@ -80,20 +80,20 @@ export default function SpecimenPanel({ font, fontFamily, summary }) {
                   context === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100',
                 )}
               >
-                <c.icon className="size-3.5" /> {c.label}
+                <c.icon className="size-3.5" /> {t(`specimen.ctx_${id}`)}
               </button>
             ))}
           </div>
           <button onClick={() => setDark((d) => !d)} className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100">
             {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-            {dark ? 'Light preview' : 'Dark preview'}
+            {dark ? t('specimen.light') : t('specimen.dark')}
           </button>
         </div>
 
         <div className={cx('min-h-[420px] transition-colors', bg, fg)}>
           {context === 'poster' && (
             <div className="flex min-h-[420px] flex-col justify-between p-10">
-              <p className="font-mono text-[11px] uppercase tracking-[0.3em] opacity-50">{font.tracking_code} · Poster preview</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.3em] opacity-50">{font.tracking_code} · {t('specimen.poster_preview')}</p>
               <p style={style} className="break-words">
                 {text}
               </p>
@@ -132,21 +132,21 @@ export default function SpecimenPanel({ font, fontFamily, summary }) {
         </div>
       </Card>
 
-      <Card title="Kontrol Specimen">
+      <Card title={t('specimen.controls')}>
         <div className="space-y-4 text-xs">
           <label className="block">
-            <span className="font-medium text-zinc-600">Teks bebas</span>
+            <span className="font-medium text-zinc-600">{t('specimen.free_text')}</span>
             <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className="mt-1 w-full rounded-md border border-zinc-300 p-2 text-sm" />
           </label>
-          <Slider label="Font size" value={size} min={8} max={240} step={1} unit="px" onChange={setSize} />
-          <Slider label="Letter-spacing" value={tracking} min={-0.1} max={0.5} step={0.005} unit="em" onChange={setTracking} />
-          <Slider label="Line-height" value={leading} min={0.7} max={2.5} step={0.05} onChange={setLeading} />
+          <Slider label={t('specimen.size')} value={size} min={8} max={240} step={1} unit="px" onChange={setSize} />
+          <Slider label={t('specimen.tracking')} value={tracking} min={-0.1} max={0.5} step={0.005} unit="em" onChange={setTracking} />
+          <Slider label={t('specimen.leading')} value={leading} min={0.7} max={2.5} step={0.05} onChange={setLeading} />
           <button onClick={() => switchContext(context)} className="flex items-center gap-1 text-zinc-500 hover:text-zinc-900">
-            <RotateCcw className="size-3" /> Reset ke preset {CONTEXTS[context].label}
+            <RotateCcw className="size-3" /> {t('specimen.reset_preset', { name: t(`specimen.ctx_${context}`) })}
           </button>
 
           <div className="border-t border-zinc-100 pt-3">
-            <p className="font-medium text-zinc-600">Fitur OpenType</p>
+            <p className="font-medium text-zinc-600">{t('specimen.ot_features')}</p>
             {available.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {available.map((tag) => {
@@ -154,7 +154,7 @@ export default function SpecimenPanel({ font, fontFamily, summary }) {
                   return (
                     <button
                       key={tag}
-                      title="Klik: aktif → nonaktif → default"
+                      title={t('specimen.feature_cycle')}
                       onClick={() =>
                         setFeatures((f) => {
                           const next = { ...f };
@@ -177,7 +177,7 @@ export default function SpecimenPanel({ font, fontFamily, summary }) {
                 })}
               </div>
             ) : (
-              <p className="mt-1 text-zinc-400">{summary ? 'Tidak ada fitur yang bisa di-toggle.' : 'Tersedia setelah X-Ray file asli.'}</p>
+              <p className="mt-1 text-zinc-400">{summary ? t('specimen.no_toggle') : t('specimen.after_xray')}</p>
             )}
           </div>
         </div>

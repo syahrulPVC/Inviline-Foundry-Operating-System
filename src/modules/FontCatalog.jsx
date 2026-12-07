@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react';
-import { Search, FileType2, Filter, X } from 'lucide-react';
+import { Search, FileType2, Filter, X, Plus, Layers } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
+import { useI18n } from '../i18n/index.jsx';
 import { STAGE_STATUS, STYLE_CATEGORIES } from '../data/schema.js';
-import { PageHeader, StageBadge, STAGE_META, CATEGORY_FALLBACK, cx, Empty } from '../components/ui.jsx';
+import { scheduleHealth } from '../utils/schedule.js';
+import { PageHeader, StageBadge, HealthBadge, CATEGORY_FALLBACK, cx, Empty, Button } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import FontInspector from '../components/inspector/FontInspector.jsx';
+import AddFontDialog from '../components/catalog/AddFontDialog.jsx';
 
-export default function FontCatalog({ fontId, navigate }) {
+export default function FontCatalog({ fontId, view, navigate }) {
+  const { t } = useI18n();
   const fonts = useEntity('fonts');
+  const releases = useEntity('font_releases_and_xray');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('ALL');
   const [mood, setMood] = useState('ALL');
   const [stage, setStage] = useState('ALL');
+  const [adding, setAdding] = useState(false);
 
   const allMoods = useMemo(() => [...new Set(fonts.flatMap((f) => f.mood_tags ?? []))].sort(), [fonts]);
 
@@ -19,7 +25,8 @@ export default function FontCatalog({ fontId, navigate }) {
     const term = q.trim().toLowerCase();
     return fonts
       .filter((f) => {
-        if (term && ![f.name, f.tracking_code, f.family_name, f.designer].some((v) => String(v ?? '').toLowerCase().includes(term))) return false;
+        const haystack = [f.name, f.tracking_code, f.family_name, f.designer, ...(f.styles ?? []).map((s) => s.name)];
+        if (term && !haystack.some((v) => String(v ?? '').toLowerCase().includes(term))) return false;
         if (category !== 'ALL' && f.category !== category) return false;
         if (mood !== 'ALL' && !(f.mood_tags ?? []).includes(mood)) return false;
         if (stage !== 'ALL' && f.stage_status !== stage) return false;
@@ -29,19 +36,27 @@ export default function FontCatalog({ fontId, navigate }) {
   }, [fonts, q, category, mood, stage]);
 
   const selected = fonts.find((f) => f.id === fontId) ?? null;
-  const select = (id) => navigate('catalog', id);
+  const select = (id, tab = null) => navigate('catalog', id, tab);
   const anyFilter = q || category !== 'ALL' || mood !== 'ALL' || stage !== 'ALL';
 
   return (
     <div className="flex min-h-full flex-col">
       <PageHeader
         index={2}
-        title="Font Catalog & Lab Inspector"
-        subtitle="Cari, filter, dan bedah font — specimen, waterfall, metrik, pasangan huruf, glyph & X-Ray."
-        actions={<UploadXrayButton onDone={(f) => select(f.id)} />}
+        title={t('nav.catalog')}
+        subtitle={t('catalog.subtitle')}
+        actions={
+          <>
+            <Button onClick={() => setAdding(true)}>
+              <Plus className="size-4" /> {t('catalog.add_font')}
+            </Button>
+            <UploadXrayButton onDone={(f) => select(f.id)} />
+          </>
+        }
       />
+      <AddFontDialog open={adding} onClose={() => setAdding(false)} onCreated={(f) => select(f.id, 'details')} />
 
-      <div className="flex flex-1 min-h-0">
+      <div className="flex min-h-0 flex-1">
         {/* --- Katalog --- */}
         <div className="w-80 shrink-0 border-r border-zinc-200 bg-white">
           <div className="space-y-3 border-b border-zinc-100 p-4">
@@ -50,7 +65,7 @@ export default function FontCatalog({ fontId, navigate }) {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari nama atau kode INV-xxx…"
+                placeholder={t('catalog.search')}
                 className="h-9 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-3 pl-9 text-sm focus:border-zinc-500 focus:bg-white focus:outline-none"
               />
             </label>
@@ -59,36 +74,33 @@ export default function FontCatalog({ fontId, navigate }) {
                 <button
                   key={c}
                   onClick={() => setCategory(c)}
-                  className={cx(
-                    'rounded-full px-2.5 py-1 text-xs font-medium',
-                    category === c ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200',
-                  )}
+                  className={cx('rounded-full px-2.5 py-1 text-xs font-medium', category === c ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200')}
                 >
-                  {c === 'ALL' ? 'Semua' : c}
+                  {c === 'ALL' ? t('common.all') : c}
                 </button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <select value={mood} onChange={(e) => setMood(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs">
-                <option value="ALL">Semua mood</option>
+              <select value={mood} onChange={(e) => setMood(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs" aria-label={t('field.mood_tags')}>
+                <option value="ALL">{t('catalog.all_moods')}</option>
                 {allMoods.map((m) => (
                   <option key={m} value={m}>
                     #{m}
                   </option>
                 ))}
               </select>
-              <select value={stage} onChange={(e) => setStage(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs">
-                <option value="ALL">Semua stage</option>
+              <select value={stage} onChange={(e) => setStage(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs" aria-label={t('field.stage')}>
+                <option value="ALL">{t('catalog.all_stages')}</option>
                 {STAGE_STATUS.map((s) => (
                   <option key={s} value={s}>
-                    {STAGE_META[s].label}
+                    {t(`stage.${s}`)}
                   </option>
                 ))}
               </select>
             </div>
             <div className="flex items-center justify-between text-[11px] text-zinc-500">
               <span className="flex items-center gap-1">
-                <Filter className="size-3" /> {filtered.length} dari {fonts.length} font
+                <Filter className="size-3" /> {t('catalog.count', { shown: filtered.length, total: fonts.length })}
               </span>
               {anyFilter && (
                 <button
@@ -100,44 +112,56 @@ export default function FontCatalog({ fontId, navigate }) {
                     setStage('ALL');
                   }}
                 >
-                  <X className="size-3" /> reset
+                  <X className="size-3" /> {t('common.reset')}
                 </button>
               )}
             </div>
           </div>
           <ul className="divide-y divide-zinc-100">
-            {filtered.map((f) => (
-              <li key={f.id}>
-                <button
-                  onClick={() => select(f.id)}
-                  className={cx('w-full px-4 py-3 text-left transition-colors', f.id === fontId ? 'bg-lime-50 ring-1 ring-inset ring-lime-300' : 'hover:bg-zinc-50')}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-zinc-500">{f.tracking_code}</span>
-                    <StageBadge status={f.stage_status} />
-                  </div>
-                  <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{f.name}</p>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">{f.category}</span>
-                    {f.current_version && <span>v{f.current_version}</span>}
-                    {f.has_binary && (
-                      <span className="flex items-center gap-0.5 text-emerald-600">
-                        <FileType2 className="size-3" /> file
+            {filtered.map((f) => {
+              const h = scheduleHealth(f, releases);
+              return (
+                <li key={f.id}>
+                  <button
+                    onClick={() => select(f.id)}
+                    className={cx('w-full px-4 py-3 text-left transition-colors', f.id === fontId ? 'bg-lime-50 ring-1 ring-inset ring-lime-300' : 'hover:bg-zinc-50')}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-zinc-500">{f.tracking_code}</span>
+                      <StageBadge status={f.stage_status} />
+                    </div>
+                    <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{f.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">{f.category}</span>
+                      <span className="flex items-center gap-0.5" title={(f.styles ?? []).map((s) => s.name).join(', ')}>
+                        <Layers className="size-3" /> {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
                       </span>
+                      {f.current_version && <span>v{f.current_version}</span>}
+                      {f.has_binary && (
+                        <span className="flex items-center gap-0.5 text-emerald-600">
+                          <FileType2 className="size-3" /> {t('catalog.file')}
+                        </span>
+                      )}
+                    </div>
+                    {h.health !== 'NO_DATE' && (
+                      <div className="mt-1.5">
+                        <HealthBadge health={h.health} days={h.days_to_launch} />
+                      </div>
                     )}
-                  </div>
-                  {f.mood_tags?.length > 0 && <p className="mt-1 truncate text-[11px] text-zinc-400">{f.mood_tags.map((m) => `#${m}`).join(' ')}</p>}
-                </button>
-              </li>
-            ))}
-            {filtered.length === 0 && <li className="p-6 text-center text-sm text-zinc-500">Tidak ada font yang cocok.</li>}
+                  </button>
+                </li>
+              );
+            })}
+            {filtered.length === 0 && <li className="p-6 text-center text-sm text-zinc-500">{t('catalog.no_match')}</li>}
           </ul>
         </div>
 
         {/* --- Inspector / overview --- */}
         <div className="min-w-0 flex-1 p-6">
           {selected ? (
-            <FontInspector key={selected.id} font={selected} navigate={navigate} />
+            <FontInspector key={selected.id} font={selected} initialTab={view} navigate={navigate} />
+          ) : fontId ? (
+            <Empty icon={Search} title={t('catalog.not_found')} />
           ) : (
             <Overview fonts={filtered} onSelect={select} />
           )}
@@ -148,10 +172,11 @@ export default function FontCatalog({ fontId, navigate }) {
 }
 
 function Overview({ fonts, onSelect }) {
-  if (!fonts.length) return <Empty icon={Search} title="Tidak ada font yang cocok dengan filter." />;
+  const { t } = useI18n();
+  if (!fonts.length) return <Empty icon={Search} title={t('catalog.no_match')} />;
   return (
     <div>
-      <p className="mb-4 text-sm text-zinc-500">Pilih font untuk masuk ke mode inspeksi, atau unggah file font asli untuk X-Ray.</p>
+      <p className="mb-4 text-sm text-zinc-500">{t('catalog.overview_hint')}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {fonts.map((f) => (
           <button key={f.id} onClick={() => onSelect(f.id)} className="group overflow-hidden rounded-xl border border-zinc-200 bg-white text-left shadow-sm transition hover:border-zinc-400 hover:shadow-md">
@@ -161,7 +186,7 @@ function Overview({ fonts, onSelect }) {
             <div className="flex items-center justify-between gap-2 px-4 py-3">
               <div className="min-w-0">
                 <p className="font-mono text-[11px] text-zinc-500">
-                  {f.tracking_code} · {f.category}
+                  {f.tracking_code} · {f.category} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
                 </p>
                 <p className="truncate text-sm font-semibold">{f.name}</p>
               </div>
@@ -170,7 +195,7 @@ function Overview({ fonts, onSelect }) {
           </button>
         ))}
       </div>
-      <p className="mt-4 text-[11px] text-zinc-400">Thumbnail memakai font sistem pengganti per kategori sampai file asli diunggah.</p>
+      <p className="mt-4 text-[11px] text-zinc-400">{t('catalog.thumb_note')}</p>
     </div>
   );
 }

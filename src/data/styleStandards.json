@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "weights": [
+    { "value": 100, "name": "Thin", "keywords": ["thin", "hairline"] },
+    { "value": 200, "name": "ExtraLight", "keywords": ["extralight", "ultralight", "extra light", "ultra light"] },
+    { "value": 300, "name": "Light", "keywords": ["light"] },
+    { "value": 400, "name": "Regular", "keywords": ["regular", "normal", "book", "roman", "plain"] },
+    { "value": 500, "name": "Medium", "keywords": ["medium"] },
+    { "value": 600, "name": "SemiBold", "keywords": ["semibold", "demibold", "semi bold", "demi bold", "demi"] },
+    { "value": 700, "name": "Bold", "keywords": ["bold"] },
+    { "value": 800, "name": "ExtraBold", "keywords": ["extrabold", "ultrabold", "extra bold", "ultra bold", "heavy"] },
+    { "value": 900, "name": "Black", "keywords": ["black", "ultra", "fat"] }
+  ],
+  "widths": [
+    { "value": 1, "name": "UltraCondensed", "keywords": ["ultracondensed", "ultra condensed"] },
+    { "value": 2, "name": "ExtraCondensed", "keywords": ["extracondensed", "extra condensed", "compressed"] },
+    { "value": 3, "name": "Condensed", "keywords": ["condensed", "cond", "narrow"] },
+    { "value": 4, "name": "SemiCondensed", "keywords": ["semicondensed", "semi condensed"] },
+    { "value": 5, "name": "Normal", "keywords": [] },
+    { "value": 6, "name": "SemiExtended", "keywords": ["semiextended", "semiexpanded", "semi extended", "semi expanded"] },
+    { "value": 7, "name": "Extended", "keywords": ["extended", "expanded", "wide"] },
+    { "value": 8, "name": "ExtraExtended", "keywords": ["extraextended", "extraexpanded", "extra extended", "extra expanded"] },
+    { "value": 9, "name": "UltraExtended", "keywords": ["ultraextended", "ultraexpanded", "ultra extended", "ultra expanded"] }
+  ],
+  "slopeKeywords": {
+    "italic": ["italic", "ital", "it", "cursive", "kursiv"],
+    "oblique": ["oblique", "slanted", "slant"]
+  },
+  "decorations": ["Outline", "Inline", "Shadow", "Rounded", "Stencil", "Rough", "Distressed", "Textured", "Swash", "Alternate", "Extrude", "3D", "Solid", "Fill", "Line", "Dots", "Ornaments", "Hand", "Display", "Text", "Caps", "Script", "Sans", "Serif"],
+  "presetStyles": ["Regular", "Italic", "Bold", "Bold Italic", "Light", "Medium", "SemiBold", "Black", "Outline", "Condensed", "Extended", "Variable"],
+  "mismatchWeightDelta": 150
+}
