@@ -1,0 +1,176 @@
+import { useMemo, useState } from 'react';
+import { Search, FileType2, Filter, X } from 'lucide-react';
+import { useEntity } from '../hooks/useStore.js';
+import { STAGE_STATUS, STYLE_CATEGORIES } from '../data/schema.js';
+import { PageHeader, StageBadge, STAGE_META, CATEGORY_FALLBACK, cx, Empty } from '../components/ui.jsx';
+import UploadXrayButton from '../components/UploadXrayButton.jsx';
+import FontInspector from '../components/inspector/FontInspector.jsx';
+
+export default function FontCatalog({ fontId, navigate }) {
+  const fonts = useEntity('fonts');
+  const [q, setQ] = useState('');
+  const [category, setCategory] = useState('ALL');
+  const [mood, setMood] = useState('ALL');
+  const [stage, setStage] = useState('ALL');
+
+  const allMoods = useMemo(() => [...new Set(fonts.flatMap((f) => f.mood_tags ?? []))].sort(), [fonts]);
+
+  const filtered = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return fonts
+      .filter((f) => {
+        if (term && ![f.name, f.tracking_code, f.family_name, f.designer].some((v) => String(v ?? '').toLowerCase().includes(term))) return false;
+        if (category !== 'ALL' && f.category !== category) return false;
+        if (mood !== 'ALL' && !(f.mood_tags ?? []).includes(mood)) return false;
+        if (stage !== 'ALL' && f.stage_status !== stage) return false;
+        return true;
+      })
+      .sort((a, b) => a.tracking_code.localeCompare(b.tracking_code));
+  }, [fonts, q, category, mood, stage]);
+
+  const selected = fonts.find((f) => f.id === fontId) ?? null;
+  const select = (id) => navigate('catalog', id);
+  const anyFilter = q || category !== 'ALL' || mood !== 'ALL' || stage !== 'ALL';
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <PageHeader
+        index={2}
+        title="Font Catalog & Lab Inspector"
+        subtitle="Cari, filter, dan bedah font — specimen, waterfall, metrik, pasangan huruf, glyph & X-Ray."
+        actions={<UploadXrayButton onDone={(f) => select(f.id)} />}
+      />
+
+      <div className="flex flex-1 min-h-0">
+        {/* --- Katalog --- */}
+        <div className="w-80 shrink-0 border-r border-zinc-200 bg-white">
+          <div className="space-y-3 border-b border-zinc-100 p-4">
+            <label className="relative block">
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Cari nama atau kode INV-xxx…"
+                className="h-9 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-3 pl-9 text-sm focus:border-zinc-500 focus:bg-white focus:outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-1">
+              {['ALL', ...STYLE_CATEGORIES].map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCategory(c)}
+                  className={cx(
+                    'rounded-full px-2.5 py-1 text-xs font-medium',
+                    category === c ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200',
+                  )}
+                >
+                  {c === 'ALL' ? 'Semua' : c}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select value={mood} onChange={(e) => setMood(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs">
+                <option value="ALL">Semua mood</option>
+                {allMoods.map((m) => (
+                  <option key={m} value={m}>
+                    #{m}
+                  </option>
+                ))}
+              </select>
+              <select value={stage} onChange={(e) => setStage(e.target.value)} className="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs">
+                <option value="ALL">Semua stage</option>
+                {STAGE_STATUS.map((s) => (
+                  <option key={s} value={s}>
+                    {STAGE_META[s].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-zinc-500">
+              <span className="flex items-center gap-1">
+                <Filter className="size-3" /> {filtered.length} dari {fonts.length} font
+              </span>
+              {anyFilter && (
+                <button
+                  className="flex items-center gap-0.5 hover:text-zinc-900"
+                  onClick={() => {
+                    setQ('');
+                    setCategory('ALL');
+                    setMood('ALL');
+                    setStage('ALL');
+                  }}
+                >
+                  <X className="size-3" /> reset
+                </button>
+              )}
+            </div>
+          </div>
+          <ul className="divide-y divide-zinc-100">
+            {filtered.map((f) => (
+              <li key={f.id}>
+                <button
+                  onClick={() => select(f.id)}
+                  className={cx('w-full px-4 py-3 text-left transition-colors', f.id === fontId ? 'bg-lime-50 ring-1 ring-inset ring-lime-300' : 'hover:bg-zinc-50')}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500">{f.tracking_code}</span>
+                    <StageBadge status={f.stage_status} />
+                  </div>
+                  <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{f.name}</p>
+                  <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">{f.category}</span>
+                    {f.current_version && <span>v{f.current_version}</span>}
+                    {f.has_binary && (
+                      <span className="flex items-center gap-0.5 text-emerald-600">
+                        <FileType2 className="size-3" /> file
+                      </span>
+                    )}
+                  </div>
+                  {f.mood_tags?.length > 0 && <p className="mt-1 truncate text-[11px] text-zinc-400">{f.mood_tags.map((m) => `#${m}`).join(' ')}</p>}
+                </button>
+              </li>
+            ))}
+            {filtered.length === 0 && <li className="p-6 text-center text-sm text-zinc-500">Tidak ada font yang cocok.</li>}
+          </ul>
+        </div>
+
+        {/* --- Inspector / overview --- */}
+        <div className="min-w-0 flex-1 p-6">
+          {selected ? (
+            <FontInspector key={selected.id} font={selected} navigate={navigate} />
+          ) : (
+            <Overview fonts={filtered} onSelect={select} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Overview({ fonts, onSelect }) {
+  if (!fonts.length) return <Empty icon={Search} title="Tidak ada font yang cocok dengan filter." />;
+  return (
+    <div>
+      <p className="mb-4 text-sm text-zinc-500">Pilih font untuk masuk ke mode inspeksi, atau unggah file font asli untuk X-Ray.</p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        {fonts.map((f) => (
+          <button key={f.id} onClick={() => onSelect(f.id)} className="group overflow-hidden rounded-xl border border-zinc-200 bg-white text-left shadow-sm transition hover:border-zinc-400 hover:shadow-md">
+            <div className="flex h-32 items-center overflow-hidden bg-zinc-900 px-5 text-4xl text-white" style={{ fontFamily: CATEGORY_FALLBACK[f.category] }}>
+              <span className="truncate">{f.name}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 px-4 py-3">
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] text-zinc-500">
+                  {f.tracking_code} · {f.category}
+                </p>
+                <p className="truncate text-sm font-semibold">{f.name}</p>
+              </div>
+              <StageBadge status={f.stage_status} />
+            </div>
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 text-[11px] text-zinc-400">Thumbnail memakai font sistem pengganti per kategori sampai file asli diunggah.</p>
+    </div>
+  );
+}

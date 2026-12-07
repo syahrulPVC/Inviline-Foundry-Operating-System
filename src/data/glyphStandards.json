@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "required": [
+    { "id": "uppercase", "label": "Uppercase A–Z", "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ" },
+    { "id": "lowercase", "label": "Lowercase a–z", "chars": "abcdefghijklmnopqrstuvwxyz" },
+    { "id": "numerals", "label": "Numerals 0–9", "chars": "0123456789" },
+    { "id": "punctuation", "label": "Basic Punctuation", "chars": ".,:;!?'\"-()/&@#%*" },
+    { "id": "whitespace", "label": "Whitespace", "chars": " " }
+  ],
+  "informational": [
+    {
+      "id": "latin1_accents",
+      "label": "Western European (Latin-1 accents)",
+      "chars": "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝàáâãäåæçèéêëìíîïñòóôõöøùúûüýÿß"
+    },
+    {
+      "id": "currency_symbols",
+      "label": "Currency & Symbols",
+      "chars": "$€£¥¢+=<>[]{}_|~^`\\"
+    },
+    {
+      "id": "typographic_punct",
+      "label": "Typographic Punctuation",
+      "chars": "‘’“”–—…•·«»"
+    }
+  ],
+  "zeroWidthAllowed": ["200B", "200C", "200D", "2060", "FEFF"],
+  "upmRange": { "min": 16, "max": 16384 },
+  "maxFileSizeBytes": 20971520,
+  "trackedFeatures": {
+    "liga": "Standard Ligatures",
+    "dlig": "Discretionary Ligatures",
+    "calt": "Contextual Alternates",
+    "salt": "Stylistic Alternates",
+    "swsh": "Swash",
+    "kern": "Kerning",
+    "mark": "Mark Positioning",
+    "mkmk": "Mark-to-Mark Positioning",
+    "ccmp": "Glyph Composition",
+    "locl": "Localized Forms",
+    "case": "Case-Sensitive Forms",
+    "frac": "Fractions",
+    "ordn": "Ordinals",
+    "sups": "Superscript",
+    "subs": "Subscript",
+    "smcp": "Small Capitals",
+    "c2sc": "Caps to Small Caps",
+    "lnum": "Lining Figures",
+    "onum": "Oldstyle Figures",
+    "pnum": "Proportional Figures",
+    "tnum": "Tabular Figures",
+    "zero": "Slashed Zero",
+    "aalt": "Access All Alternates",
+    "init": "Initial Forms",
+    "medi": "Medial Forms",
+    "fina": "Terminal Forms",
+    "rlig": "Required Ligatures"
+  },
+  "kerningPairPresets": ["AV", "To", "WA", "LT", "yo", "\"A\"", "Ty", "Va", "P.", "r,"]
+}

@@ -1,0 +1,98 @@
+/**
+ * Skema entitas Inviline Foundry OS.
+ *
+ * Satu sumber kebenaran untuk bentuk data. Saat migrasi ke database tim
+ * (mis. Postgres/Supabase), setiap entitas di sini = satu tabel, setiap
+ * field = satu kolom. `id`, `created_at`, `updated_at` dikelola storageService.
+ */
+
+export const SCHEMA_VERSION = 1;
+
+export const STAGE_STATUS = ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'];
+export const STYLE_CATEGORIES = ['Display', 'Script', 'Grunge', 'Sans'];
+export const JOB_STATUS = ['QUEUED', 'RUNNING', 'DONE', 'FAILED'];
+export const NOTE_TYPES = ['NOTE', 'QC_ALERT', 'HANDOVER'];
+
+export const ENTITIES = {
+  fonts: {
+    label: 'Font Catalog',
+    fields: {
+      tracking_code: 'string — INV-001 dst. (unik)',
+      name: 'string — nama tampilan',
+      family_name: 'string|null — nama family dari file (hasil X-Ray)',
+      category: `enum ${STYLE_CATEGORIES.join('|')}`,
+      mood_tags: 'string[]',
+      stage_status: `enum ${STAGE_STATUS.join('|')}`,
+      designer: 'string',
+      current_version: 'string|null',
+      latest_release_id: 'string|null → font_releases_and_xray.id',
+      has_binary: 'boolean — file asli tersimpan di IndexedDB lokal',
+      description: 'string',
+    },
+  },
+  font_releases_and_xray: {
+    label: 'Release & X-Ray Log',
+    fields: {
+      font_id: 'string → fonts.id',
+      tracking_code: 'string',
+      version: 'string',
+      file_name: 'string|null',
+      file_size: 'number|null (byte)',
+      format: 'enum TTF|OTF|WOFF2|null',
+      xray_status: 'enum PASS|FAIL|PENDING',
+      xray_report: 'object|null — ringkasan X-Ray (tanpa path glyph)',
+      released_at: 'ISO date|null',
+      source: 'enum UPLOAD|SEED',
+      notes: 'string',
+    },
+  },
+  marketing_kits: {
+    label: 'Marketing Kits',
+    fields: {
+      font_id: 'string → fonts.id',
+      release_id: 'string|null → font_releases_and_xray.id',
+      tech_facts: 'object — fakta teknis turunan dari X-Ray',
+      copy_drafts: 'array — draf copy (Fase 3: generator AI)',
+      status: 'enum DRAFT|READY',
+    },
+  },
+  market_metrics_monthly: {
+    label: 'Market Metrics (bulanan)',
+    fields: {
+      month: 'string YYYY-MM',
+      font_id: 'string|null → fonts.id',
+      tracking_code: 'string',
+      marketplace: 'string — mis. Creative Market, Etsy',
+      views: 'number',
+      sales: 'number',
+      revenue: 'number (USD)',
+      source_file: 'string — nama CSV asal (Fase 2)',
+    },
+  },
+  handover_notes: {
+    label: 'Shared Notes & Handover',
+    fields: {
+      font_id: 'string|null → fonts.id',
+      type: `enum ${NOTE_TYPES.join('|')}`,
+      author: 'string',
+      body: 'string',
+      resolved: 'boolean',
+      related_job_id: 'string|null → jobs.id',
+    },
+  },
+  jobs: {
+    label: 'Jobs (antrean worker)',
+    fields: {
+      type: 'enum FONT_XRAY|CSV_IMPORT|COPY_GENERATE',
+      status: `enum ${JOB_STATUS.join('|')}`,
+      font_id: 'string|null',
+      input: 'object — metadata input (nama file, ukuran)',
+      result_ref: 'string|null — id record hasil',
+      error: 'string|null',
+      started_at: 'ISO date|null',
+      finished_at: 'ISO date|null',
+    },
+  },
+};
+
+export const ENTITY_NAMES = Object.keys(ENTITIES);
