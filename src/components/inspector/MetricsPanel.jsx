@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, cx } from '../ui.jsx';
 import { Slider } from './SpecimenPanel.jsx';
 import standards from '../../data/glyphStandards.json';
+import { useI18n } from '../../i18n/index.jsx';
 
 const LINES = [
   { key: 'ascender', label: 'Ascender', color: '#8b5cf6' },
@@ -11,7 +12,8 @@ const LINES = [
   { key: 'descender', label: 'Descender', color: '#10b981' },
 ];
 
-export default function MetricsPanel({ fontFamily, metrics, summary }) {
+export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summary }) {
+  const { t } = useI18n();
   const [text, setText] = useState('Hxbdpg Typography');
   const [size, setSize] = useState(140);
   const [visible, setVisible] = useState(() => Object.fromEntries(LINES.map((l) => [l.key, true])));
@@ -33,14 +35,14 @@ export default function MetricsPanel({ fontFamily, metrics, summary }) {
   return (
     <div className="space-y-4">
       <Card
-        title="Metrics Guide (ala FontLab)"
-        actions={metrics.estimated ? <span className="text-[11px] text-amber-700">Estimasi — belum ada file</span> : <span className="font-mono text-[11px] text-zinc-400">UPM {upm}</span>}
+        title={t('metrics.title')}
+        actions={metrics.estimated ? <span className="text-[11px] text-amber-700">{t('metrics.estimated')}</span> : <span className="font-mono text-[11px] text-zinc-400">UPM {upm}</span>}
         bodyClassName="p-0"
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-4 py-2.5">
           <input value={text} onChange={(e) => setText(e.target.value)} className="h-8 w-64 rounded-md border border-zinc-300 px-2 text-sm" />
           <div className="w-48">
-            <Slider label="Size" value={size} min={40} max={260} step={1} unit="px" onChange={setSize} />
+            <Slider label={t('metrics.size')} value={size} min={40} max={260} step={1} unit="px" onChange={setSize} />
           </div>
           <div className="flex flex-wrap gap-1">
             {LINES.map((l) => (
@@ -49,7 +51,7 @@ export default function MetricsPanel({ fontFamily, metrics, summary }) {
                 onClick={() => setVisible((v) => ({ ...v, [l.key]: !v[l.key] }))}
                 className={cx('flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ring-1 ring-inset', visible[l.key] ? 'bg-white ring-zinc-300' : 'bg-zinc-100 text-zinc-400 ring-transparent')}
               >
-                <span className="size-2 rounded-full" style={{ background: l.color, opacity: visible[l.key] ? 1 : 0.3 }} /> {l.label}
+                <span className="size-2 rounded-full" style={{ background: l.color, opacity: visible[l.key] ? 1 : 0.3 }} /> {t(`metrics.${l.key}`)}
               </button>
             ))}
           </div>
@@ -63,12 +65,12 @@ export default function MetricsPanel({ fontFamily, metrics, summary }) {
                 <g key={l.key}>
                   <line x1="0" x2="100%" y1={y(v)} y2={y(v)} stroke={l.color} strokeWidth={l.key === 'baseline' ? 1.5 : 1} strokeDasharray={l.key === 'baseline' ? '' : '6 4'} />
                   <text x="8" y={y(v) - 4} fill={l.color} fontSize="10" fontFamily="ui-monospace, monospace">
-                    {l.label} {v}
+                    {t(`metrics.${l.key}`)} {v}
                   </text>
                 </g>
               );
             })}
-            <text x="150" y={baselineY} fontSize={size} style={{ fontFamily, fontKerning: 'normal' }} fill="#18181b">
+            <text x="150" y={baselineY} fontSize={size} style={{ ...cssStyle, fontFamily, fontKerning: 'normal' }} fill="#18181b">
               {text}
             </text>
           </svg>
@@ -76,26 +78,26 @@ export default function MetricsPanel({ fontFamily, metrics, summary }) {
         <div className="grid grid-cols-2 gap-px border-t border-zinc-100 bg-zinc-100 text-xs sm:grid-cols-5">
           {LINES.map((l) => (
             <div key={l.key} className="bg-white px-4 py-2">
-              <p className="text-[11px] text-zinc-500">{l.label}</p>
+              <p className="text-[11px] text-zinc-500">{t(`metrics.${l.key}`)}</p>
               <p className="font-mono font-semibold" style={{ color: l.color }}>
                 {metrics[l.key] ?? '—'}
                 {metrics[l.key] != null && <span className="ml-1 font-normal text-zinc-400">({Math.round((metrics[l.key] / upm) * 1000) / 10}%)</span>}
               </p>
-              {metrics.sources?.[l.key] && <p className="text-[10px] text-zinc-400">{metrics.sources[l.key]}</p>}
+              {metrics.sources?.[l.key] && <p className="text-[10px] text-zinc-400">{sourceLabel(metrics.sources[l.key], t)}</p>}
             </div>
           ))}
         </div>
       </Card>
 
       <Card
-        title="Pair Check — pasangan huruf rawan bentrok"
+        title={t('metrics.pair_title')}
         actions={
           <div className="flex items-center gap-3">
             <div className="w-40">
-              <Slider label="Size" value={pairSize} min={32} max={200} step={1} unit="px" onChange={setPairSize} />
+              <Slider label={t('metrics.size')} value={pairSize} min={32} max={200} step={1} unit="px" onChange={setPairSize} />
             </div>
             <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-              <input type="checkbox" checked={kerning} onChange={(e) => setKerning(e.target.checked)} className="accent-zinc-900" /> Kerning aktif
+              <input type="checkbox" checked={kerning} onChange={(e) => setKerning(e.target.checked)} className="accent-zinc-900" /> {t('metrics.kerning_on')}
             </label>
           </div>
         }
@@ -106,7 +108,7 @@ export default function MetricsPanel({ fontFamily, metrics, summary }) {
             return (
               <div key={preset} className="overflow-hidden rounded-lg border border-zinc-200">
                 <div className="checker grid h-36 place-items-center">
-                  <span style={{ fontFamily, fontSize: `${pairSize}px`, lineHeight: 1, fontKerning: kerning ? 'normal' : 'none', fontFeatureSettings: kerning ? 'normal' : '"kern" 0' }} className="whitespace-nowrap">
+                  <span style={{ ...cssStyle, fontFamily, fontSize: `${pairSize}px`, lineHeight: 1, fontKerning: kerning ? 'normal' : 'none', fontFeatureSettings: kerning ? 'normal' : '"kern" 0' }} className="whitespace-nowrap">
                     {preset}
                   </span>
                 </div>
@@ -123,11 +125,18 @@ export default function MetricsPanel({ fontFamily, metrics, summary }) {
           })}
         </div>
         <p className="mt-3 text-[11px] text-zinc-500">
-          Angka = nilai kerning (unit font) dari tabel GPOS/kern. <span className="font-mono">?</span> = lookup kerning ada tetapi tidak terbaca parser
-          (mis. GPOS Extension) — rendering visual di atas tetap memakai shaping browser sehingga kerning tetap terlihat.
-          {summary?.pair_kerning?.unreadable_lookups && ' Font ini memakai lookup kerning yang tidak terbaca.'}
+          {t('metrics.pair_note')}
+          {summary?.pair_kerning?.unreadable_lookups && ` ${t('metrics.pair_unreadable')}`}
         </p>
       </Card>
     </div>
   );
+}
+
+/** Sumber metrik dari worker (teks ID) → label dalam bahasa UI. */
+function sourceLabel(src, t) {
+  if (src === 'tidak tersedia') return t('metrics.source_none');
+  const m = /^bbox glyph "(.)"$/.exec(src);
+  if (m) return t('metrics.source_bbox', { glyph: m[1] });
+  return src;
 }

@@ -9,9 +9,11 @@
  * Bentuk record seragam: { id, created_at, updated_at, ...fields }.
  */
 import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
+import { migrateData } from '../data/migrations.js';
 
 const PREFIX = 'inviline.v1.';
 const META_KEY = `${PREFIX}__meta`;
+const PREFS_KEY = `${PREFIX}__prefs`;
 
 // ---------------------------------------------------------------------------
 // Adapter: localStorage (dengan fallback in-memory bila tidak tersedia).
@@ -141,6 +143,22 @@ export const storage = {
     return adapter.read(META_KEY) ?? { schema_version: SCHEMA_VERSION, seeded_at: null };
   },
 
+  /**
+   * Naikkan data lokal ke SCHEMA_VERSION terbaru bila perlu. Dipanggil sekali
+   * saat aplikasi dibuka. Mengembalikan versi asal.
+   */
+  migrateIfNeeded() {
+    const meta = this.meta();
+    const from = meta.schema_version ?? 1;
+    if (!meta.seeded_at || from >= SCHEMA_VERSION) return from;
+    const data = {};
+    for (const entity of ENTITY_NAMES) data[entity] = load(entity);
+    const migrated = migrateData(data, from);
+    for (const entity of ENTITY_NAMES) save(entity, migrated[entity] ?? []);
+    adapter.write(META_KEY, { ...meta, schema_version: SCHEMA_VERSION, migrated_from: from, migrated_at: now() });
+    return from;
+  },
+
   /** Isi data awal sekali saja (saat storage kosong). */
   seedIfEmpty(seed) {
     const meta = this.meta();
@@ -150,6 +168,24 @@ export const storage = {
     }
     adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, seeded_at: now() });
     return true;
+  },
+
+  // -------------------------------------------------------------------------
+  // Preferensi pengguna (bahasa UI, dsb.) — bukan entitas, tapi ikut backup.
+  // -------------------------------------------------------------------------
+  getPref(key, fallback = null) {
+    const prefs = adapter.read(PREFS_KEY) ?? {};
+    return key in prefs ? prefs[key] : fallback;
+  },
+
+  setPref(key, value) {
+    const prefs = adapter.read(PREFS_KEY) ?? {};
+    adapter.write(PREFS_KEY, { ...prefs, [key]: value });
+    emit('__prefs');
+  },
+
+  prefs() {
+    return adapter.read(PREFS_KEY) ?? {};
   },
 
   resetAll() {
@@ -171,6 +207,7 @@ export const storage = {
       app: 'inviline-foundry-os',
       schema_version: SCHEMA_VERSION,
       exported_at: now(),
+      prefs: this.prefs(),
       data,
     };
   },
@@ -193,14 +230,20 @@ export const storage = {
   importBackup(backup, { mode = 'replace' } = {}) {
     const parsed = typeof backup === 'string' ? JSON.parse(backup) : backup;
     if (!parsed || parsed.app !== 'inviline-foundry-os' || typeof parsed.data !== 'object') {
-      throw new Error('File bukan backup Inviline Foundry OS yang valid.');
+      throw Object.assign(new Error('File bukan backup Inviline Foundry OS yang valid.'), { code: 'BACKUP_INVALID', params: {} });
     }
     if (parsed.schema_version > SCHEMA_VERSION) {
-      throw new Error(`Backup memakai skema v${parsed.schema_version}, aplikasi ini v${SCHEMA_VERSION}. Perbarui aplikasi dulu.`);
+      throw Object.assign(new Error(`Backup memakai skema v${parsed.schema_version}, aplikasi ini v${SCHEMA_VERSION}. Perbarui aplikasi dulu.`), {
+        code: 'BACKUP_NEWER',
+        params: { backup: parsed.schema_version, app: SCHEMA_VERSION },
+      });
     }
+    // Backup lama (mis. v1) dinaikkan ke skema terbaru sebelum disimpan.
+    const fromVersion = parsed.schema_version ?? 1;
+    const data = fromVersion < SCHEMA_VERSION ? migrateData(parsed.data, fromVersion) : parsed.data;
     const summary = {};
     for (const entity of ENTITY_NAMES) {
-      const incoming = Array.isArray(parsed.data[entity]) ? parsed.data[entity] : [];
+      const incoming = Array.isArray(data[entity]) ? data[entity] : [];
       if (mode === 'merge') {
         const byId = new Map(load(entity).map((r) => [r.id, r]));
         for (const r of incoming) byId.set(r.id, r);
@@ -210,7 +253,9 @@ export const storage = {
       }
       summary[entity] = incoming.length;
     }
+    if (parsed.prefs && typeof parsed.prefs === 'object') adapter.write(PREFS_KEY, { ...this.prefs(), ...parsed.prefs });
     adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, seeded_at: this.meta().seeded_at ?? now() });
+    emit('__prefs');
     return summary;
   },
 

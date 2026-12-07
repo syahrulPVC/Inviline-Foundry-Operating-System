@@ -16,7 +16,26 @@ npm run dev        # http://localhost:5173
 ```bash
 npm run build      # build produksi ke dist/
 npm run preview    # sajikan dist/ di http://localhost:4173
+npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
 ```
+
+## Fitur utama
+
+- **Bahasa ID / EN** — tombol di sidebar; mengganti seluruh label, navigasi, status, pesan X-Ray
+  & error. Preferensi disimpan di `inviline.v1.__prefs` (ikut backup JSON, tidak terhapus saat reset).
+- **Katalog family + style** — satu font = satu family dengan banyak style (Regular, Italic, Bold,
+  Bold Italic, Light, Medium, SemiBold, Black, Outline, Condensed, Extended, Variable, custom).
+  Style dideteksi otomatis dari name table, OS/2, head, post, dan fvar; hasilnya tampil setelah upload
+  dan bisa di-override manual (deteksi asli tetap disimpan).
+- **Lab Inspector** — tab Detail (edit semua field + hapus aman dengan konfirmasi kode), Style Family,
+  Live Specimen, Waterfall, Metrik & Pasangan, Glyph & X-Ray (metadata lengkap: unique ID, trademark,
+  lisensi + URL, manufacturer/designer + URL, tanggal head, fsType), Jadwal & Kanal.
+- **Kalender Smart Foundry** — Target/Launch, QC Pass, Update, serta jadwal & tanggal tayang per kanal;
+  status jadwal vs QC: Sudah rilis / Lewat jadwal / Terblokir QC / Berisiko (≤ 14 hari, QC belum lolos) /
+  Sesuai jadwal.
+- **Kanal per font** — preset Creative Market, Creative Fabrica, Gumroad, Envato Elements, MyFonts,
+  Website Inviline (marketplace) dan Behance, Instagram, Pinterest (showcase), plus kanal custom;
+  masing-masing punya status, tanggal jadwal/tayang, URL, SKU, catatan.
 
 ## Struktur
 
@@ -24,23 +43,35 @@ npm run preview    # sajikan dist/ di http://localhost:4173
 .claude/skills/font-qc-audit/SKILL.md  Aturan teknis QC font (sumber kebenaran X-Ray)
 src/
   data/
-    schema.js              Skema 6 entitas (= tabel di DB tim nanti) + enum status
+    schema.js              Skema 6 entitas (= tabel di DB tim nanti) + enum status, SCHEMA_VERSION
+    migrations.js          Migrasi data lama (v1 → v2: styles, schedule, channels)
     glyphStandards.json    Karakter wajib/informasional, fitur OT, preset kerning, batas
-    seedFonts.js           7 font contoh INV-001…INV-007 + rilis & catatan awal
+    styleStandards.json    Nama weight/width, kata kunci slope & dekorasi, style preset
+    channelPresets.js      Preset kanal marketplace & showcase + status kanal
+    seedFonts.js           7 font contoh INV-001…INV-007 + style, jadwal, kanal, rilis & catatan
   services/
     storageService.js      CRUD seragam + subscribe + Export/Import backup JSON (adapter localStorage)
     fontBinaryStore.js     File font asli di IndexedDB (siap diganti object storage)
     xrayClient.js          Menjalankan X-Ray di Web Worker (fallback main thread)
-    fontPipeline.js        Upload → job → X-Ray → release log → stage → alert QC → marketing kit
-    fontRuntime.js         FontFace + glyph hasil X-Ray untuk sesi UI
+    catalogService.js      Tambah/edit/hapus font, style, kanal, jadwal (dengan validasi & kode error)
+    fontPipeline.js        Upload → job → X-Ray → cocokkan family/style → release log → stage → alert QC
+    fontRuntime.js         FontFace + glyph hasil X-Ray per style untuk sesi UI
   workers/
     fontXrayWorker.js      X-Ray deterministik (opentype.js + woff2 decompress); Web Worker & modul Node
-  utils/techFacts.js       Fakta teknis marketing dari ringkasan X-Ray
-  hooks/useStore.js        useEntity(), useFontRuntime()
+  i18n/
+    index.jsx              I18nProvider, useI18n() — t(), tNote(), tError(), format tanggal per bahasa
+    messages.js            Kamus id & en
+  utils/
+    techFacts.js           Fakta teknis marketing dari ringkasan X-Ray
+    schedule.js            Status jadwal vs QC + event kalender
+  hooks/useStore.js        useEntity(), useStyleRuntime()
   components/
-    ui.jsx, Toaster.jsx, UploadXrayButton.jsx
-    inspector/             FontInspector, SpecimenPanel, WaterfallPanel, MetricsPanel, GlyphAuditPanel
+    ui.jsx, Toaster.jsx, Dialog.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
+    catalog/               AddFontDialog, DeleteFontDialog
+    inspector/             FontInspector, DetailsPanel, StylesPanel, SpecimenPanel, WaterfallPanel,
+                           MetricsPanel, GlyphAuditPanel, SchedulePanel
   modules/                 ControlRoom, FontCatalog, TrackingLog, MarketingKit, SharedNotes
+scripts/check-i18n.mjs     Verifikasi kelengkapan kamus
 ```
 
 ## Entitas data
@@ -49,6 +80,12 @@ src/
 `handover_notes`, `jobs` — semua record berbentuk `{ id, created_at, updated_at, ...fields }`
 (lihat `src/data/schema.js`). Backup JSON (`sidebar → Export backup JSON`) memuat semua entitas
 dan bisa di-import kembali. File biner font tidak ikut backup JSON — unggah ulang bila pindah mesin.
+
+**Skema v2.** `fonts` kini memuat `styles[]` (nama, weight, width, italic, tag, file, hasil `detected`,
+`source` AUTO/MANUAL), `schedule { target_launch_date, qc_pass_date, update_date }`, dan `channels[]`
+(preset/custom, status, tanggal jadwal & tayang, URL, SKU, catatan). Data localStorage lama dan backup
+JSON v1 dimigrasikan otomatis saat aplikasi dibuka / saat import (`src/data/migrations.js`);
+file font yang sudah tersimpan tetap terhubung sebagai style pertama.
 
 ## Migrasi ke fase berikutnya
 

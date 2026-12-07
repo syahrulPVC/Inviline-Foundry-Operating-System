@@ -3,7 +3,34 @@
  * aplikasi pertama kali dibuka. Font seed belum punya file biner, sehingga
  * X-Ray-nya berstatus PENDING sampai file asli diunggah.
  */
+import { normalizeFont } from './migrations.js';
+import { presetChannels } from './channelPresets.js';
+
 const ts = (d) => new Date(d).toISOString();
+
+// Style contoh (manual, belum ada file) — urutan sudah ala marketplace.
+const st = (fontId, name, weight = 400, italic = false, extra = {}) => ({
+  id: `sty_${fontId}_${name.toLowerCase().replace(/\s+/g, '_')}`,
+  name,
+  weight,
+  italic,
+  width: 'Normal',
+  tags: [],
+  is_variable: false,
+  source: 'MANUAL',
+  detected: null,
+  binary_key: null,
+  file_name: null,
+  format: null,
+  postscript_name: null,
+  latest_release_id: null,
+  xray_status: null,
+  ...extra,
+});
+
+// Status kanal contoh: { preset_key: patch }
+const channels = (fontId, patches = {}) =>
+  presetChannels(fontId).map((c) => (patches[c.preset_key] ? { ...c, ...patches[c.preset_key] } : c));
 
 export const seedFonts = [
   {
@@ -20,6 +47,10 @@ export const seedFonts = [
     description: 'Display condensed tebal untuk poster event dan headline retro 80-an.',
     created_at: ts('2026-03-02'),
     updated_at: ts('2026-09-14'),
+    latest_release_id: 'rel_seed2',
+    schedule: { target_launch_date: '2026-09-14', qc_pass_date: '2026-09-01', update_date: '2027-01-20' },
+    styles: [st('font_inv001', 'Regular'), st('font_inv001', 'Outline', 400, false, { tags: ['Outline'] }), st('font_inv001', 'Shadow', 400, false, { tags: ['Shadow'] })],
+    channels: channels('font_inv001', { creative_market: { status: 'LIVE', live_date: '2026-09-14', url: 'https://creativemarket.com/', sku: 'CM-BRAWLER' }, creative_fabrica: { status: 'LIVE', live_date: '2026-09-16' }, behance: { status: 'LIVE', live_date: '2026-09-20' }, instagram: { status: 'LIVE', live_date: '2026-09-14' }, myfonts: { status: 'IN_PROGRESS', notes: 'Menunggu review MyFonts' } }),
   },
   {
     id: 'font_inv002',
@@ -35,6 +66,10 @@ export const seedFonts = [
     description: 'Script signature monoline dengan swash ujung untuk branding butik & undangan.',
     created_at: ts('2026-05-11'),
     updated_at: ts('2026-11-20'),
+    latest_release_id: 'rel_seed3',
+    schedule: { target_launch_date: '2026-12-15', qc_pass_date: '2026-11-18', update_date: null },
+    styles: [st('font_inv002', 'Regular'), st('font_inv002', 'Swash', 400, false, { tags: ['Swash'] })],
+    channels: channels('font_inv002', { creative_market: { status: 'SCHEDULED', scheduled_date: '2026-12-15' }, instagram: { status: 'SCHEDULED', scheduled_date: '2026-12-15' }, pinterest: { status: 'IN_PROGRESS' } }),
   },
   {
     id: 'font_inv003',
@@ -50,6 +85,10 @@ export const seedFonts = [
     description: 'Sans grunge bertekstur cetak sablon untuk merchandise & cover musik.',
     created_at: ts('2026-07-03'),
     updated_at: ts('2026-11-28'),
+    latest_release_id: 'rel_seed4',
+    schedule: { target_launch_date: '2026-12-20', qc_pass_date: null, update_date: null },
+    styles: [st('font_inv003', 'Regular'), st('font_inv003', 'Rough', 400, false, { tags: ['Rough'] })],
+    channels: channels('font_inv003', { creative_fabrica: { status: 'SCHEDULED', scheduled_date: '2026-12-20' } }),
   },
   {
     id: 'font_inv004',
@@ -65,6 +104,10 @@ export const seedFonts = [
     description: 'Geometric sans netral untuk UI, signage, dan body text.',
     created_at: ts('2026-08-19'),
     updated_at: ts('2026-11-30'),
+    latest_release_id: 'rel_seed5',
+    schedule: { target_launch_date: '2027-01-10', qc_pass_date: '2026-11-30', update_date: null },
+    styles: [st('font_inv004', 'Light', 300), st('font_inv004', 'Regular'), st('font_inv004', 'Italic', 400, true), st('font_inv004', 'Medium', 500), st('font_inv004', 'Bold', 700), st('font_inv004', 'Bold Italic', 700, true)],
+    channels: channels('font_inv004', { myfonts: { status: 'IN_PROGRESS' }, inviline_web: { status: 'SCHEDULED', scheduled_date: '2027-01-10' } }),
   },
   {
     id: 'font_inv005',
@@ -80,6 +123,10 @@ export const seedFonts = [
     description: 'Display bulat menggembung untuk produk anak & packaging dessert.',
     created_at: ts('2026-10-07'),
     updated_at: ts('2026-12-01'),
+    latest_release_id: null,
+    schedule: { target_launch_date: '2026-12-18', qc_pass_date: null, update_date: null },
+    styles: [st('font_inv005', 'Regular')],
+    channels: channels('font_inv005', {}),
   },
   {
     id: 'font_inv006',
@@ -95,6 +142,10 @@ export const seedFonts = [
     description: 'Dry-brush script dengan ligatur kontekstual untuk konten travel & kuliner.',
     created_at: ts('2026-01-15'),
     updated_at: ts('2026-08-02'),
+    latest_release_id: 'rel_seed6',
+    schedule: { target_launch_date: '2026-08-02', qc_pass_date: '2026-07-25', update_date: null },
+    styles: [st('font_inv006', 'Regular'), st('font_inv006', 'Bold', 700)],
+    channels: channels('font_inv006', { creative_market: { status: 'LIVE', live_date: '2026-08-02' }, envato_elements: { status: 'LIVE', live_date: '2026-08-10' }, gumroad: { status: 'LIVE', live_date: '2026-08-02' }, behance: { status: 'LIVE', live_date: '2026-08-05' } }),
   },
   {
     id: 'font_inv007',
@@ -110,6 +161,10 @@ export const seedFonts = [
     description: 'Display glitch-distressed untuk thumbnail gaming & poster horor.',
     created_at: ts('2026-11-22'),
     updated_at: ts('2026-12-05'),
+    latest_release_id: null,
+    schedule: { target_launch_date: '2027-02-14', qc_pass_date: null, update_date: null },
+    styles: [st('font_inv007', 'Regular')],
+    channels: channels('font_inv007', {}),
   },
 ];
 
@@ -146,6 +201,7 @@ export const seedNotes = [
     body: 'Rustbelt Grit v0.900: glyph "&" dan "@" belum ada, x-height > cap height pada beberapa master. Perlu revisi sebelum marketing.',
     resolved: false,
     related_job_id: null,
+    system: null,
     created_at: ts('2026-11-28'),
     updated_at: ts('2026-11-28'),
   },
@@ -157,6 +213,7 @@ export const seedNotes = [
     body: 'Moonlit Signature siap diserahkan ke tim marketing. Highlight: 120+ swash alternates, fitur ss01–ss03.',
     resolved: false,
     related_job_id: null,
+    system: null,
     created_at: ts('2026-11-20'),
     updated_at: ts('2026-11-20'),
   },
@@ -168,14 +225,15 @@ export const seedNotes = [
     body: 'Mulai Fase 2: siapkan export CSV penjualan bulanan dari setiap marketplace (kolom: month, tracking_code, views, sales, revenue).',
     resolved: false,
     related_job_id: null,
+    system: null,
     created_at: ts('2026-12-03'),
     updated_at: ts('2026-12-03'),
   },
 ];
 
 export const seedData = {
-  fonts: seedFonts,
-  font_releases_and_xray: seedReleases,
+  fonts: seedFonts.map((f) => normalizeFont(f)),
+  font_releases_and_xray: seedReleases.map((r) => ({ ...r, style_id: null, style_name: null })),
   marketing_kits: [],
   market_metrics_monthly: [],
   handover_notes: seedNotes,

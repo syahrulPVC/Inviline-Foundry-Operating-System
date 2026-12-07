@@ -14,19 +14,19 @@ export function useEntity(entity) {
   return rows;
 }
 
-/** Runtime font (FontFace + glyph) — otomatis memuat dari IndexedDB. */
-export function useFontRuntime(font) {
-  const id = font?.id;
-  const entry = useSyncExternalStore(subscribeRuntime, () => (id ? getRuntime(id) : null));
+/** Runtime style (FontFace + glyph) — otomatis memuat dari IndexedDB. */
+export function useStyleRuntime(style) {
+  const key = style?.binary_key ?? null;
+  const entry = useSyncExternalStore(subscribeRuntime, () => getRuntime(key));
   const [loading, setLoading] = useState(false);
   useEffect(() => {
-    if (!id || !font?.has_binary || getRuntime(id)) return;
+    if (!key || getRuntime(key)) return;
     let alive = true;
     setLoading(true);
-    ensureRuntime(id).finally(() => alive && setLoading(false));
+    ensureRuntime(key).finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [id, font?.has_binary]);
+  }, [key]);
   return { runtime: entry, loading };
 }

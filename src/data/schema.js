@@ -6,7 +6,10 @@
  * field = satu kolom. `id`, `created_at`, `updated_at` dikelola storageService.
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+// v1 → v2: fonts mendapat `styles`, `schedule`, `channels`; release mendapat
+// `style_id`/`style_name`; handover_notes mendapat `system` (pesan terstruktur).
+// Migrasi otomatis: src/data/migrations.js
 
 export const STAGE_STATUS = ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'];
 export const STYLE_CATEGORIES = ['Display', 'Script', 'Grunge', 'Sans'];
@@ -26,8 +29,11 @@ export const ENTITIES = {
       designer: 'string',
       current_version: 'string|null',
       latest_release_id: 'string|null → font_releases_and_xray.id',
-      has_binary: 'boolean — file asli tersimpan di IndexedDB lokal',
+      has_binary: 'boolean — minimal satu style punya file asli di IndexedDB lokal',
       description: 'string',
+      styles: 'Style[] — anggota family (lihat STYLE_FIELDS)',
+      schedule: '{ target_launch_date, qc_pass_date, update_date } — tanggal YYYY-MM-DD|null',
+      channels: 'Channel[] — kanal marketplace & showcase (lihat CHANNEL_FIELDS)',
     },
   },
   font_releases_and_xray: {
@@ -35,6 +41,8 @@ export const ENTITIES = {
     fields: {
       font_id: 'string → fonts.id',
       tracking_code: 'string',
+      style_id: 'string|null → fonts.styles[].id',
+      style_name: 'string|null',
       version: 'string',
       file_name: 'string|null',
       file_size: 'number|null (byte)',
@@ -78,6 +86,7 @@ export const ENTITIES = {
       body: 'string',
       resolved: 'boolean',
       related_job_id: 'string|null → jobs.id',
+      system: 'object|null — pesan sistem terstruktur (mis. XRAY_FAIL) agar bisa ditampilkan dalam bahasa UI',
     },
   },
   jobs: {
@@ -96,3 +105,38 @@ export const ENTITIES = {
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES);
+
+/** Objek tersemat di fonts.styles[] (calon tabel `font_styles`). */
+export const STYLE_FIELDS = {
+  id: 'string',
+  name: 'string — nama tampilan style (Regular, Bold Italic, Outline, custom…)',
+  weight: 'number 1–1000 (CSS/usWeightClass)',
+  italic: 'boolean',
+  width: 'enum Normal|Condensed|Extended|… (styleStandards.json)',
+  tags: 'string[] — dekorasi/kategori style (Outline, Rounded, …)',
+  is_variable: 'boolean',
+  source: 'enum AUTO|MANUAL — MANUAL bila pengguna meng-override hasil deteksi',
+  detected: 'object|null — hasil deteksi otomatis X-Ray terakhir (summary.style)',
+  binary_key: 'string|null — kunci file di IndexedDB',
+  file_name: 'string|null',
+  format: 'enum TTF|OTF|WOFF2|null',
+  postscript_name: 'string|null',
+  latest_release_id: 'string|null',
+  xray_status: 'enum PASS|FAIL|null',
+};
+
+/** Objek tersemat di fonts.channels[] (calon tabel `font_channels`). */
+export const CHANNEL_FIELDS = {
+  id: 'string',
+  preset_key: 'string|null — kunci preset (channelPresets.js) atau null untuk kanal custom',
+  name: 'string',
+  group: 'enum MARKETPLACE|SHOWCASE',
+  status: 'enum NOT_STARTED|IN_PROGRESS|SCHEDULED|LIVE|PAUSED',
+  scheduled_date: 'YYYY-MM-DD|null',
+  live_date: 'YYYY-MM-DD|null',
+  url: 'string',
+  sku: 'string',
+  notes: 'string',
+};
+
+export const SCHEDULE_KEYS = ['target_launch_date', 'qc_pass_date', 'update_date'];

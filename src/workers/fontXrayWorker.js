@@ -15,18 +15,20 @@
  */
 import * as opentype from 'opentype.js';
 import standards from '../data/glyphStandards.json' with { type: 'json' };
+import styleStandards from '../data/styleStandards.json' with { type: 'json' };
 
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
 
-export const XRAY_ENGINE_VERSION = 'xray-1.0.0';
+export const XRAY_ENGINE_VERSION = 'xray-1.1.0';
 const MAX_GLYPHS_RETURNED = 1500;
 
 export class FontParseError extends Error {
-  constructor(code, message) {
+  constructor(code, message, params = {}) {
     super(message);
     this.name = 'FontParseError';
     this.code = code;
+    this.params = params; // untuk terjemahan pesan di UI (ID/EN)
   }
 }
 
@@ -56,6 +58,7 @@ async function toSfnt(buffer, format) {
     throw new FontParseError(
       'WOFF2_DECOMPRESS_FAILED',
       `WOFF2 tidak bisa didekompresi (${e?.message ?? e}). Coba ekspor ulang WOFF2 atau unggah versi OTF/TTF.`,
+      { detail: String(e?.message ?? e) },
     );
   }
 }
@@ -182,24 +185,24 @@ function extractMetrics(font, notes) {
   };
 
   const pct = (v) => (v == null ? '—' : `${Math.round((v / upm) * 1000) / 10}% UPM`);
-  if (!(metrics.ascender > 0)) notes.push(note('error', 'METRIC_ASCENDER', `Ascender tidak valid (${metrics.ascender}). Harus > 0.`));
-  if (!(metrics.descender < 0)) notes.push(note('error', 'METRIC_DESCENDER', `Descender tidak valid (${metrics.descender}). Harus < 0 (di bawah baseline).`));
+  if (!(metrics.ascender > 0)) notes.push(note('error', 'METRIC_ASCENDER', `Ascender tidak valid (${metrics.ascender}). Harus > 0.`, { value: metrics.ascender }));
+  if (!(metrics.descender < 0)) notes.push(note('error', 'METRIC_DESCENDER', `Descender tidak valid (${metrics.descender}). Harus < 0 (di bawah baseline).`, { value: metrics.descender }));
   if (metrics.cap_height == null) notes.push(note('warn', 'METRIC_CAP_MISSING', 'Cap height tidak tersedia di OS/2 dan glyph "H" tidak ada.'));
   if (metrics.x_height == null) notes.push(note('warn', 'METRIC_XH_MISSING', 'x-height tidak tersedia di OS/2 dan glyph "x" tidak ada.'));
   if (metrics.cap_height != null && metrics.x_height != null && metrics.x_height > metrics.cap_height) {
-    notes.push(note('error', 'METRIC_XH_GT_CAP', `x-height (${metrics.x_height}) lebih tinggi dari cap height (${metrics.cap_height}).`));
+    notes.push(note('error', 'METRIC_XH_GT_CAP', `x-height (${metrics.x_height}) lebih tinggi dari cap height (${metrics.cap_height}).`, { x_height: metrics.x_height, cap_height: metrics.cap_height }));
   }
   if (metrics.cap_height != null && metrics.ascender > 0 && metrics.cap_height > metrics.ascender) {
-    notes.push(note('warn', 'METRIC_CAP_GT_ASC', `Cap height (${metrics.cap_height}) melebihi ascender (${metrics.ascender}) — huruf kapital bisa terpotong.`));
+    notes.push(note('warn', 'METRIC_CAP_GT_ASC', `Cap height (${metrics.cap_height}) melebihi ascender (${metrics.ascender}) — huruf kapital bisa terpotong.`, { cap_height: metrics.cap_height, ascender: metrics.ascender }));
   }
   if (capFromOs2 && capMeasured && Math.abs(capFromOs2 - capMeasured) > upm * 0.02) {
-    notes.push(note('warn', 'METRIC_CAP_DRIFT', `OS/2.sCapHeight (${capFromOs2}) berbeda > 2% UPM dari tinggi glyph "H" (${capMeasured}).`));
+    notes.push(note('warn', 'METRIC_CAP_DRIFT', `OS/2.sCapHeight (${capFromOs2}) berbeda > 2% UPM dari tinggi glyph "H" (${capMeasured}).`, { os2: capFromOs2, measured: capMeasured }));
   }
   if (xFromOs2 && xMeasured && Math.abs(xFromOs2 - xMeasured) > upm * 0.02) {
-    notes.push(note('warn', 'METRIC_XH_DRIFT', `OS/2.sxHeight (${xFromOs2}) berbeda > 2% UPM dari tinggi glyph "x" (${xMeasured}).`));
+    notes.push(note('warn', 'METRIC_XH_DRIFT', `OS/2.sxHeight (${xFromOs2}) berbeda > 2% UPM dari tinggi glyph "x" (${xMeasured}).`, { os2: xFromOs2, measured: xMeasured }));
   }
   if (metrics.win_ascent != null && metrics.measured.ascender_d != null && metrics.win_ascent < metrics.measured.ascender_d) {
-    notes.push(note('warn', 'METRIC_WIN_CLIP', `usWinAscent (${metrics.win_ascent}) < tinggi ascender glyph — risiko clipping di Windows.`));
+    notes.push(note('warn', 'METRIC_WIN_CLIP', `usWinAscent (${metrics.win_ascent}) < tinggi ascender glyph — risiko clipping di Windows.`, { win_ascent: metrics.win_ascent, measured: metrics.measured.ascender_d }));
   }
   metrics.summary = {
     cap_height: pct(metrics.cap_height),
@@ -285,13 +288,16 @@ function extractGlyphs(font, notes) {
   }
   if (emptyUnicode.length) {
     notes.push(
-      note('warn', 'GLYPH_EMPTY_SCAN', `${emptyUnicode.length} glyph ber-unicode tanpa kontur (di luar karakter wajib): ${emptyUnicode.slice(0, 12).join(', ')}${emptyUnicode.length > 12 ? ', …' : ''}`),
+      note('warn', 'GLYPH_EMPTY_SCAN', `${emptyUnicode.length} glyph ber-unicode tanpa kontur (di luar karakter wajib): ${emptyUnicode.slice(0, 12).join(', ')}${emptyUnicode.length > 12 ? ', …' : ''}`, {
+        count: emptyUnicode.length,
+        list: `${emptyUnicode.slice(0, 12).join(', ')}${emptyUnicode.length > 12 ? ', …' : ''}`,
+      }),
     );
   }
   return { glyphs: out, truncated: n > MAX_GLYPHS_RETURNED, empty_unicode_glyphs: emptyUnicode };
 }
 
-const note = (level, code, message) => ({ level, code, message });
+const note = (level, code, message, params = {}) => ({ level, code, message, params });
 
 // Nilai kerning untuk preset pasangan rawan (AV, To, WA, …). "\"A\"" dipecah
 // menjadi pasangan berurutan: "A dan A".
@@ -371,6 +377,213 @@ function pairKerning(font) {
 }
 
 // ---------------------------------------------------------------------------
+// 6b. Metadata tambahan & deteksi style
+// ---------------------------------------------------------------------------
+// opentype.js mengembalikan LONGDATETIME sebagai detik Unix (sudah dikurangi
+// offset 1904). Nilai ≤ 0 atau di luar 1984–2100 dianggap tidak valid.
+function longDateTimeToIso(v) {
+  if (!Number.isFinite(v) || v <= 441763200 || v > 4102444800) return null;
+  return new Date(v * 1000).toISOString();
+}
+
+/** OS/2.fsType → daftar kode izin embedding (diterjemahkan di UI). */
+function fsTypeFlags(fsType) {
+  if (fsType == null) return [];
+  const flags = [];
+  const usage = fsType & 0x000f;
+  if (usage === 0) flags.push('INSTALLABLE');
+  if (usage & 0x0002) flags.push('RESTRICTED');
+  if (usage & 0x0004) flags.push('PREVIEW_PRINT');
+  if (usage & 0x0008) flags.push('EDITABLE');
+  if (fsType & 0x0100) flags.push('NO_SUBSETTING');
+  if (fsType & 0x0200) flags.push('BITMAP_ONLY');
+  return flags;
+}
+
+const normWord = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function tokenizeStyleName(str) {
+  if (!str) return [];
+  // "BoldItalic", "SemiBold-Condensed" → ["Bold", "Italic"], ["Semi", "Bold", "Condensed"]
+  return str
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[\s\-_.,/]+/)
+    .filter(Boolean);
+}
+
+/** Cari keyword terpanjang dulu (mis. "extra bold" sebelum "bold"). */
+function matchKeywords(compact, table) {
+  const all = [];
+  for (const entry of table) for (const kw of entry.keywords) all.push({ kw: normWord(kw), entry });
+  all.sort((a, b) => b.kw.length - a.kw.length);
+  for (const { kw, entry } of all) if (kw && compact.includes(kw)) return { entry, kw };
+  return null;
+}
+
+const weightName = (w) => {
+  const nearest = styleStandards.weights.reduce((a, b) => (Math.abs(b.value - w) < Math.abs(a.value - w) ? b : a));
+  return nearest.name;
+};
+
+/**
+ * Deteksi style dari name table (sub/typographic subfamily, full name),
+ * OS/2 (usWeightClass, usWidthClass, fsSelection), head.macStyle,
+ * post.italicAngle dan fvar. Hasil deterministik dan dipakai sebagai
+ * usulan awal — pengguna boleh override di katalog.
+ */
+export function detectStyle(font, metadata, notes = []) {
+  const os2 = font.tables.os2 ?? {};
+  const fsSel = os2.fsSelection ?? 0;
+  const macStyle = font.tables.head?.macStyle ?? 0;
+  const italicAngle = font.tables.post?.italicAngle ?? 0;
+  const fvar = font.tables.fvar ?? null;
+
+  const rawName = metadata.subfamily ?? metadata.legacy_subfamily ?? '';
+  // full name tanpa nama family membantu font yang subfamily-nya hanya "Regular"
+  const fullTail = metadata.full_name && metadata.family && metadata.full_name.startsWith(metadata.family)
+    ? metadata.full_name.slice(metadata.family.length).trim()
+    : '';
+  const nameSource = [rawName, fullTail].filter(Boolean).join(' ');
+  const compact = normWord(nameSource);
+  const tokens = tokenizeStyleName(nameSource);
+
+  // --- weight
+  const nameWeight = matchKeywords(compact.replace(/semicondensed|semiextended|semiexpanded/g, ''), styleStandards.weights);
+  const sources = {};
+  let weight = os2.usWeightClass || null;
+  sources.weight = weight ? 'OS/2.usWeightClass' : null;
+  if (!weight && nameWeight) {
+    weight = nameWeight.entry.value;
+    sources.weight = 'name';
+  }
+  // --- width
+  const nameWidth = matchKeywords(compact, styleStandards.widths);
+  let widthClass = os2.usWidthClass || null;
+  sources.width = widthClass ? 'OS/2.usWidthClass' : null;
+  if ((!widthClass || widthClass === 5) && nameWidth) {
+    widthClass = nameWidth.entry.value;
+    sources.width = 'name';
+  }
+  const widthEntry = styleStandards.widths.find((w) => w.value === widthClass) ?? styleStandards.widths[4];
+
+  // --- slope
+  const italicBit = Boolean(fsSel & 0x0001) || Boolean(macStyle & 0x0002);
+  const obliqueBit = Boolean(fsSel & 0x0200);
+  const tokenSet = new Set(tokens.map(normWord));
+  const nameItalic = styleStandards.slopeKeywords.italic.some((k) => tokenSet.has(k) || compact.includes('italic'));
+  const nameOblique = styleStandards.slopeKeywords.oblique.some((k) => compact.includes(k));
+  const italic = italicBit || obliqueBit || nameItalic || nameOblique || (Number.isFinite(italicAngle) && italicAngle !== 0);
+  sources.italic = [
+    italicBit && 'OS/2.fsSelection/head.macStyle',
+    obliqueBit && 'OS/2.fsSelection (oblique)',
+    (nameItalic || nameOblique) && 'name',
+    italicAngle && `post.italicAngle ${italicAngle}°`,
+  ].filter(Boolean);
+
+  // --- dekorasi (Outline, Rounded, …) — dicocokkan per token
+  const decorations = styleStandards.decorations.filter((d) => tokenSet.has(normWord(d)));
+
+  // --- token yang tidak dikenali → style custom
+  const known = new Set([
+    ...styleStandards.weights.flatMap((w) => w.keywords.flatMap((k) => k.split(' ').map(normWord))),
+    ...styleStandards.widths.flatMap((w) => w.keywords.flatMap((k) => k.split(' ').map(normWord))),
+    ...styleStandards.slopeKeywords.italic,
+    ...styleStandards.slopeKeywords.oblique,
+    ...styleStandards.decorations.map(normWord),
+    'semi', 'extra', 'ultra', 'demi', 'regular', 'variable', 'vf', 'var',
+  ]);
+  const unknownTokens = tokens.filter((t) => !known.has(normWord(t)) && !/^\d+$/.test(t));
+
+  // --- variable font
+  const axes = (fvar?.axes ?? []).map((a) => ({ tag: a.tag, name: a.name?.en ?? null, min: a.minValue, default: a.defaultValue, max: a.maxValue }));
+  const instances = (fvar?.instances ?? []).map((i) => ({
+    name: (i.name && (i.name.en ?? Object.values(i.name)[0])) || null,
+    coordinates: i.coordinates,
+  }));
+  const isVariable = Boolean(fvar);
+  if (isVariable) {
+    const wght = axes.find((a) => a.tag === 'wght');
+    if (wght && !os2.usWeightClass) {
+      weight = Math.round(wght.default);
+      sources.weight = 'fvar wght default';
+    }
+  }
+  const hasSlopeAxis = axes.some((a) => a.tag === 'ital' || a.tag === 'slnt');
+
+  // --- nama klasifikasi (komposisi standar)
+  const wName = weight ? weightName(weight) : 'Regular';
+  const parts = [];
+  if (widthEntry.name !== 'Normal') parts.push(widthEntry.name);
+  if (wName !== 'Regular') parts.push(wName);
+  parts.push(...decorations);
+  if (italic) parts.push(obliqueBit || (nameOblique && !nameItalic) ? 'Oblique' : 'Italic');
+  let classification = parts.join(' ') || 'Regular';
+  if (isVariable) classification = italic && !hasSlopeAxis ? 'Variable Italic' : 'Variable';
+
+  // Nama tampilan: nama dari desainer (subfamily) diutamakan — itu yang terlihat
+  // di aplikasi desain & marketplace. Pengecualian: variable font, subfamily
+  // kosong, atau label RIBBI "lemah" (Regular/Italic) yang tidak cocok dengan
+  // OS/2 (font lama yang menaruh weight di nama family) → pakai klasifikasi.
+  const custom = !isVariable && unknownTokens.length > 0;
+  const cleaned = rawName.replace(/\bregular\s+(italic|oblique)\b/i, '$1').replace(/\s+/g, ' ').trim();
+  const weakLabel = /^(regular|normal|book|roman|italic|oblique|regular italic)$/i.test(rawName.trim());
+  let name;
+  if (isVariable || !cleaned) name = classification;
+  else if (weakLabel && normWord(cleaned) !== normWord(classification)) name = classification;
+  else name = cleaned;
+
+  // --- konsistensi (warning, tidak mengubah PASS/FAIL)
+  if (nameWeight && os2.usWeightClass && Math.abs(nameWeight.entry.value - os2.usWeightClass) >= styleStandards.mismatchWeightDelta) {
+    notes.push(
+      note('warn', 'STYLE_WEIGHT_MISMATCH', `Nama style menyiratkan ${nameWeight.entry.name} (${nameWeight.entry.value}) tetapi OS/2.usWeightClass = ${os2.usWeightClass}.`, {
+        name_weight: nameWeight.entry.name,
+        name_value: nameWeight.entry.value,
+        weight_class: os2.usWeightClass,
+      }),
+    );
+  }
+  if ((nameItalic || nameOblique) && !(italicBit || obliqueBit)) {
+    notes.push(note('warn', 'STYLE_ITALIC_MISMATCH', 'Nama style menyebut Italic/Oblique tetapi bit italic di OS/2.fsSelection/head.macStyle tidak aktif — style bisa salah dikelompokkan di aplikasi desain.'));
+  } else if ((italicBit || obliqueBit) && !(nameItalic || nameOblique) && !isVariable) {
+    notes.push(note('warn', 'STYLE_ITALIC_MISMATCH_BIT', 'Bit italic di OS/2.fsSelection/head.macStyle aktif tetapi nama style tidak menyebut Italic/Oblique.'));
+  }
+
+  const hasMismatch = notes.some((n) => n.code.startsWith('STYLE_') && n.code.includes('MISMATCH'));
+  const confidence = hasMismatch
+    ? 'low'
+    : sources.weight === 'OS/2.usWeightClass' && (!nameWeight || nameWeight.entry.value === weightNameValue(weight))
+      ? 'high'
+      : nameSource
+        ? 'medium'
+        : 'low';
+
+  return {
+    name,
+    classification,
+    raw_subfamily: rawName || null,
+    weight: weight ?? 400,
+    weight_name: wName,
+    width_class: widthEntry.value,
+    width: widthEntry.name,
+    italic,
+    oblique: obliqueBit || (nameOblique && !nameItalic),
+    decorations,
+    custom,
+    unknown_tokens: unknownTokens,
+    is_variable: isVariable,
+    axes,
+    named_instances: instances,
+    sources,
+    confidence,
+  };
+}
+
+function weightNameValue(w) {
+  if (!w) return 400;
+  return styleStandards.weights.reduce((a, b) => (Math.abs(b.value - w) < Math.abs(a.value - w) ? b : a)).value;
+}
+
+// ---------------------------------------------------------------------------
 // 7. Entry point
 // ---------------------------------------------------------------------------
 /**
@@ -386,7 +599,7 @@ export async function runFontXray(buffer, fileName = 'font') {
   }
   if (buffer.byteLength === 0) throw new FontParseError('EMPTY_FILE', 'File kosong (0 byte).');
   if (buffer.byteLength > standards.maxFileSizeBytes) {
-    throw new FontParseError('FILE_TOO_LARGE', `Ukuran file ${(buffer.byteLength / 1048576).toFixed(1)} MB melebihi batas 20 MB.`);
+    throw new FontParseError('FILE_TOO_LARGE', `Ukuran file ${(buffer.byteLength / 1048576).toFixed(1)} MB melebihi batas 20 MB.`, { size_mb: (buffer.byteLength / 1048576).toFixed(1) });
   }
 
   const notes = [];
@@ -396,14 +609,14 @@ export async function runFontXray(buffer, fileName = 'font') {
 
   if (!format || format === 'WOFF') {
     throw new FontParseError(
-      'UNSUPPORTED_FORMAT',
+      format === 'WOFF' ? 'UNSUPPORTED_WOFF1' : 'UNSUPPORTED_FORMAT',
       format === 'WOFF'
         ? 'Format WOFF (v1) belum didukung. Unggah .otf, .ttf, atau .woff2.'
         : 'File rusak atau bukan font (signature tidak dikenali). Coba ekspor ulang dari editor font sebagai .otf/.ttf/.woff2.',
     );
   }
   if (EXT_FORMAT[ext] && EXT_FORMAT[ext] !== format) {
-    notes.push(note('warn', 'EXT_MISMATCH', `Ekstensi .${ext} tidak sesuai isi file (${format}). Diproses sebagai ${format}.`));
+    notes.push(note('warn', 'EXT_MISMATCH', `Ekstensi .${ext} tidak sesuai isi file (${format}). Diproses sebagai ${format}.`, { ext, format }));
   }
 
   const sfnt = await toSfnt(buffer, format);
@@ -411,40 +624,63 @@ export async function runFontXray(buffer, fileName = 'font') {
   try {
     font = parseFont(sfnt);
   } catch (e) {
-    throw new FontParseError('PARSE_FAILED', `File rusak atau tidak bisa dibaca (${e?.message ?? e}). Coba ekspor ulang dari editor font.`);
+    throw new FontParseError('PARSE_FAILED', `File rusak atau tidak bisa dibaca (${e?.message ?? e}). Coba ekspor ulang dari editor font.`, { detail: String(e?.message ?? e) });
   }
 
   const upm = font.unitsPerEm;
   const upmValid = Number.isFinite(upm) && upm >= standards.upmRange.min && upm <= standards.upmRange.max;
-  if (!upmValid) notes.push(note('error', 'UPM_INVALID', `UPM ${upm} di luar rentang spesifikasi OpenType (16–16384).`));
-  else if (![1000, 2048].includes(upm)) notes.push(note('info', 'UPM_UNCOMMON', `UPM ${upm} tidak umum (biasanya 1000 untuk CFF atau 2048 untuk TrueType).`));
+  if (!upmValid) notes.push(note('error', 'UPM_INVALID', `UPM ${upm} di luar rentang spesifikasi OpenType (16–16384).`, { upm }));
+  else if (![1000, 2048].includes(upm)) notes.push(note('info', 'UPM_UNCOMMON', `UPM ${upm} tidak umum (biasanya 1000 untuk CFF atau 2048 untuk TrueType).`, { upm }));
 
+  const os2 = font.tables.os2 ?? {};
+  const head = font.tables.head ?? {};
+  const fsType = os2.fsType ?? null;
   const metadata = {
     family: nameValue(font, 'typographicFamily', 'preferredFamily', 'fontFamily'),
     subfamily: nameValue(font, 'typographicSubfamily', 'preferredSubfamily', 'fontSubfamily'),
+    legacy_family: nameValue(font, 'fontFamily'),
+    legacy_subfamily: nameValue(font, 'fontSubfamily'),
     full_name: nameValue(font, 'fullName'),
     postscript_name: nameValue(font, 'postScriptName'),
     version: nameValue(font, 'version'),
-    designer: nameValue(font, 'designer'),
-    manufacturer: nameValue(font, 'manufacturer'),
-    license: nameValue(font, 'license'),
+    unique_id: nameValue(font, 'uniqueID'),
     copyright: nameValue(font, 'copyright'),
+    trademark: nameValue(font, 'trademark'),
+    license: nameValue(font, 'license'),
+    license_url: nameValue(font, 'licenseURL'),
+    manufacturer: nameValue(font, 'manufacturer'),
+    manufacturer_url: nameValue(font, 'manufacturerURL'),
+    designer: nameValue(font, 'designer'),
+    designer_url: nameValue(font, 'designerURL'),
+    description: nameValue(font, 'description'),
+    vendor_id: os2.achVendID ? String(os2.achVendID).trim() || null : null,
+    created: longDateTimeToIso(head.created),
+    modified: longDateTimeToIso(head.modified),
+    font_revision: Number.isFinite(head.fontRevision) ? Math.round(head.fontRevision * 1000) / 1000 : null,
     upm,
     glyph_count: font.numGlyphs ?? font.glyphs.length,
     outline_format: font.outlinesFormat === 'cff' ? 'CFF' : font.outlinesFormat === 'truetype' ? 'TrueType' : font.outlinesFormat ?? null,
-    weight_class: font.tables.os2?.usWeightClass ?? null,
-    width_class: font.tables.os2?.usWidthClass ?? null,
+    weight_class: os2.usWeightClass ?? null,
+    width_class: os2.usWidthClass ?? null,
+    fs_selection: os2.fsSelection ?? null,
+    mac_style: head.macStyle ?? null,
     is_variable: Boolean(font.tables.fvar),
     variable_axes: (font.tables.fvar?.axes ?? []).map((a) => ({ tag: a.tag, min: a.minValue, default: a.defaultValue, max: a.maxValue })),
-    fs_type: font.tables.os2?.fsType ?? null,
+    fs_type: fsType,
+    fs_type_flags: fsTypeFlags(fsType),
     italic_angle: font.tables.post?.italicAngle ?? null,
   };
   if (!metadata.family) notes.push(note('error', 'META_FAMILY_MISSING', 'Nama Font Family (nameID 1/16) kosong.'));
   if (!metadata.version) notes.push(note('warn', 'META_VERSION_MISSING', 'Version string (nameID 5) kosong.'));
   if (!metadata.postscript_name) notes.push(note('warn', 'META_PS_MISSING', 'PostScript name (nameID 6) kosong.'));
-  if (metadata.fs_type != null && (metadata.fs_type & 0x0002)) {
+  if (fsType != null && (fsType & 0x0002)) {
     notes.push(note('warn', 'FSTYPE_RESTRICTED', 'fsType = Restricted License embedding — font tidak boleh di-embed. Periksa kebijakan lisensi.'));
   }
+  if (!metadata.license && !metadata.license_url) {
+    notes.push(note('info', 'META_LICENSE_MISSING', 'Deskripsi lisensi (nameID 13) dan URL lisensi (nameID 14) kosong — lengkapi sebelum rilis ke marketplace.'));
+  }
+
+  const style = detectStyle(font, metadata, notes);
 
   const coverage = standards.required.map((g) => auditGroup(font, g));
   const informational = standards.informational.map((g) => auditGroup(font, g));
@@ -453,7 +689,13 @@ export async function runFontXray(buffer, fileName = 'font') {
       const parts = [];
       if (g.missing.length) parts.push(`MISSING: ${g.missing.map((c) => `${c.char === ' ' ? '␠' : c.char} (${c.unicode})`).join(', ')}`);
       if (g.empty.length) parts.push(`EMPTY: ${g.empty.map((c) => `${c.char} (${c.unicode})`).join(', ')}`);
-      notes.push(note('error', `CHARSET_${g.id.toUpperCase()}`, `${g.label} tidak lengkap — ${parts.join(' · ')}`));
+      notes.push(
+        note('error', `CHARSET_${g.id.toUpperCase()}`, `${g.label} tidak lengkap — ${parts.join(' · ')}`, {
+          group: g.id,
+          missing: g.missing.map((c) => `${c.char === ' ' ? '␠' : c.char} (${c.unicode})`).join(', '),
+          empty: g.empty.map((c) => `${c.char} (${c.unicode})`).join(', '),
+        }),
+      );
     }
   }
 
@@ -461,7 +703,7 @@ export async function runFontXray(buffer, fileName = 'font') {
   const features = extractFeatures(font);
   if (!features.has_kerning) notes.push(note('warn', 'NO_KERNING', 'Tidak ada kerning (GPOS kern / tabel kern). Periksa pasangan AV, To, WA, LT.'));
   for (const tag of ['liga', 'calt']) {
-    if (!features.list.some((f) => f.tag === tag)) notes.push(note('info', `FEATURE_${tag.toUpperCase()}_ABSENT`, `Fitur ${tag} (${standards.trackedFeatures[tag]}) tidak ditemukan.`));
+    if (!features.list.some((f) => f.tag === tag)) notes.push(note('info', `FEATURE_${tag.toUpperCase()}_ABSENT`, `Fitur ${tag} (${standards.trackedFeatures[tag]}) tidak ditemukan.`, { tag }));
   }
 
   const { glyphs, truncated, empty_unicode_glyphs } = extractGlyphs(font, notes);
@@ -475,6 +717,7 @@ export async function runFontXray(buffer, fileName = 'font') {
     status,
     file: { name: fileName, size: buffer.byteLength, format, ext_mismatch: notes.some((n) => n.code === 'EXT_MISMATCH') },
     metadata,
+    style,
     metrics,
     coverage: {
       status: coverage.every((g) => g.status === 'PASS') ? 'PASS' : 'FAIL',
@@ -513,7 +756,11 @@ if (isWorkerScope) {
       self.postMessage({
         id,
         ok: false,
-        error: { code: e?.code ?? 'UNKNOWN', message: e instanceof FontParseError ? e.message : `Kesalahan tak terduga saat X-Ray: ${e?.message ?? e}` },
+        error: {
+          code: e instanceof FontParseError ? e.code : 'UNKNOWN',
+          params: e instanceof FontParseError ? e.params : { detail: String(e?.message ?? e) },
+          message: e instanceof FontParseError ? e.message : `Kesalahan tak terduga saat X-Ray: ${e?.message ?? e}`,
+        },
       });
     }
   };

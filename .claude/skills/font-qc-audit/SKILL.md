@@ -8,16 +8,19 @@ description: Aturan audit teknis font (OTF/TTF/WOFF2) untuk Inviline App — met
 Skill ini adalah sumber kebenaran untuk logika X-Ray font di Inviline App.
 Kode yang menerapkannya:
 
+- `src/data/styleStandards.json` — nama weight (100–900), width (usWidthClass 1–9), kata kunci slope, dekorasi (Outline, Inline, Shadow, …), daftar style preset, dan ambang mismatch weight (data, bukan kode).
 - `src/data/glyphStandards.json` — karakter wajib, karakter informasional, daftar fitur OpenType yang dikenali, preset pasangan kerning, batas UPM & ukuran file (data, bukan kode).
 - `src/workers/fontXrayWorker.js` — parsing (`opentype.js`), dekompresi WOFF2 (`woff2-encoder/decompress`), ekstraksi metadata/metrik/fitur, audit, dan status PASS/FAIL. Berjalan sebagai Web Worker di browser dan sebagai modul biasa di Node.
-- `src/services/fontPipeline.js` — menyimpan hasil ke `font_releases_and_xray`, membuat `QC_ALERT` saat FAIL, memperbarui `stage_status`.
+- `src/services/fontPipeline.js` — mencocokkan file ke family & style (§9), menyimpan hasil ke `font_releases_and_xray`, membuat `QC_ALERT` saat FAIL, memperbarui `stage_status` dan `schedule.qc_pass_date`.
+- `src/services/catalogService.js` — operasi katalog (font, style, kanal, jadwal) beserta kode error validasi.
 
 Jika aturan di sini berubah, perbarui file di atas dalam perubahan yang sama, dan naikkan `XRAY_ENGINE_VERSION` di worker.
 
 ## 0. Prinsip
 
 - **Deterministik**: input byte yang sama → `summary` yang sama. Tidak ada waktu/acak di dalam laporan.
-- **Tidak pernah crash ke UI**: semua kegagalan dibungkus `FontParseError { code, message }`.
+- **Tidak pernah crash ke UI**: semua kegagalan dibungkus `FontParseError { code, message, params }`.
+- **Bebas bahasa**: setiap catatan berbentuk `{ level, code, message, params }`. UI menerjemahkan lewat `code` + `params` (kamus `src/i18n/messages.js`, kunci `xray.<CODE>` / `errors.<CODE>`); `message` (Bahasa Indonesia) hanya fallback untuk laporan lama. Kode baru **wajib** ditambahkan ke kedua bahasa — `npm run check:i18n` memeriksanya.
 - **Jujur**: nilai yang tidak bisa dibaca dilaporkan `null`/`—` beserta alasannya, bukan diganti 0.
 
 ## 1. Format yang didukung
@@ -44,13 +47,23 @@ Jika aturan di sini berubah, perbarui file di atas dalam perubahan yang sama, da
 | Units Per Em (UPM) | `head.unitsPerEm` |
 | Glyph Count | `maxp.numGlyphs` |
 | Outline | `TrueType` / `CFF` |
-| Weight/Width class, fsType, italic angle, sumbu variable | `OS/2`, `post`, `fvar` |
+| Weight/Width class, fsSelection, fsType, italic angle, sumbu variable | `OS/2`, `head.macStyle`, `post`, `fvar` |
+| Unique ID | nameID 3 |
+| Copyright / Trademark | nameID 0 / 7 |
+| Manufacturer / Designer (+ URL) | nameID 8 / 9 (URL: nameID 11 / 12) |
+| License Description / License URL | nameID 13 / 14 |
+| Vendor ID | `OS/2.achVendID` |
+| Created / Modified | `head.created` / `head.modified` (detik sejak 1904 → ISO 8601 UTC) |
+| Font revision | `head.fontRevision` |
+
+`fsType` juga diuraikan menjadi `fs_type_flags`: `INSTALLABLE` (0), `RESTRICTED` (0x0002), `PREVIEW_PRINT` (0x0004), `EDITABLE` (0x0008), `NO_SUBSETTING` (0x0100), `BITMAP_ONLY` (0x0200).
 
 Aturan:
 - Field kosong ditampilkan `—`, bukan disembunyikan.
 - Font Family kosong → **error** `META_FAMILY_MISSING`. Version/PostScript kosong → warning.
 - UPM di luar 16–16384 → **error** `UPM_INVALID`. UPM selain 1000/2048 → info.
 - `fsType` bit Restricted (0x0002) → warning lisensi.
+- nameID 13 **dan** 14 kosong → info `META_LICENSE_MISSING` (wajib dilengkapi sebelum rilis marketplace, tetapi tidak memengaruhi PASS/FAIL).
 
 ## 3. Metrik vertikal
 
@@ -121,6 +134,38 @@ Preset: `AV`, `To`, `WA`, `LT`, `yo`, `"A"`, `Ty`, `Va`, `P.`, `r,`. Nilai kerni
 
 - [ ] Karakter/fitur baru ditambahkan ke `glyphStandards.json`, bukan di-hardcode di komponen.
 - [ ] Pengecualian whitespace tetap berlaku.
-- [ ] Error dibungkus `FontParseError` dengan `code` yang konsisten.
+- [ ] Error dibungkus `FontParseError` dengan `code` (+ `params`) yang konsisten.
+- [ ] Kode catatan/error baru punya terjemahan `xray.*` / `errors.*` di id & en (`npm run check:i18n`).
 - [ ] `XRAY_ENGINE_VERSION` dinaikkan bila hasil berubah.
-- [ ] Uji minimal: satu TTF, satu OTF (CFF), satu WOFF2, satu file non-font, satu font dengan karakter wajib hilang.
+- [ ] Uji minimal: satu TTF, satu OTF (CFF), satu WOFF2, satu file non-font, satu font dengan karakter wajib hilang, satu font italic, satu font dengan subfamily custom/dekoratif.
+
+## 9. Deteksi style (engine `xray-1.1.0`)
+
+`detectStyle()` di worker menghasilkan `summary.style`:
+
+```
+{ name, classification, raw_subfamily, weight, weight_name, width, width_class,
+  italic, oblique, decorations[], unknown_tokens[], custom, is_variable, axes[],
+  named_instances[], confidence: 'high'|'medium'|'low', sources{} }
+```
+
+Sumber, berurutan: nameID 17 → 2 (subfamily), nameID 4 (full name, sisa setelah nama family), `OS/2.usWeightClass`, `OS/2.usWidthClass`, `OS/2.fsSelection` (bit 0 italic, bit 9 oblique), `head.macStyle` bit 1, `post.italicAngle`, dan `fvar`.
+
+- **Klasifikasi** disusun dari data numerik: `<width ≠ Normal> <nama weight> <dekorasi> <Italic|Oblique>`, mis. `Condensed Black`, `Medium Outline`, `Bold Italic`. Weight 400 + kosong → `Regular`.
+- **Nama tampilan** = subfamily desainer yang dibersihkan (`Regular Italic` → `Italic`), **kecuali**:
+  - font variable (`fvar` ada) → `Variable` / `Variable Italic`;
+  - subfamily kosong → klasifikasi;
+  - subfamily hanya label RIBBI lemah (Regular/Italic/Bold/Bold Italic) yang bertentangan dengan OS/2 → klasifikasi.
+- **Custom**: token yang tidak ada di `styleStandards.json` (mis. `Grunge Alt`) → `custom = true`, nama asli dipertahankan, token dicatat di `unknown_tokens`.
+- **Peringatan** (level `warn`, tidak memengaruhi PASS/FAIL, menurunkan `confidence` ke `low`):
+  - `STYLE_WEIGHT_MISMATCH` — weight dari nama vs `usWeightClass` selisih ≥ `mismatchWeightDelta` (150). Params: `name_weight`, `name_value`, `weight_class`.
+  - `STYLE_ITALIC_MISMATCH` — nama menyebut Italic/Oblique tetapi bit italic tidak aktif.
+  - `STYLE_ITALIC_MISMATCH_BIT` — bit italic aktif tetapi nama tidak menyebut Italic/Oblique.
+
+### Pencocokan file → katalog (pipeline)
+
+1. Family: target eksplisit (`targetFontId`), lalu `family_name`/`name` yang sama (case-insensitive); tidak ada → font baru dengan kode tracking berikutnya.
+2. Style: target eksplisit (`targetStyleId`) → PostScript name sama → nama style sama; tidak ada → style baru.
+3. Style dengan `source = 'MANUAL'` (override pengguna) **tidak** diubah nama/atributnya oleh upload berikutnya; `detected` selalu diperbarui sehingga bisa dikembalikan ("Kembalikan ke hasil deteksi").
+4. Saat **semua** style ber-file PASS dan `schedule.qc_pass_date` kosong → diisi tanggal hari ini.
+5. Alert QC menyimpan `system: { kind: 'XRAY_FAIL', tracking_code, font_name, style_name, version, errors[{code, params, message}] }` agar bisa ditampilkan dalam bahasa aktif.
