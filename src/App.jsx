@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Gauge, LibraryBig, GitBranch, Megaphone, MessagesSquare, Download, Upload, RotateCcw, Languages } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Gauge, LibraryBig, GitBranch, Megaphone, MessagesSquare, ShieldAlert, Download, Upload, RotateCcw, Languages } from 'lucide-react';
 import storage from './services/storageService.js';
 import { fontBinaryStore } from './services/fontBinaryStore.js';
 import { clearRuntime } from './services/fontRuntime.js';
@@ -13,6 +13,8 @@ import FontCatalog from './modules/FontCatalog.jsx';
 import TrackingLog from './modules/TrackingLog.jsx';
 import MarketingKit from './modules/MarketingKit.jsx';
 import SharedNotes from './modules/SharedNotes.jsx';
+// Polisi Font dimuat saat dibuka (mesin sidik jari + canvas tidak membebani bundle awal).
+const FontWatchdog = lazy(() => import('./modules/FontWatchdog.jsx'));
 
 // Data lokal lama (skema v1) dinaikkan dulu, baru seed bila masih kosong.
 storage.migrateIfNeeded();
@@ -24,6 +26,7 @@ const MODULES = [
   { id: 'tracking', n: 3, icon: GitBranch, Component: TrackingLog },
   { id: 'marketing', n: 4, icon: Megaphone, Component: MarketingKit },
   { id: 'notes', n: 5, icon: MessagesSquare, Component: SharedNotes },
+  { id: 'watchdog', n: 6, icon: ShieldAlert, Component: FontWatchdog },
 ];
 
 function readHash() {
@@ -145,7 +148,9 @@ function Shell() {
         </div>
       </aside>
       <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-        <Active fontId={fontId && fontId !== '-' ? fontId : null} view={view} navigate={navigate} />
+        <Suspense fallback={<div className="p-8 font-mono text-xs text-ink-4">…</div>}>
+          <Active fontId={fontId && fontId !== '-' ? fontId : null} view={view} navigate={navigate} />
+        </Suspense>
       </main>
     </div>
   );

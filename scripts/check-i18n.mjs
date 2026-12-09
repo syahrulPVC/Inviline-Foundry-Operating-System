@@ -24,7 +24,7 @@ for (const f of files) {
 const dyn = {
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
-  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes'],
+  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog'],
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),
@@ -34,6 +34,10 @@ const dyn = {
   channels: ['group_MARKETPLACE', 'group_SHOWCASE'],
   fstype: ['INSTALLABLE', 'RESTRICTED', 'PREVIEW_PRINT', 'EDITABLE', 'NO_SUBSETTING', 'BITMAP_ONLY'],
   lang: ['id', 'en'],
+  // Polisi Font: verdict, keyakinan & kode alasan dari src/services/fontWatchdog.js
+  watchdog: ['verdict_LOW', 'verdict_REVIEW', 'verdict_HIGH', 'confidence_HIGH', 'confidence_MEDIUM', 'confidence_LOW']
+    .concat(['visual', 'key_letters', 'xheight', 'width', 'name', 'category', 'proxy', 'img_glyphs', 'img_hproj', 'img_aspect', 'img_vproj', 'img_stroke', 'img_density'].map((c) => `reason_${c}`))
+    .concat(['tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
