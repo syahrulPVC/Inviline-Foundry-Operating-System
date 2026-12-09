@@ -36,8 +36,10 @@ const dyn = {
   lang: ['id', 'en'],
   // Polisi Font: verdict, keyakinan & kode alasan dari src/services/fontWatchdog.js
   watchdog: ['verdict_LOW', 'verdict_REVIEW', 'verdict_HIGH', 'confidence_HIGH', 'confidence_MEDIUM', 'confidence_LOW']
-    .concat(['visual', 'key_letters', 'xheight', 'width', 'name', 'category', 'proxy', 'img_glyphs', 'img_hproj', 'img_aspect', 'img_vproj', 'img_stroke', 'img_density'].map((c) => `reason_${c}`))
-    .concat(['tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
+    .concat(['visual', 'key_letters', 'xheight', 'width', 'name', 'category', 'proxy', 'img_glyphs', 'img_hproj', 'img_aspect', 'img_vproj', 'img_stroke', 'img_known', 'img_contour'].map((c) => `reason_${c}`))
+    .concat(['known', 'free', 'hproj', 'aspect', 'vproj', 'stroke', 'contour', 'crossings', 'density', 'charAspect'].map((k) => `sig_${k}`))
+    .concat(['EMPTY', 'SPARSE', 'DENSE', 'NOISY'].map((k) => `fb_issue_${k}`))
+    .concat(['fb_sample_poster', 'fb_sample_paper', 'fb_sample_small', 'tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };

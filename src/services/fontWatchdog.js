@@ -300,6 +300,7 @@ async function buildEntry(target, { force = false } = {}) {
     weight,
     italic,
     source,
+    hasFontFile: source === 'FILE', // false = dibandingkan dengan render fallback kategori
     cached,
     cssFont,
     xray_metrics: runtime?.summary?.metrics ?? null,
@@ -514,11 +515,22 @@ export async function analyzeFontAgainstCatalog(report, face) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Mode B — profil visual area teks dari gambar
+// 5. Mode B — praproses gambar → profil baris + blob glyph → multi-sinyal
 // ---------------------------------------------------------------------------
-const PROFILE_H = 48;
+const PROFILE_H = 48; // tinggi baris ternormalisasi (px) untuk fitur proyeksi/goresan
 const HBINS = 96;
 const VBINS = 24;
+
+export const DEFAULT_IMAGE_SAMPLE = 'Hamburgefonstiv';
+export const PREPROCESS_DEFAULTS = Object.freeze({
+  polarity: 'auto', // 'auto' | 'dark' (teks gelap di latar terang) | 'light' (teks terang di latar gelap)
+  invert: false,
+  autoThreshold: true,
+  threshold: 128,
+  contrast: 1,
+  brightness: 0,
+  despeckle: 6, // komponen tinta < N px dibuang
+});
 
 /** Ambang Otsu dari histogram luminans 0..255. */
 export function otsuThreshold(hist, total) {
@@ -541,35 +553,101 @@ export function otsuThreshold(hist, total) {
   return thr;
 }
 
+/** Label komponen terhubung (4-tetangga); buang yang lebih kecil dari minArea. */
+function despeckle(mask, w, h, minArea) {
+  const label = new Int32Array(w * h);
+  const stack = new Int32Array(w * h);
+  let comps = 0, removed = 0;
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || label[start]) continue;
+    comps++;
+    let sp = 0, n = 0;
+    stack[sp++] = start;
+    label[start] = comps;
+    const members = [];
+    while (sp) {
+      const i = stack[--sp];
+      members.push(i);
+      n++;
+      const x = i % w;
+      const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
+      for (const j of nb) {
+        if (j >= 0 && j < mask.length && mask[j] && !label[j]) {
+          label[j] = comps;
+          stack[sp++] = j;
+        }
+      }
+    }
+    if (n < minArea) {
+      for (const i of members) mask[i] = 0;
+      removed++;
+    }
+  }
+  return { components: comps - removed, removed };
+}
+
 /**
- * Binerisasi ImageData area crop.
+ * Praproses area crop: kontras/kecerahan → ambang (Otsu/manual) → polaritas →
+ * invert → bersihkan bintik. Mengembalikan mask biner (1 = tinta), luminans
+ * yang sudah disesuaikan (untuk live preview), dan penilaian keterbacaan.
  * @param {ImageData} img
- * @param {{threshold: number|null, polarity: 'auto'|'dark'|'light'}} opts
- *   polarity 'dark' = teks gelap di latar terang; 'light' = teks terang di latar gelap.
  */
-export function binarize(img, { threshold = null, polarity = 'auto' } = {}) {
+export function preprocessImage(img, opts = {}) {
+  const o = { ...PREPROCESS_DEFAULTS, ...opts };
   const { data, width: w, height: h } = img;
-  const lum = new Uint8Array(w * h);
+  const lum = new Uint8ClampedArray(w * h);
   const hist = new Uint32Array(256);
   for (let i = 0, p = 0; i < lum.length; i++, p += 4) {
     const a = data[p + 3] / 255;
-    // Piksel transparan dianggap latar putih.
-    const l = Math.round((0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]) * a + 255 * (1 - a));
-    lum[i] = l;
-    hist[l]++;
+    const l = (0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]) * a + 255 * (1 - a); // transparan = putih
+    const v = (l - 128) * o.contrast + 128 + o.brightness;
+    lum[i] = v; // Uint8ClampedArray menjepit 0..255
+    hist[lum[i]]++;
   }
-  const auto = otsuThreshold(hist, lum.length);
-  const thr = threshold ?? auto;
-  let resolved = polarity;
+  const autoThreshold = otsuThreshold(hist, lum.length);
+  const thr = o.autoThreshold ? autoThreshold : o.threshold;
+  let polarity = o.polarity;
   if (polarity === 'auto') {
     let above = 0;
     for (let i = thr + 1; i < 256; i++) above += hist[i];
-    // Kelas mayoritas = latar.
-    resolved = above >= lum.length / 2 ? 'dark' : 'light';
+    polarity = above >= lum.length / 2 ? 'dark' : 'light'; // kelas mayoritas = latar
   }
   const mask = new Uint8Array(w * h);
-  for (let i = 0; i < lum.length; i++) mask[i] = resolved === 'dark' ? (lum[i] <= thr ? 1 : 0) : lum[i] > thr ? 1 : 0;
-  return { mask, w, h, threshold: thr, autoThreshold: auto, polarity: resolved };
+  for (let i = 0; i < lum.length; i++) {
+    const ink = polarity === 'dark' ? lum[i] <= thr : lum[i] > thr;
+    mask[i] = ink !== o.invert ? 1 : 0;
+  }
+  const { components, removed } = despeckle(mask, w, h, o.despeckle);
+  let ink = 0;
+  for (let i = 0; i < mask.length; i++) ink += mask[i];
+  const inkRatio = ink / mask.length;
+  // Tinta menyentuh tepi crop di sebagian besar keliling → kemungkinan latar ikut terbaca sebagai tinta.
+  let edgeInk = 0;
+  for (let x = 0; x < w; x++) edgeInk += mask[x] + mask[(h - 1) * w + x];
+  for (let y = 0; y < h; y++) edgeInk += mask[y * w] + mask[y * w + w - 1];
+  const edgeRatio = edgeInk / (2 * (w + h));
+  const issues = [];
+  if (!ink) issues.push('EMPTY');
+  else {
+    if (inkRatio < 0.015) issues.push('SPARSE');
+    if (inkRatio > 0.6 || edgeRatio > 0.5) issues.push('DENSE');
+    if (components > 160) issues.push('NOISY');
+  }
+  return { mask, lum, w, h, threshold: thr, autoThreshold, polarity, invert: o.invert, stats: { inkRatio, components, removed, edgeRatio }, issues, quality: issues.length ? (issues.includes('EMPTY') ? 'BAD' : 'WARN') : 'OK' };
+}
+
+/** Kotak tinta dari mask (null bila kosong). */
+export function maskInkBox(mask, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (mask[y * w + x]) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
 }
 
 function resample(arr, bins) {
@@ -584,22 +662,16 @@ function resample(arr, bins) {
   return out;
 }
 
-/** Profil visual dari mask biner (1 = tinta). */
+/**
+ * Profil baris dari mask biner. Tinggi tinta dinormalisasi ke PROFILE_H px
+ * sehingga skala gambar tidak memengaruhi fitur.
+ */
 export function profileFromMask(mask, w, h) {
-  let x0 = w, y0 = h, x1 = -1, y1 = -1, total = 0;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (mask[y * w + x]) {
-        total++;
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-  if (x1 < 0 || total < 12) return null;
-  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-  if (bh < 4) return null;
-  // Normalisasi tinggi → PROFILE_H (rata-rata area).
+  const box = maskInkBox(mask, w, h);
+  if (!box) return null;
+  const { x0, y0 } = box;
+  const bw = box.x1 - x0 + 1, bh = box.y1 - y0 + 1;
+  if (bh < 4 || bw * bh < 12) return null;
   const H = PROFILE_H;
   const W = Math.max(4, Math.min(2400, Math.round((bw * H) / bh)));
   const cov = new Float32Array(W * H);
@@ -613,7 +685,8 @@ export function profileFromMask(mask, w, h) {
     }
   }
   const col = new Float32Array(W), row = new Float32Array(H);
-  let ink = 0, runsH = 0, runLenH = 0, runsV = 0, runLenV = 0;
+  let ink = 0, runsH = 0, runLenH = 0, runsV = 0, runLenV = 0, on = 0, edge = 0;
+  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? false : cov[y * W + x] >= 0.5);
   for (let y = 0; y < H; y++) {
     let inRun = false;
     for (let x = 0; x < W; x++) {
@@ -621,23 +694,25 @@ export function profileFromMask(mask, w, h) {
       col[x] += v;
       row[y] += v;
       ink += v;
-      const on = v >= 0.5;
-      if (on) {
+      const isOn = v >= 0.5;
+      if (isOn) {
+        on++;
         runLenH++;
         if (!inRun) runsH++;
+        if (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)) edge++;
       }
-      inRun = on;
+      inRun = isOn;
     }
   }
   for (let x = 0; x < W; x++) {
     let inRun = false;
     for (let y = 0; y < H; y++) {
-      const on = cov[y * W + x] >= 0.5;
-      if (on) {
+      const isOn = cov[y * W + x] >= 0.5;
+      if (isOn) {
         runLenV++;
         if (!inRun) runsV++;
       }
-      inRun = on;
+      inRun = isOn;
     }
   }
   const norm = (a) => {
@@ -645,33 +720,29 @@ export function profileFromMask(mask, w, h) {
     return a.map((v) => v / m);
   };
   return {
-    aspect: W / H,
+    aspect: W / H, // rasio aspek kotak teks (lebar/tinggi tinta)
     density: ink / (W * H),
+    contour: on ? edge / on : 0, // kepadatan kontur: piksel tepi / piksel tinta
     hproj: norm(resample(col, HBINS)),
     vproj: norm(resample(row, VBINS)),
-    strokeH: runsH ? runLenH / runsH / H : 0, // tebal goresan horizontal relatif tinggi baris
+    strokeH: runsH ? runLenH / runsH / H : 0,
     strokeV: runsV ? runLenV / runsV / H : 0,
-    crossings: runsH / H / Math.max(1, W / H), // rata-rata persilangan kontur per "lebar em"
+    crossings: runsH / H / Math.max(1, W / H),
   };
 }
 
 /**
- * Pecah mask baris teks menjadi "blob" glyph lewat celah kolom kosong, lalu
- * ubah tiap blob ke grid 16×16 yang setara dengan sidik jari glyph katalog.
- * Tidak butuh teks acuan (tanpa OCR). Huruf bersambung (script) menjadi satu blob.
+ * Pecah mask baris menjadi blob glyph lewat celah kolom kosong. Setiap blob
+ * dinormalisasi ke grid 16×16 + proporsi relatif tinggi baris (rh, ry) agar
+ * skala gambar tidak berpengaruh. Blob lebar (huruf bersambung) ditandai `wide`.
  */
-export function segmentBlobs(mask, w, h, maxBlobs = 40) {
-  const colInk = new Uint32Array(w);
-  let y0 = h, y1 = -1;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (mask[y * w + x]) {
-        colInk[x]++;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-  if (y1 < 0) return [];
+export function segmentBlobs(mask, w, h, maxBlobs = 60) {
+  const box = maskInkBox(mask, w, h);
+  if (!box) return [];
+  const { y0, y1 } = box;
   const lineH = y1 - y0 + 1;
+  const colInk = new Uint32Array(w);
+  for (let y = y0; y <= y1; y++) for (let x = 0; x < w; x++) colInk[x] += mask[y * w + x];
   const segs = [];
   let start = -1;
   for (let x = 0; x <= w; x++) {
@@ -684,16 +755,16 @@ export function segmentBlobs(mask, w, h, maxBlobs = 40) {
   }
   const blobs = [];
   for (const [sx, ex] of segs) {
-    let by0 = h, by1 = -1;
+    let by0 = h, by1 = -1, area = 0;
     for (let x = sx; x <= ex; x++)
       for (let y = y0; y <= y1; y++)
         if (mask[y * w + x]) {
+          area++;
           if (y < by0) by0 = y;
           if (y > by1) by1 = y;
         }
     const bw = ex - sx + 1, bh = by1 - by0 + 1;
-    // Abaikan tanda baca/noda kecil dan blob yang jelas berisi banyak huruf.
-    if (bh < lineH * 0.3 || bw < 2 || bw > lineH * 2.2) continue;
+    if (bh < lineH * 0.3 || bw < 2) continue; // tanda baca/noda kecil
     const grid = new Uint8Array(GRID * GRID);
     for (let gy = 0; gy < GRID; gy++) {
       const ry0 = by0 + Math.floor((gy * bh) / GRID), ry1 = Math.max(ry0 + 1, by0 + Math.floor(((gy + 1) * bh) / GRID));
@@ -704,48 +775,129 @@ export function segmentBlobs(mask, w, h, maxBlobs = 40) {
         grid[gy * GRID + gx] = Math.round((255 * sum) / ((ry1 - ry0) * (rx1 - rx0)));
       }
     }
-    blobs.push({ grid, aspect: bw / bh });
+    blobs.push({
+      grid,
+      aspect: bw / bh,
+      rh: bh / lineH, // tinggi relatif baris
+      ry: ((by0 + by1) / 2 - y0) / lineH, // posisi tengah relatif baris
+      fill: area / (bw * bh),
+      wide: bw > lineH * 2.2,
+      box: { x0: sx, y0: by0, x1: ex, y1: by1 },
+    });
     if (blobs.length >= maxBlobs) break;
   }
   return blobs;
 }
 
-/** Rata-rata kecocokan terbaik setiap blob terhadap glyph sidik jari font. */
-export function matchBlobs(blobs, fp) {
-  const glyphs = Object.values(fp?.chars ?? {});
-  if (!blobs.length || !glyphs.length) return null;
-  const best = blobs.map((b) => {
-    let top = 0;
-    for (const g of glyphs) {
-      let mn = 0, mx = 0;
-      for (let i = 0; i < b.grid.length; i++) {
-        const x = b.grid[i], y = g.grid[i];
-        mn += x < y ? x : y;
-        mx += x > y ? x : y;
-      }
-      const sim = 0.8 * (mx ? mn / mx : 1) + 0.2 * (ratioSim(b.aspect, g.aspect, 0.25) ?? 0);
-      if (sim > top) top = sim;
-    }
-    return top;
-  });
-  return mean(best);
+const ruzicka = (a, b) => {
+  let mn = 0, mx = 0;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i], y = b[i];
+    mn += x < y ? x : y;
+    mx += x > y ? x : y;
+  }
+  return mx ? mn / mx : 1;
+};
+
+/** Kemiripan dua blob (bentuk + proporsi relatif baris). */
+function blobSim(a, b) {
+  return 0.65 * ruzicka(a.grid, b.grid) + 0.15 * (ratioSim(a.aspect, b.aspect, 0.25) ?? 0) + 0.1 * expSim(a.rh - b.rh, 0.12) + 0.1 * expSim(a.ry - b.ry, 0.1);
 }
 
-/** Render teks dengan font tertentu → mask biner. */
-export function renderTextMask(cssFont, text, px = 72) {
+/**
+ * Penyelarasan urutan blob gambar ↔ blob render kandidat (DP, boleh melewati
+ * blob yang tak berpasangan). Dipakai saat teks sampel diketahui.
+ */
+export function alignBlobs(A, B) {
+  const n = A.length, m = B.length;
+  if (!n || !m) return { pairs: [], meanSim: null, coverage: 0 };
+  const sim = Array.from({ length: n }, (_, i) => B.map((b) => blobSim(A[i], b)));
+  const dp = Array.from({ length: n + 1 }, () => new Float32Array(m + 1));
+  const bt = Array.from({ length: n + 1 }, () => new Uint8Array(m + 1));
+  for (let i = 1; i <= n; i++)
+    for (let j = 1; j <= m; j++) {
+      const match = dp[i - 1][j - 1] + (sim[i - 1][j - 1] - 0.45);
+      let best = dp[i - 1][j], dir = 1;
+      if (dp[i][j - 1] > best) (best = dp[i][j - 1]), (dir = 2);
+      if (match > best) (best = match), (dir = 3);
+      dp[i][j] = best;
+      bt[i][j] = dir;
+    }
+  const pairs = [];
+  for (let i = n, j = m; i > 0 && j > 0; ) {
+    const d = bt[i][j];
+    if (d === 3) {
+      pairs.unshift([i - 1, j - 1, sim[i - 1][j - 1]]);
+      i--;
+      j--;
+    } else if (d === 1) i--;
+    else j--;
+  }
+  return { pairs, meanSim: pairs.length ? mean(pairs.map((p) => p[2])) : null, coverage: pairs.length / Math.max(n, m) };
+}
+
+/** Tanpa teks: rata-rata kecocokan terbaik tiap blob terhadap glyph sidik jari font. */
+export function matchBlobs(blobs, fp) {
+  const glyphs = Object.values(fp?.chars ?? {});
+  const usable = blobs.filter((b) => !b.wide);
+  if (!usable.length || !glyphs.length) return null;
+  return mean(
+    usable.map((b) => {
+      let top = 0;
+      for (const g of glyphs) {
+        const sim = 0.8 * ruzicka(b.grid, g.grid) + 0.2 * (ratioSim(b.aspect, g.aspect, 0.25) ?? 0);
+        if (sim > top) top = sim;
+      }
+      return top;
+    }),
+  );
+}
+
+/**
+ * Render teks dengan font tertentu → mask biner.
+ * `matchInkHeight` (px): bila gambar sumber beresolusi kecil, render kandidat
+ * dibuat setinggi tinta aslinya lalu diperbesar dengan cara yang sama seperti
+ * crop gambar, sehingga blur/antialias kedua sisi sebanding.
+ */
+export function renderTextMask(cssFont, text, px = 72, { matchInkHeight = null } = {}) {
   const probe = getCtx();
   probe.font = `${px}px ${cssFont}`;
-  const w = Math.min(4000, Math.ceil(probe.measureText(text).width + px));
-  const h = Math.ceil(px * 2);
-  const c = document.createElement('canvas');
-  c.width = Math.max(8, w);
-  c.height = h;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.font = `${px}px ${cssFont}`;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#000';
-  ctx.fillText(text, px / 2, Math.round(px * 1.4));
-  const { data } = ctx.getImageData(0, 0, c.width, c.height);
+  const draw = (size) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(8, Math.min(4000, Math.ceil(getCtx().measureText(text).width * (size / px) + size)));
+    c.height = Math.ceil(size * 2);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.font = `${size}px ${cssFont}`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#000';
+    ctx.fillText(text, size / 2, Math.round(size * 1.4));
+    return c;
+  };
+  let c = draw(px);
+  if (matchInkHeight && matchInkHeight < 40) {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let y0 = c.height, y1 = -1;
+    for (let y = 0; y < c.height; y++)
+      for (let x = 0; x < c.width; x++)
+        if (d[(y * c.width + x) * 4 + 3] > 127) {
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+          break;
+        }
+    const inkH = y1 - y0 + 1;
+    if (inkH > 0) {
+      const small = draw(Math.max(4, (px * matchInkHeight) / inkH));
+      const k = Math.min(6, px / Math.max(4, (px * matchInkHeight) / inkH));
+      const big = document.createElement('canvas');
+      big.width = Math.round(small.width * k);
+      big.height = Math.round(small.height * k);
+      const bctx = big.getContext('2d', { willReadFrequently: true });
+      bctx.imageSmoothingQuality = 'high';
+      bctx.drawImage(small, 0, 0, big.width, big.height);
+      c = big;
+    }
+  }
+  const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
   const mask = new Uint8Array(c.width * c.height);
   for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3] > 127 ? 1 : 0;
   return { mask, w: c.width, h: c.height };
@@ -773,67 +925,187 @@ function shiftedPearson(a, b, maxShift = 4) {
   let best = -1;
   for (let s = -maxShift; s <= maxShift; s++) {
     const n = a.length - Math.abs(s);
-    const sa = a.slice(Math.max(0, s), Math.max(0, s) + n);
-    const sb = b.slice(Math.max(0, -s), Math.max(0, -s) + n);
-    best = Math.max(best, pearson(sa, sb));
+    best = Math.max(best, pearson(a.slice(Math.max(0, s), Math.max(0, s) + n), b.slice(Math.max(0, -s), Math.max(0, -s) + n)));
   }
   return best;
 }
 
-/** Bandingkan profil gambar dengan profil render kandidat (+ kecocokan blob glyph). */
-export function compareProfiles(img, cand, hasText, glyphMatch = null) {
-  const vproj = clamp01(pearson(img.vproj, cand.vproj));
-  const density = expSim(img.density - cand.density, 0.06);
-  const stroke = mean([ratioSim(img.strokeH, cand.strokeH, 0.3), ratioSim(img.strokeV, cand.strokeV, 0.3)].filter((v) => v != null)) ?? 0;
-  const crossings = ratioSim(img.crossings, cand.crossings, 0.3) ?? 0;
-  const glyphs = glyphMatch == null ? null : calibrate(glyphMatch, 0.6, 0.88);
-  let hproj = null, aspect = null, parts;
-  if (hasText) {
-    hproj = clamp01(shiftedPearson(img.hproj, cand.hproj));
-    aspect = ratioSim(img.aspect, cand.aspect, 0.12) ?? 0;
-    parts = [[glyphs, 0.3], [hproj, 0.25], [aspect, 0.15], [vproj, 0.1], [stroke, 0.1], [density, 0.05], [crossings, 0.05]];
-  } else {
-    parts = [[glyphs, 0.65], [stroke, 0.25], [crossings, 0.1]];
-  }
-  parts = parts.filter(([v]) => v != null);
-  const wsum = parts.reduce((a, [, w]) => a + w, 0);
-  const raw = wsum ? parts.reduce((a, [v, w]) => a + v * w, 0) / wsum : 0;
-  // Tanpa teks acuan, proyeksi & kepadatan bergantung isi teks → tidak dilaporkan.
-  return { raw, breakdown: { glyphs, hproj, aspect, vproj: hasText ? vproj : null, density: hasText ? density : null, stroke, crossings } };
-}
-
-export const DEFAULT_IMAGE_SAMPLE = 'Hamburgefonstiv';
+/** Bobot sinyal Mode B. Teks sampel diisi → bentuk karakter berpasangan diberi bobot tertinggi. */
+export const IMAGE_WEIGHTS = {
+  withText: { known: 0.38, hproj: 0.14, aspect: 0.1, vproj: 0.08, free: 0.06, stroke: 0.08, contour: 0.07, crossings: 0.04, density: 0.05 },
+  // Tanpa teks, kandidat dirender dengan string lain → goresan/kontur bergantung isi teks, bobotnya kecil.
+  noText: { free: 0.8, charAspect: 0.1, stroke: 0.05, contour: 0.05 },
+};
 
 /**
- * Bandingkan profil area teks gambar ke seluruh katalog.
- * @param {object} imgProfile  profileFromMask
- * @param {string} text  teks yang terlihat di gambar ('' = tidak diketahui)
+ * Bandingkan profil + blob gambar dengan render kandidat. Semua sinyal 0..1.
+ * @returns {{ raw, signals, groups, debug }}
  */
-export async function analyzeImageAgainstCatalog(imgProfile, text, blobs = []) {
+export const LOW_RES_INK_PX = 32; // di bawah ini goresan/kontur tak andal (blur, JPEG, ambang)
+
+export function compareImageSignals(img, cand, { hasText, imgBlobs, candBlobs, fp, lowRes = false }) {
+  const stroke = mean([ratioSim(img.strokeH, cand.strokeH, 0.3), ratioSim(img.strokeV, cand.strokeV, 0.3)].filter((v) => v != null)) ?? 0;
+  const signals = {
+    stroke,
+    contour: ratioSim(img.contour, cand.contour, 0.2) ?? 0,
+    crossings: ratioSim(img.crossings, cand.crossings, 0.3) ?? 0,
+    free: (() => {
+      const m = matchBlobs(imgBlobs, fp);
+      return m == null ? null : lowRes ? calibrate(m, 0.55, 0.85) : calibrate(m, 0.6, 0.88);
+    })(),
+  };
+  const debug = { imgBlobs: imgBlobs.length, candBlobs: candBlobs?.length ?? 0, paired: 0, perPair: [], lowRes };
+  if (hasText) {
+    signals.hproj = clamp01(shiftedPearson(img.hproj, cand.hproj));
+    signals.aspect = ratioSim(img.aspect, cand.aspect, 0.12) ?? 0;
+    signals.vproj = clamp01(pearson(img.vproj, cand.vproj));
+    signals.density = expSim(img.density - cand.density, 0.06);
+    const al = alignBlobs(imgBlobs, candBlobs ?? []);
+    signals.known = al.meanSim == null ? null : calibrate(al.meanSim, lowRes ? 0.5 : 0.55, lowRes ? 0.86 : 0.92) * (0.4 + 0.6 * al.coverage);
+    debug.paired = al.pairs.length;
+    debug.coverage = al.coverage;
+    debug.perPair = al.pairs.map(([i, j, sim]) => ({ i, j, sim }));
+  } else {
+    const usable = imgBlobs.filter((b) => !b.wide);
+    const ga = mean(Object.values(fp?.chars ?? {}).map((g) => g.aspect));
+    const ia = mean(usable.map((b) => b.aspect));
+    signals.charAspect = ga && ia ? ratioSim(ia, ga, 0.25) : null;
+  }
+  let weights = hasText ? IMAGE_WEIGHTS.withText : IMAGE_WEIGHTS.noText;
+  // Resolusi rendah: sinyal goresan/kontur/kepadatan diturunkan bobotnya (tetap ditampilkan di debug).
+  if (lowRes) weights = Object.fromEntries(Object.entries(weights).map(([k, w]) => [k, ['stroke', 'contour', 'density', 'crossings'].includes(k) ? +(w * 0.3).toFixed(3) : w]));
+  const parts = Object.entries(weights).filter(([k]) => signals[k] != null);
+  const wsum = parts.reduce((a, [, w]) => a + w, 0);
+  const raw = wsum ? parts.reduce((a, [k, w]) => a + signals[k] * w, 0) / wsum : 0;
+  const avg = (keys) => {
+    const v = keys.map((k) => signals[k]).filter((x) => x != null);
+    return v.length ? mean(v) : null;
+  };
+  const groups = {
+    proportion: avg(hasText ? ['aspect', 'vproj', 'hproj'] : ['charAspect']),
+    shape: hasText ? signals.known ?? signals.free : signals.free,
+    stroke: avg(['stroke', 'contour', 'crossings', 'density']),
+  };
+  return { raw, signals, weights, groups, debug };
+}
+
+/**
+ * Bandingkan hasil praproses gambar ke seluruh katalog.
+ * @param {{mask, w, h}} pre  hasil preprocessImage
+ * @param {string} text  teks yang terlihat ('' = tidak diketahui)
+ */
+export async function analyzeImageAgainstCatalog(pre, text) {
+  const imgProfile = profileFromMask(pre.mask, pre.w, pre.h);
+  if (!imgProfile) return { matches: [], imgBlobs: [], profile: null };
+  const imgBlobs = segmentBlobs(pre.mask, pre.w, pre.h);
+  // Tinggi tinta baris di resolusi asli gambar (sebelum diperbesar praproses).
+  const box = maskInkBox(pre.mask, pre.w, pre.h);
+  const srcInkHeight = box ? (box.y1 - box.y0 + 1) / (pre.scale ?? 1) : null;
+  const lowRes = srcInkHeight != null && srcInkHeight < LOW_RES_INK_PX;
   const entries = await ensureCatalogIndex();
-  const hasText = Boolean(text && text.trim());
-  const sample = hasText ? text.trim() : DEFAULT_IMAGE_SAMPLE;
+  const sample = text && text.trim() ? text.trim().replace(/\s+/g, ' ') : '';
+  const hasText = Boolean(sample);
+  const renderText = hasText ? sample : DEFAULT_IMAGE_SAMPLE;
+  // Label karakter untuk debug: valid bila jumlah blob render = jumlah karakter non-spasi.
+  const textChars = [...renderText.replace(/\s/g, '')];
   const out = [];
   for (const e of entries) {
     await ensureFontLoaded(e.cssFont);
-    const m = renderTextMask(e.cssFont, sample);
+    const m = renderTextMask(e.cssFont, renderText, 72, { matchInkHeight: srcInkHeight });
     const prof = profileFromMask(m.mask, m.w, m.h);
     if (!prof) continue;
-    const { raw, breakdown } = compareProfiles(imgProfile, prof, hasText, matchBlobs(blobs, e.fp));
-    let score = hasText ? calibrate(raw, 0.45, 0.85) : calibrate(raw, 0.25, 0.78) * 0.9; // tanpa teks acuan → estimasi lebih kasar
-    const isFile = e.source === 'FILE';
-    if (!isFile) score *= 0.4; // render pengganti: hanya petunjuk kategori, selalu < 45%
+    const candBlobs = hasText ? segmentBlobs(m.mask, m.w, m.h) : null;
+    const r = compareImageSignals(imgProfile, prof, { hasText, imgBlobs, candBlobs, fp: e.fp, lowRes });
+    const labeled = candBlobs && candBlobs.length === textChars.length;
+    r.debug.perPair = r.debug.perPair.map((p) => ({ ...p, ch: labeled ? textChars[p.j] : null }));
+    r.debug.labeled = labeled;
+    // Gerbang bentuk: proporsi & goresan mirip untuk banyak font sekeluarga gaya, jadi skor akhir
+    // dibatasi oleh kecocokan bentuk karakter (sinyal paling diskriminatif).
+    const shape = hasText ? r.signals.known : r.signals.free;
+    const gate = shape == null ? 0.8 : calibrate(shape, 0.4, 0.95);
+    let score = hasText ? Math.min(calibrate(r.raw, 0.45, 0.92), gate) : calibrate(r.raw, 0.45, 0.97) * 0.9; // tanpa teks → estimasi lebih kasar
+    r.debug.gate = hasText ? gate : null;
+    const hasFontFile = e.hasFontFile ?? e.source === 'FILE';
+    if (!hasFontFile) score = Math.min(score * 0.4, 0.4); // fallback kategori: selalu < 45%
     const pct = Math.round(score * 100);
+    const s = r.signals;
     const reasons = [];
-    if (isFile && breakdown.glyphs != null && breakdown.glyphs >= 0.6) reasons.push({ code: 'img_glyphs', params: { pct: Math.round(breakdown.glyphs * 100), n: blobs.length } });
-    if (isFile && breakdown.hproj != null && breakdown.hproj >= 0.75) reasons.push({ code: 'img_hproj', params: { pct: Math.round(breakdown.hproj * 100) } });
-    if (isFile && breakdown.aspect != null && breakdown.aspect >= 0.75) reasons.push({ code: 'img_aspect', params: { a: imgProfile.aspect.toFixed(2), b: prof.aspect.toFixed(2) } });
-    if (isFile && breakdown.vproj != null && breakdown.vproj >= 0.8) reasons.push({ code: 'img_vproj', params: { pct: Math.round(breakdown.vproj * 100) } });
-    if (isFile && breakdown.stroke >= 0.75) reasons.push({ code: 'img_stroke', params: { pct: Math.round(breakdown.stroke * 100) } });
-    if (isFile && breakdown.density != null && breakdown.density >= 0.75) reasons.push({ code: 'img_density', params: { a: (imgProfile.density * 100).toFixed(0), b: (prof.density * 100).toFixed(0) } });
-    if (!isFile) reasons.push({ code: 'proxy', params: {} });
-    out.push({ entry: e, score: pct, verdict: verdictOf(pct), confidence: isFile && hasText ? 'MEDIUM' : 'LOW', breakdown, reasons, sample });
+    if (!hasFontFile) reasons.push({ code: 'proxy', params: {} });
+    else {
+      if (s.known != null && s.known >= 0.6) reasons.push({ code: 'img_known', params: { pct: Math.round(s.known * 100), paired: r.debug.paired, total: Math.max(r.debug.imgBlobs, r.debug.candBlobs) } });
+      if (s.free != null && s.free >= 0.6) reasons.push({ code: 'img_glyphs', params: { pct: Math.round(s.free * 100), n: imgBlobs.length } });
+      if (s.hproj != null && s.hproj >= 0.75) reasons.push({ code: 'img_hproj', params: { pct: Math.round(s.hproj * 100) } });
+      if (s.aspect != null && s.aspect >= 0.75) reasons.push({ code: 'img_aspect', params: { a: imgProfile.aspect.toFixed(2), b: prof.aspect.toFixed(2) } });
+      if (s.vproj != null && s.vproj >= 0.8) reasons.push({ code: 'img_vproj', params: { pct: Math.round(s.vproj * 100) } });
+      if (s.stroke >= 0.75) reasons.push({ code: 'img_stroke', params: { pct: Math.round(s.stroke * 100) } });
+      if (s.contour >= 0.8) reasons.push({ code: 'img_contour', params: { a: imgProfile.contour.toFixed(2), b: prof.contour.toFixed(2) } });
+    }
+    out.push({
+      entry: e,
+      hasFontFile,
+      score: pct,
+      verdict: verdictOf(pct),
+      confidence: hasFontFile && hasText ? 'MEDIUM' : 'LOW',
+      signals: s,
+      weights: r.weights,
+      groups: r.groups,
+      debug: { ...r.debug, raw: r.raw },
+      reasons,
+      sample: renderText,
+    });
     await yieldUi();
   }
-  return out.sort((a, b) => b.score - a.score);
+  out.sort((a, b) => b.score - a.score);
+  return { matches: out, imgBlobs, profile: imgProfile, srcInkHeight, lowRes };
+}
+
+/**
+ * Contoh uji cepat: gambar sintetis berisi teks dengan font katalog (atau font
+ * sistem bila belum ada file), lengkap dengan area crop & teks yang diketahui.
+ * @param {'poster'|'paper'|'small'} variant
+ */
+export function makeSampleImage(variant, cssFont, text) {
+  const cfg = {
+    poster: { w: 960, h: 360, px: 92, y: 230, bg: ['#141a3a', '#3a1430'], fg: '#f1f1e6', noise: 0, blur: 0 },
+    paper: { w: 900, h: 300, px: 70, y: 185, bg: ['#efe6d2', '#e2d6bd'], fg: '#2a2622', noise: 28, blur: 0.7 },
+    small: { w: 420, h: 120, px: 26, y: 72, bg: ['#ffffff', '#f2f2f2'], fg: '#111111', noise: 10, blur: 0.4 },
+  }[variant];
+  const c = document.createElement('canvas');
+  c.width = cfg.w;
+  c.height = cfg.h;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, cfg.w, cfg.h);
+  g.addColorStop(0, cfg.bg[0]);
+  g.addColorStop(1, cfg.bg[1]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, cfg.w, cfg.h);
+  // Teks pengganggu kecil di atas (harus dikeluarkan lewat crop).
+  ctx.fillStyle = cfg.fg;
+  ctx.globalAlpha = 0.55;
+  ctx.font = `${Math.round(cfg.px * 0.28)}px ui-monospace, monospace`;
+  ctx.fillText('INVILINE · SAMPLE', Math.round(cfg.px * 0.4), Math.round(cfg.px * 0.5));
+  ctx.globalAlpha = 1;
+  if (cfg.blur) ctx.filter = `blur(${cfg.blur}px)`;
+  ctx.font = `${cfg.px}px ${cssFont}`;
+  const x = Math.round(cfg.px * 0.4);
+  ctx.fillText(text, x, cfg.y);
+  ctx.filter = 'none';
+  const tw = ctx.measureText(text).width;
+  if (cfg.noise) {
+    const img = ctx.getImageData(0, 0, cfg.w, cfg.h);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = rnd() * cfg.noise;
+      img.data[i] += n;
+      img.data[i + 1] += n;
+      img.data[i + 2] += n;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const pad = Math.round(cfg.px * 0.25);
+  const crop = { x: Math.max(0, x - pad), y: Math.max(0, cfg.y - cfg.px - pad), w: Math.min(cfg.w, tw + 2 * pad), h: Math.min(cfg.h, Math.round(cfg.px * 1.35) + 2 * pad) };
+  crop.w = Math.min(crop.w, cfg.w - crop.x);
+  crop.h = Math.min(crop.h, cfg.h - crop.y);
+  return { dataUrl: c.toDataURL('image/png'), crop, w: cfg.w, h: cfg.h };
 }
