@@ -14,6 +14,9 @@ import SharedNotes from './modules/SharedNotes.jsx';
 import SystemSettings from './modules/SystemSettings.jsx';
 // Polisi Font dimuat saat dibuka (mesin sidik jari + canvas tidak membebani bundle awal).
 const FontWatchdog = lazy(() => import('./modules/FontWatchdog.jsx'));
+// Board rilis (checklist paket & vault listing) juga dimuat saat dibuka.
+const BundleChecklist = lazy(() => import('./modules/BundleChecklist.jsx'));
+const ListingVault = lazy(() => import('./modules/ListingVault.jsx'));
 
 // Data lokal lama (skema v1) dinaikkan dulu, baru seed bila masih kosong.
 storage.migrateIfNeeded();
@@ -26,6 +29,8 @@ const MODULES = [
   { id: 'marketing', Component: MarketingKit },
   { id: 'notes', Component: SharedNotes },
   { id: 'watchdog', Component: FontWatchdog },
+  { id: 'bundle', Component: BundleChecklist },
+  { id: 'listing', Component: ListingVault },
   { id: 'system', Component: SystemSettings },
 ];
 

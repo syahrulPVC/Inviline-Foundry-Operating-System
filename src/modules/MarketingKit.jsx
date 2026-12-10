@@ -13,7 +13,7 @@ export default function MarketingKit({ fontId, navigate }) {
   const [copied, setCopied] = useState(false);
 
   const candidates = [...fonts].sort((a, b) => a.tracking_code.localeCompare(b.tracking_code));
-  const font = fonts.find((f) => f.id === fontId) ?? candidates.find((f) => kits.some((k) => k.font_id === f.id)) ?? candidates[0];
+  const font = fonts.find((f) => f.id === fontId) ?? candidates.find((f) => kits.some((k) => k.font_id === f.id && k.tech_facts)) ?? candidates[0];
   const kit = font ? kits.find((k) => k.font_id === font.id) : null;
   const facts = kit?.tech_facts;
   const familyStyles = (font?.styles ?? []).map((s) => s.name);
@@ -56,7 +56,7 @@ export default function MarketingKit({ fontId, navigate }) {
           <select value={font?.id ?? ''} onChange={(e) => navigate('marketing', e.target.value)} className="h-9 rounded-lg border border-line-strong bg-field px-3 text-sm" aria-label={t('marketing.pick_font')}>
             {candidates.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.tracking_code} · {f.name} {kits.some((k) => k.font_id === f.id) ? '' : t('marketing.no_xray_suffix')}
+                {f.tracking_code} · {f.name} {kits.some((k) => k.font_id === f.id && k.tech_facts) ? '' : t('marketing.no_xray_suffix')}
               </option>
             ))}
           </select>
