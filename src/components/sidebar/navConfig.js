@@ -19,6 +19,8 @@ import {
   FileText,
   Languages,
   Landmark,
+  GitCompareArrows,
+  Radar,
 } from 'lucide-react';
 
 /**
@@ -73,6 +75,7 @@ export const NAV_BOARDS = [
       { id: 'release', icon: ClipboardCheck, to: () => ['tracking'], active: (r) => r.mod === 'tracking' && r.view !== 'calendar', keywords: ['nav.tracking', 'tracking.tab_log'] },
       { id: 'coverage', icon: Languages, to: () => ['coverage'], active: (r) => r.mod === 'coverage', keywords: ['nav.coverage', 'glyphcov.keywords'] },
       { id: 'bundle', icon: PackageCheck, to: () => ['bundle'], active: (r) => r.mod === 'bundle', keywords: ['nav.bundle', 'bundle.keywords'] },
+      { id: 'cannibal', icon: GitCompareArrows, to: () => ['cannibal'], active: (r) => r.mod === 'cannibal', keywords: ['nav.cannibal', 'cannibal.keywords'] },
     ],
   },
   {
@@ -90,6 +93,7 @@ export const NAV_BOARDS = [
       { id: 'channels', icon: Store, to: () => ['marketing'], active: (r) => r.mod === 'marketing', keywords: ['nav.marketing'] },
       { id: 'listing', icon: FileText, to: () => ['listing'], active: (r) => r.mod === 'listing', keywords: ['nav.listing', 'listing.keywords'] },
       { id: 'ledger', icon: Landmark, to: () => ['ledger'], active: (r) => r.mod === 'ledger', keywords: ['nav.ledger', 'ledger.keywords'] },
+      { id: 'trends', icon: Radar, to: () => ['trends'], active: (r) => r.mod === 'trends', keywords: ['nav.trends', 'trends.keywords'] },
       { id: 'analytics', icon: BarChart3, sub: true, to: () => ['control', null, 'analytics'], active: (r) => r.mod === 'control' && r.view === 'analytics', keywords: ['control.channels', 'control.categories'] },
     ],
   },
