@@ -4,6 +4,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { messages } from '../src/i18n/messages.js';
 import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
+import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LANGUAGE_EFFECTIVE, READINESS, PRIORITY_LEVELS } from '../src/services/coverageDefs.js';
+import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
 const files = [];
@@ -24,11 +26,11 @@ for (const f of files) {
 const dyn = {
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
-  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing'],
+  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger'],
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
   sidebar: ['general', 'production', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
     .concat(['production', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'bundle', 'schedule', 'channels', 'listing', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'schedule', 'channels', 'listing', 'ledger', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),
@@ -47,6 +49,26 @@ const dyn = {
     .concat(['naming', 'files', 'visual', 'license', 'handover'].map((g) => `group_${g}`))
     .concat(['version_consistent', 'naming_consistent', 'formats_complete', 'family_complete', 'specimen_ready', 'preview_ready', 'license_included', 'qc_passed', 'listing_ready', 'handover_done'].flatMap((k) => [`item_${k}`, `item_${k}_hint`]))
     .concat(['no_version', 'version_mixed', 'version_mismatch', 'version_ok', 'no_styles', 'naming_ok', 'naming_partial', 'formats', 'formats_none', 'family_files', 'assets_ready', 'no_channels', 'license_found', 'license_missing', 'qc_alerts', 'qc_fail', 'qc_pass', 'qc_partial', 'listing', 'handover_notes', 'handover_none'].map((k) => `sig_${k}`)),
+  // Language & Glyph Coverage Matrix (src/services/coverageService.js)
+  glyphcov: COVERAGE_BLOCKS.flatMap((b) => [`block_${b.id}`, `block_${b.id}_short`, `block_${b.id}_hint`])
+    .concat(['COMPLETE', 'PARTIAL', 'MISSING', 'NA', 'NO_DATA'].map((s) => `bstatus_${s}`))
+    .concat(BLOCK_STATUS.map((s) => `bset_${s}`))
+    .concat(LANGUAGES.map((l) => `lang_${l.id}`))
+    .concat(REGIONS.map((r) => `region_${r}`))
+    .concat(LANGUAGE_STATUS.map((s) => `lset_${s}`))
+    .concat(LANGUAGE_EFFECTIVE.map((s) => `lstatus_${s}`))
+    .concat(READINESS.map((s) => `ready_${s}`))
+    .concat(PRIORITY_LEVELS.map((s) => `level_${s}`)),
+  // Licensing & Royalty Ledger (src/services/ledgerService.js)
+  ledger: ROYALTY_STATUS.map((s) => `rstatus_${s}`)
+    .concat(LICENSE_TYPES.map((s) => `ltype_${s}`))
+    .concat(LICENSE_SCOPES.map((s) => `scope_${s}`))
+    .concat(INVOICE_STATUS.map((s) => `invoice_${s}`))
+    .concat(HANDOVER_STATUS.map((s) => `handover_${s}`))
+    .concat(VALIDITY.map((s) => `valid_${s}`))
+    .concat(['royalties', 'licenses'].map((s) => `tab_${s}`))
+    .concat(['channel', 'font', 'period'].map((s) => `by_${s}`))
+    .concat(['ROYALTY_INVALID', 'LICENSE_INVALID', 'IMPORT_JSON', 'IMPORT_KIND', 'IMPORT_VERSION', 'IMPORT_SIZE', 'IMPORT_EMPTY'].map((c) => `err_${c}`)),
   // Polisi Font: verdict, keyakinan & kode alasan dari src/services/fontWatchdog.js
   watchdog: ['verdict_LOW', 'verdict_REVIEW', 'verdict_HIGH', 'confidence_HIGH', 'confidence_MEDIUM', 'confidence_LOW']
     .concat(['visual', 'key_letters', 'xheight', 'width', 'name', 'category', 'proxy', 'img_glyphs', 'img_hproj', 'img_aspect', 'img_vproj', 'img_stroke', 'img_known', 'img_contour'].map((c) => `reason_${c}`))
