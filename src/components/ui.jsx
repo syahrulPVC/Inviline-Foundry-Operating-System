@@ -125,7 +125,7 @@ export function Button({ variant = 'secondary', size = 'md', className, children
   return (
     <button
       type="button"
-      className={cx('inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors duration-200 disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
+      className={cx('inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors duration-180 disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
       {...props}
     >
       {children}

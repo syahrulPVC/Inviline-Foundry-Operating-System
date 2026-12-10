@@ -24,11 +24,11 @@ for (const f of files) {
 const dyn = {
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
-  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system'],
+  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing'],
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
   sidebar: ['general', 'production', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
     .concat(['production', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'schedule', 'channels', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'bundle', 'schedule', 'channels', 'listing', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),
@@ -38,6 +38,15 @@ const dyn = {
   channels: ['group_MARKETPLACE', 'group_SHOWCASE'],
   fstype: ['INSTALLABLE', 'RESTRICTED', 'PREVIEW_PRINT', 'EDITABLE', 'NO_SUBSETTING', 'BITMAP_ONLY'],
   lang: ['id', 'en'],
+  // Listing Vault & Release Bundle Checklist (src/services/releaseKitService.js)
+  listing: ['display_title', 'tagline', 'short_desc', 'long_desc', 'pairing', 'bullets', 'tags'].map((k) => `field_${k}`)
+    .concat(['cover', 'specimen', 'metadata'].map((k) => `asset_${k}`))
+    .concat(['NONE', 'DRAFT', 'REVISION', 'READY'].map((k) => `asset_status_${k}`))
+    .concat(['tip_reuse', 'tip_status', 'tip_sync']),
+  bundle: ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETE', 'RELEASE_READY'].map((s) => `state_${s}`)
+    .concat(['naming', 'files', 'visual', 'license', 'handover'].map((g) => `group_${g}`))
+    .concat(['version_consistent', 'naming_consistent', 'formats_complete', 'family_complete', 'specimen_ready', 'preview_ready', 'license_included', 'qc_passed', 'listing_ready', 'handover_done'].flatMap((k) => [`item_${k}`, `item_${k}_hint`]))
+    .concat(['no_version', 'version_mixed', 'version_mismatch', 'version_ok', 'no_styles', 'naming_ok', 'naming_partial', 'formats', 'formats_none', 'family_files', 'assets_ready', 'no_channels', 'license_found', 'license_missing', 'qc_alerts', 'qc_fail', 'qc_pass', 'qc_partial', 'listing', 'handover_notes', 'handover_none'].map((k) => `sig_${k}`)),
   // Polisi Font: verdict, keyakinan & kode alasan dari src/services/fontWatchdog.js
   watchdog: ['verdict_LOW', 'verdict_REVIEW', 'verdict_HIGH', 'confidence_HIGH', 'confidence_MEDIUM', 'confidence_LOW']
     .concat(['visual', 'key_letters', 'xheight', 'width', 'name', 'category', 'proxy', 'img_glyphs', 'img_hproj', 'img_aspect', 'img_vproj', 'img_stroke', 'img_known', 'img_contour'].map((c) => `reason_${c}`))
