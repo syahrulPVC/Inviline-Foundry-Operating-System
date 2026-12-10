@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { FileSpreadsheet, Activity, AlertTriangle, ArrowRight, Cpu, UploadCloud, CalendarClock, Store } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
@@ -8,12 +9,17 @@ import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_META, PhaseBadge
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import { listCategories, categoryLabel } from '../data/categories.js';
 
-export default function ControlRoom({ navigate }) {
+export default function ControlRoom({ navigate, view }) {
   const { t, fmtDate, fmtDateTime } = useI18n();
   const fonts = useEntity('fonts');
   const releases = useEntity('font_releases_and_xray');
   const notes = useEntity('handover_notes');
   const jobs = useEntity('jobs');
+  const analyticsRef = useRef(null);
+  // #/control/-/analytics (menu Analytics) → gulir ke blok cakupan kanal & kategori.
+  useEffect(() => {
+    if (view === 'analytics') analyticsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [view]);
 
   const byStage = Object.fromEntries(STAGE_STATUS.map((s) => [s, fonts.filter((f) => f.stage_status === s)]));
   const xrayed = releases.filter((r) => r.source === 'UPLOAD');
@@ -76,7 +82,7 @@ export default function ControlRoom({ navigate }) {
           </div>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div ref={analyticsRef} id="analytics" className="grid scroll-mt-6 gap-6 lg:grid-cols-2">
           <Card
             title={t('control.schedule')}
             icon={CalendarClock}
