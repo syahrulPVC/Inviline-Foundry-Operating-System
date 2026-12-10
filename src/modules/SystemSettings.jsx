@@ -1,0 +1,151 @@
+import { DatabaseBackup, Settings2, Download, Upload, RotateCcw, Languages, Keyboard, PanelLeft } from 'lucide-react';
+import storage from '../services/storageService.js';
+import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
+import { useI18n, LANGS } from '../i18n/index.jsx';
+import { useEntity } from '../hooks/useStore.js';
+import { useBackupActions } from '../hooks/useBackupActions.js';
+import { PageHeader, Card, Button, cx } from '../components/ui.jsx';
+
+/**
+ * Modul 7 — Sistem: Pengaturan (bahasa ID / EN), Backup & Data JSON, dan Pintasan.
+ * Hanya memakai API publik storageService (list, getPref/setPref, backup).
+ */
+const TABS = [
+  { id: 'settings', icon: Settings2 },
+  { id: 'backup', icon: DatabaseBackup },
+  { id: 'shortcuts', icon: Keyboard },
+];
+
+export default function SystemSettings({ view, navigate }) {
+  const { t } = useI18n();
+  const active = TABS.some((x) => x.id === view) ? view : 'backup';
+  return (
+    <div>
+      <PageHeader index={7} title={t('nav.system')} subtitle={t('system.subtitle')} />
+      <div className="space-y-6 p-8">
+        <div className="flex w-fit gap-1 rounded-xl border border-line bg-panel p-1" role="tablist">
+          {TABS.map(({ id, icon: Icon }) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={active === id}
+              onClick={() => navigate('system', null, id)}
+              className={cx('flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium', active === id ? 'bg-chrome text-forge' : 'text-ink-2 hover:bg-steel')}
+            >
+              <Icon className="size-4" aria-hidden="true" /> {t(`sidebar.item_${id}`)}
+            </button>
+          ))}
+        </div>
+        {active === 'backup' ? <BackupPanel /> : active === 'settings' ? <SettingsPanel /> : <ShortcutsPanel />}
+      </div>
+    </div>
+  );
+}
+
+function EntityCount({ entity }) {
+  const rows = useEntity(entity);
+  return <span className="font-mono tabular-nums text-ink">{rows.length}</span>;
+}
+
+function BackupPanel() {
+  const { t, fmtDateTime } = useI18n();
+  const backup = useBackupActions();
+  const meta = storage.meta?.() ?? null;
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <Card title={t('system.actions')} icon={DatabaseBackup}>
+        <p className="mb-4 text-sm text-ink-3">{t('system.backup_hint')}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onClick={backup.exportJson}>
+            <Download className="size-4" /> {t('backup.export')}
+          </Button>
+          <Button onClick={backup.pickImport}>
+            <Upload className="size-4" /> {t('backup.import')}
+          </Button>
+          <Button variant="danger" onClick={backup.reset}>
+            <RotateCcw className="size-4" /> {t('backup.reset')}
+          </Button>
+          <input {...backup.inputProps} />
+        </div>
+        <p className="mt-4 text-[11px] text-ink-4">{t('system.import_note')}</p>
+      </Card>
+      <Card title={t('system.data_summary')}>
+        <dl className="divide-y divide-line-soft text-sm">
+          {ENTITY_NAMES.map((e) => (
+            <div key={e} className="flex items-center justify-between py-1.5">
+              <dt className="font-mono text-xs text-ink-3">{e}</dt>
+              <dd>
+                <EntityCount entity={e} />
+              </dd>
+            </div>
+          ))}
+          <div className="flex items-center justify-between py-1.5">
+            <dt className="font-mono text-xs text-ink-3">schema_version</dt>
+            <dd className="font-mono text-ink">{SCHEMA_VERSION}</dd>
+          </div>
+          {meta?.seeded_at && (
+            <div className="flex items-center justify-between py-1.5">
+              <dt className="font-mono text-xs text-ink-3">seeded_at</dt>
+              <dd className="font-mono text-xs text-ink-2">{fmtDateTime(meta.seeded_at)}</dd>
+            </div>
+          )}
+        </dl>
+      </Card>
+    </div>
+  );
+}
+
+function SettingsPanel() {
+  const { t, lang, setLang } = useI18n();
+  return (
+    <div className="max-w-xl">
+      <Card title={t('lang.label')} icon={Languages}>
+        <p className="mb-3 text-sm text-ink-3">{t('system.lang_hint')}</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('lang.label')}>
+          {LANGS.map((l) => (
+            <button
+              key={l}
+              role="radio"
+              aria-checked={lang === l}
+              onClick={() => setLang(l)}
+              className={cx(
+                'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-left',
+                lang === l ? 'border-line-bright bg-steel-2 text-ink' : 'border-line bg-panel-2 text-ink-2 hover:border-line-strong hover:text-ink',
+              )}
+            >
+              <span className={cx('rounded px-1.5 font-mono text-[11px] font-semibold uppercase', lang === l ? 'bg-lime-400 text-forge' : 'bg-forge text-ink-3 ring-1 ring-line')}>{l}</span>
+              <span className="text-sm">{t(`lang.${l}`)}</span>
+            </button>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function ShortcutsPanel() {
+  const { t } = useI18n();
+  return (
+    <div className="max-w-xl">
+      <Card title={t('system.shortcuts')} icon={Keyboard}>
+        <ul className="space-y-2 text-sm text-ink-2">
+          <li className="flex items-center justify-between gap-3">
+            <span>{t('sidebar.find_shortcut')}</span>
+            <kbd className="rounded border border-line-strong bg-steel px-1.5 font-mono text-[11px] text-ink-2">F</kbd>
+          </li>
+          <li className="flex items-center justify-between gap-3">
+            <span>{t('system.shortcut_nav')}</span>
+            <kbd className="rounded border border-line-strong bg-steel px-1.5 font-mono text-[11px] text-ink-2">↑ ↓ ↵</kbd>
+          </li>
+          <li className="flex items-center justify-between gap-3">
+            <span>{t('system.shortcut_escape')}</span>
+            <kbd className="rounded border border-line-strong bg-steel px-1.5 font-mono text-[11px] text-ink-2">Esc</kbd>
+          </li>
+        </ul>
+        <p className="mt-4 flex items-start gap-2 text-[11px] text-ink-4">
+          <PanelLeft className="mt-px size-3.5 shrink-0" aria-hidden="true" /> {t('system.sidebar_hint')}
+        </p>
+      </Card>
+    </div>
+  );
+}

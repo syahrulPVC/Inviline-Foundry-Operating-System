@@ -1,0 +1,104 @@
+import {
+  Gauge,
+  LibraryBig,
+  ScanSearch,
+  Shapes,
+  ShieldAlert,
+  ClipboardCheck,
+  MessagesSquare,
+  CalendarClock,
+  Store,
+  BarChart3,
+  DatabaseBackup,
+  Settings2,
+  Keyboard,
+  Factory,
+  Megaphone,
+  Cog,
+} from 'lucide-react';
+
+/**
+ * Struktur navigasi sidebar: Overview tersemat + tiga board (Produksi,
+ * Marketing & Distribusi, Sistem). Setiap item memetakan ke rute yang sudah ada
+ * (#/<modul>/<fontId|->/<view>) — tidak ada menu yang mengarah ke fitur kosong.
+ *
+ *  - `to(ctx)`     → argumen navigate(mod, fontId, view)
+ *  - `active(r)`   → apakah item aktif untuk rute r = { mod, fontId, view }
+ *  - `sub: true`   → sub-panel dari modul lain (ditandai chevron `>` redup)
+ *  - `keywords`    → kunci i18n tambahan untuk Quick Find
+ */
+const INSPECTOR_SIDE_TABS = ['styles', 'schedule'];
+const SYSTEM_SUB_VIEWS = ['settings', 'shortcuts'];
+
+/** Item lintas tim, disematkan di atas semua board. */
+export const NAV_PINNED = [
+  { id: 'overview', icon: Gauge, to: () => ['control'], active: (r) => r.mod === 'control' && r.view !== 'analytics', keywords: ['nav.control'] },
+];
+
+/**
+ * Board = wadah per area kerja tim. `accent` menentukan warna penanda board
+ * (garis kiri, ikon header, titik di hasil Quick Find).
+ */
+export const NAV_BOARDS = [
+  {
+    id: 'production',
+    icon: Factory,
+    accent: 'lime',
+    items: [
+      { id: 'catalog', icon: LibraryBig, to: () => ['catalog'], active: (r) => r.mod === 'catalog' && !r.fontId, keywords: ['nav.catalog'] },
+      {
+        id: 'lab',
+        icon: ScanSearch,
+        sub: true,
+        needsFont: true,
+        to: (ctx) => (ctx.fontId ? ['catalog', ctx.fontId, 'glyphs'] : ['catalog']),
+        active: (r) => r.mod === 'catalog' && !!r.fontId && !INSPECTOR_SIDE_TABS.includes(r.view),
+        keywords: ['tab.glyphs', 'tab.specimen', 'tab.metrics'],
+      },
+      {
+        id: 'styles',
+        icon: Shapes,
+        sub: true,
+        needsFont: true,
+        to: (ctx) => (ctx.fontId ? ['catalog', ctx.fontId, 'styles'] : ['catalog']),
+        active: (r) => r.mod === 'catalog' && !!r.fontId && r.view === 'styles',
+        keywords: ['tab.styles'],
+      },
+      { id: 'watchdog', icon: ShieldAlert, to: () => ['watchdog'], active: (r) => r.mod === 'watchdog', keywords: ['nav.watchdog'] },
+      { id: 'notes', icon: MessagesSquare, to: () => ['notes'], active: (r) => r.mod === 'notes', keywords: ['nav.notes'], badge: 'alerts' },
+      { id: 'release', icon: ClipboardCheck, to: () => ['tracking'], active: (r) => r.mod === 'tracking' && r.view !== 'calendar', keywords: ['nav.tracking', 'tracking.tab_log'] },
+    ],
+  },
+  {
+    id: 'marketing',
+    icon: Megaphone,
+    accent: 'violet',
+    items: [
+      {
+        id: 'schedule',
+        icon: CalendarClock,
+        to: () => ['tracking', null, 'calendar'],
+        active: (r) => (r.mod === 'tracking' && r.view === 'calendar') || (r.mod === 'catalog' && !!r.fontId && r.view === 'schedule'),
+        keywords: ['tracking.tab_calendar', 'tab.schedule'],
+      },
+      { id: 'channels', icon: Store, to: () => ['marketing'], active: (r) => r.mod === 'marketing', keywords: ['nav.marketing'] },
+      { id: 'analytics', icon: BarChart3, sub: true, to: () => ['control', null, 'analytics'], active: (r) => r.mod === 'control' && r.view === 'analytics', keywords: ['control.channels', 'control.categories'] },
+    ],
+  },
+  {
+    id: 'system',
+    icon: Cog,
+    accent: 'steel',
+    items: [
+      { id: 'settings', icon: Settings2, to: () => ['system', null, 'settings'], active: (r) => r.mod === 'system' && r.view === 'settings', keywords: ['lang.label'], badge: 'lang' },
+      { id: 'backup', icon: DatabaseBackup, to: () => ['system', null, 'backup'], active: (r) => r.mod === 'system' && !SYSTEM_SUB_VIEWS.includes(r.view), keywords: ['backup.export', 'backup.import'] },
+      { id: 'shortcuts', icon: Keyboard, to: () => ['system', null, 'shortcuts'], active: (r) => r.mod === 'system' && r.view === 'shortcuts', keywords: ['system.shortcuts', 'sidebar.find'] },
+    ],
+  },
+];
+
+/** Daftar datar untuk Quick Find; `board` = id board asal ('general' untuk item tersemat). */
+export const NAV_ITEMS = [
+  ...NAV_PINNED.map((it) => ({ ...it, board: 'general' })),
+  ...NAV_BOARDS.flatMap((b) => b.items.map((it) => ({ ...it, board: b.id }))),
+];
