@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { messages } from '../src/i18n/messages.js';
 import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
 import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LANGUAGE_EFFECTIVE, READINESS, PRIORITY_LEVELS } from '../src/services/coverageDefs.js';
+import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS, SAMPLE_TRENDS } from '../src/services/insightDefs.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
@@ -26,11 +27,11 @@ for (const f of files) {
 const dyn = {
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
-  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger'],
+  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger', 'cannibal', 'trends'],
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
   sidebar: ['general', 'production', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
     .concat(['production', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'schedule', 'channels', 'listing', 'ledger', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),
@@ -69,6 +70,20 @@ const dyn = {
     .concat(['royalties', 'licenses'].map((s) => `tab_${s}`))
     .concat(['channel', 'font', 'period'].map((s) => `by_${s}`))
     .concat(['ROYALTY_INVALID', 'LICENSE_INVALID', 'IMPORT_JSON', 'IMPORT_KIND', 'IMPORT_VERSION', 'IMPORT_SIZE', 'IMPORT_EMPTY'].map((c) => `err_${c}`)),
+  // Internal Cannibalization Check (src/services/cannibalService.js)
+  cannibal: RISK_LEVELS.map((s) => `risk_${s}`)
+    .concat(OVERLAP_REASONS.map((s) => `reason_${s}`))
+    .concat(SUGGESTIONS.map((s) => `sug_${s}`))
+    .concat(LIFECYCLES.map((s) => `life_${s}`))
+    .concat(REVIEW_STATUS.map((s) => `review_${s}`)),
+  // Trend Radar (src/services/trendService.js)
+  trends: TREND_KINDS.map((s) => `kind_${s}`)
+    .concat(MOMENTUM.map((s) => `mom_${s}`))
+    .concat(TREND_PRIORITY.map((s) => `prio_${s}`))
+    .concat(TREND_COVERAGE.flatMap((s) => [`cov_${s}`, `advice_${s}`]))
+    .concat(TREND_ERRORS.map((s) => `err_${s}`))
+    .concat(['opportunity', 'priority', 'momentum', 'name', 'updated'].map((s) => `sort_${s}`))
+    .concat(SAMPLE_TRENDS.flatMap((s) => [`sample_${s.id}_name`, `sample_${s.id}_note`])),
   // Polisi Font: verdict, keyakinan & kode alasan dari src/services/fontWatchdog.js
   watchdog: ['verdict_LOW', 'verdict_REVIEW', 'verdict_HIGH', 'confidence_HIGH', 'confidence_MEDIUM', 'confidence_LOW']
     .concat(['visual', 'key_letters', 'xheight', 'width', 'name', 'category', 'proxy', 'img_glyphs', 'img_hproj', 'img_aspect', 'img_vproj', 'img_stroke', 'img_known', 'img_contour'].map((c) => `reason_${c}`))

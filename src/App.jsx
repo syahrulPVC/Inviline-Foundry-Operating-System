@@ -20,6 +20,9 @@ const ListingVault = lazy(() => import('./modules/ListingVault.jsx'));
 // Matriks cakupan glyph/bahasa & ledger lisensi/royalti juga dimuat saat dibuka.
 const CoverageMatrix = lazy(() => import('./modules/CoverageMatrix.jsx'));
 const RoyaltyLedger = lazy(() => import('./modules/RoyaltyLedger.jsx'));
+// Cek kanibalisasi internal (Produksi) & Trend Radar (Marketing) juga dimuat saat dibuka.
+const CannibalCheck = lazy(() => import('./modules/CannibalCheck.jsx'));
+const TrendRadar = lazy(() => import('./modules/TrendRadar.jsx'));
 
 // Data lokal lama (skema v1) dinaikkan dulu, baru seed bila masih kosong.
 storage.migrateIfNeeded();
@@ -36,6 +39,8 @@ const MODULES = [
   { id: 'listing', Component: ListingVault },
   { id: 'coverage', Component: CoverageMatrix },
   { id: 'ledger', Component: RoyaltyLedger },
+  { id: 'cannibal', Component: CannibalCheck },
+  { id: 'trends', Component: TrendRadar },
   { id: 'system', Component: SystemSettings },
 ];
 

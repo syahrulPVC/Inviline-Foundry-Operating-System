@@ -30,3 +30,18 @@ export function useStyleRuntime(style) {
   }, [key]);
   return { runtime: entry, loading };
 }
+
+/**
+ * Re-render saat preferensi storage berubah (setPref / import backup).
+ * `read` = fungsi pembaca (mis. readTrends) — dipanggil ulang tiap perubahan.
+ */
+export function usePrefValue(read) {
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    setValue(read());
+    return storage.subscribe((changed) => {
+      if (changed === '__prefs') setValue(read());
+    });
+  }, [read]);
+  return value;
+}
