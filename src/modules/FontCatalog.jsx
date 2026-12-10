@@ -7,6 +7,7 @@ import { scheduleHealth } from '../utils/schedule.js';
 import { PageHeader, StageBadge, HealthBadge, categoryFallback, cx, Empty, Button } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import FontInspector from '../components/inspector/FontInspector.jsx';
+import QuickJump from '../components/QuickJump.jsx';
 import AddFontDialog from '../components/catalog/AddFontDialog.jsx';
 import { PRESET_CATEGORIES, customCategories, categoryLabel } from '../data/categories.js';
 
@@ -129,7 +130,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
               </span>
               {anyFilter && (
                 <button
-                  className="flex items-center gap-0.5 hover:text-ink"
+                  className="flex cursor-pointer items-center gap-0.5 transition-colors duration-180 hover:text-ink"
                   onClick={() => {
                     setQ('');
                     setCategory('ALL');
@@ -149,7 +150,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
                 <li key={f.id}>
                   <button
                     onClick={() => select(f.id)}
-                    className={cx('relative w-full px-4 py-3 text-left transition-colors duration-200', f.id === fontId ? 'bg-steel shadow-[inset_2px_0_0_var(--color-lime-400)]' : 'hover:bg-panel-2')}
+                    className={cx('relative w-full cursor-pointer px-4 py-3 text-left transition-colors duration-180', f.id === fontId ? 'bg-steel shadow-[inset_2px_0_0_var(--color-lime-400)]' : 'hover:bg-panel-2')}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-semibold text-ink-3">{f.tracking_code}</span>
@@ -188,7 +189,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
           ) : fontId ? (
             <Empty icon={Search} title={t('catalog.not_found')} />
           ) : (
-            <Overview fonts={filtered} onSelect={select} />
+            <Overview fonts={filtered} total={fonts.length} onSelect={select} navigate={navigate} onReset={() => { setQ(''); setCategory('ALL'); setMood('ALL'); setStage('ALL'); }} onAdd={() => setAdding(true)} />
           )}
         </div>
       </div>
@@ -196,28 +197,58 @@ export default function FontCatalog({ fontId, view, navigate }) {
   );
 }
 
-function Overview({ fonts, onSelect }) {
+function Overview({ fonts, total, onSelect, navigate, onReset, onAdd }) {
   const { t } = useI18n();
-  if (!fonts.length) return <Empty icon={Search} title={t('catalog.no_match')} />;
+  if (!total)
+    return (
+      <Empty
+        icon={FileType2}
+        title={t('release.no_fonts')}
+        action={
+          <Button size="sm" variant="accent" onClick={onAdd}>
+            <Plus className="size-3.5" aria-hidden="true" /> {t('catalog.add_font')}
+          </Button>
+        }
+      >
+        {t('catalog.empty_hint')}
+      </Empty>
+    );
+  if (!fonts.length)
+    return (
+      <Empty
+        icon={Search}
+        title={t('catalog.no_match')}
+        action={
+          <Button size="sm" onClick={onReset}>
+            <X className="size-3.5" aria-hidden="true" /> {t('empty.reset_filters')}
+          </Button>
+        }
+      >
+        {t('empty.filters_hint')}
+      </Empty>
+    );
   return (
     <div>
       <p className="mb-4 text-sm text-ink-3">{t('catalog.overview_hint')}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {fonts.map((f) => (
-          <button key={f.id} onClick={() => onSelect(f.id)} className="group overflow-hidden rounded-xl border border-line bg-panel text-left shadow-sm transition hover:border-line-bright hover:shadow-md">
-            <div className="flex h-32 items-center overflow-hidden border-b border-line-soft bg-forge px-5 text-4xl text-ink" style={{ fontFamily: categoryFallback(f.category) }}>
-              <span className="truncate">{f.name}</span>
-            </div>
-            <div className="flex items-center justify-between gap-2 px-4 py-3">
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] text-ink-3">
-                  {f.tracking_code} · {categoryLabel(f.category, t)} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
-                </p>
-                <p className="truncate text-sm font-semibold">{f.name}</p>
+          <div key={f.id} className="group min-w-0 overflow-hidden rounded-xl border border-line bg-panel shadow-sm transition-[border-color,box-shadow] duration-180 hover:border-line-bright hover:shadow-md">
+            <button type="button" onClick={() => onSelect(f.id)} className="block w-full cursor-pointer text-left">
+              <div className="flex h-32 items-center overflow-hidden border-b border-line-soft bg-forge px-5 text-4xl text-ink" style={{ fontFamily: categoryFallback(f.category) }}>
+                <span className="truncate">{f.name}</span>
               </div>
-              <StageBadge status={f.stage_status} />
-            </div>
-          </button>
+              <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-[11px] text-ink-3">
+                    {f.tracking_code} · {categoryLabel(f.category, t)} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
+                  </p>
+                  <p className="truncate text-sm font-semibold">{f.name}</p>
+                </div>
+                <StageBadge status={f.stage_status} />
+              </div>
+            </button>
+            <QuickJump font={f} navigate={navigate} compact className="border-t border-line-soft px-4 py-2" />
+          </div>
         ))}
       </div>
       <p className="mt-4 text-[11px] text-ink-4">{t('catalog.thumb_note')}</p>

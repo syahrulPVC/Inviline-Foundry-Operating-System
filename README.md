@@ -40,6 +40,19 @@ npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
 - **Kanal per font** — preset Creative Market, Creative Fabrica, Gumroad, Envato Elements, MyFonts,
   Website Inviline (marketplace) dan Behance, Instagram, Pinterest (showcase), plus kanal custom;
   masing-masing punya status, tanggal jadwal/tayang, URL, SKU, catatan.
+- **Kesiapan Rilis (Foundry Readiness & Command Overview)** — tersemat di bawah Ringkasan. Satu layar yang
+  menggabungkan sinyal QC/X-Ray, Glyph Coverage Matrix, Release Bundle Checklist, Listing Vault, Cek
+  Kanibalisasi, Trend Radar dan Royalty Ledger menjadi skor 0–100 per font (QC 25 · cakupan 20 · checklist 25 ·
+  listing 20 · kanibalisasi 10), status *Siap Rilis / Perlu Perhatian / Dalam Produksi*, dan langkah berikutnya
+  terurut keparahan. Filter status, pencarian cepat, dan urutan prioritas/skor. Hanya membaca data
+  (`src/services/readinessService.js`).
+- **Lompat cepat lintas modul** — tombol di Lab Inspector, kartu Katalog, dan baris Kesiapan Rilis membuka
+  Coverage, Checklist, Listing, Kanibalisasi atau Ledger dengan font yang sama langsung terpilih/tersaring
+  (`#/<modul>/<fontId>`), aman saat data modul masih kosong.
+- **Paket data modul (JSON terpadu)** — Sistem › Backup & Data atau header Kesiapan Rilis: ekspor/impor
+  override Coverage, Checklist, Listing, Ledger, Trend Radar dan tinjauan kanibalisasi dalam satu berkas
+  (`kind: workspace-modules`). Impor divalidasi, dipratinjau per bagian, digabung (bukan ditimpa) dan melewati
+  entri duplikat (`src/services/workspaceService.js`).
 
 ## Tema UI — Dark Metal
 
@@ -79,6 +92,9 @@ src/
     catalogService.js      Tambah/edit/hapus font, style, kanal, jadwal (dengan validasi & kode error)
     fontPipeline.js        Upload → job → X-Ray → cocokkan family/style → release log → stage → alert QC
     fontRuntime.js         FontFace + glyph hasil X-Ray per style untuk sesi UI
+    readinessService.js    Skor & langkah kesiapan rilis lintas modul (hanya baca)
+    workspaceService.js    Ekspor/impor paket JSON data modul (validasi + gabung tanpa duplikat)
+    foundryDefs.js         Konstanta murni readiness/lompat cepat/paket (dipakai check-i18n)
   workers/
     fontXrayWorker.js      X-Ray deterministik (opentype.js + woff2 decompress); Web Worker & modul Node
   i18n/
@@ -93,7 +109,7 @@ src/
     catalog/               AddFontDialog, DeleteFontDialog
     inspector/             FontInspector, DetailsPanel, StylesPanel, SpecimenPanel, WaterfallPanel,
                            MetricsPanel, GlyphAuditPanel, SchedulePanel
-  modules/                 ControlRoom, FontCatalog, TrackingLog, MarketingKit, SharedNotes
+  modules/                 ControlRoom, ReadinessOverview, FontCatalog, TrackingLog, MarketingKit, SharedNotes, …
 scripts/check-i18n.mjs     Verifikasi kelengkapan kamus
 ```
 

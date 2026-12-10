@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PackageCheck, ClipboardList, Rocket, FileText, MessagesSquare, CircleCheck, CircleAlert, Info, Undo2, StickyNote } from 'lucide-react';
+import { PackageCheck, ClipboardList, Rocket, FileText, MessagesSquare, CircleCheck, CircleAlert, Info, Undo2, StickyNote, LibraryBig } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { useToast } from '../components/Toaster.jsx';
@@ -51,7 +51,15 @@ export default function BundleChecklist({ fontId, navigate }) {
       />
       <div className="space-y-6 p-8">
         {!font ? (
-          <Empty icon={PackageCheck} title={t('release.no_fonts')}>
+          <Empty
+            icon={PackageCheck}
+            title={t('release.no_fonts')}
+            action={
+              <Button size="sm" onClick={() => navigate('catalog')}>
+                <LibraryBig className="size-3.5" aria-hidden="true" /> {t('empty.open_catalog')}
+              </Button>
+            }
+          >
             {t('release.no_fonts_hint')}
           </Empty>
         ) : (

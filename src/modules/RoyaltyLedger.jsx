@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Landmark, ReceiptText, Handshake, Plus, Pencil, Trash2, FileDown, FileUp, BarChart3, TriangleAlert } from 'lucide-react';
+import { Landmark, ReceiptText, Handshake, Plus, Pencil, Trash2, FileDown, FileUp, BarChart3, TriangleAlert, LibraryBig } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { useToast } from '../components/Toaster.jsx';
@@ -153,7 +153,15 @@ export default function RoyaltyLedger({ fontId, view, navigate }) {
       />
       <div className="space-y-6 p-8">
         {!sortedFonts.length ? (
-          <Empty icon={Landmark} title={t('release.no_fonts')}>
+          <Empty
+            icon={Landmark}
+            title={t('release.no_fonts')}
+            action={
+              <Button size="sm" onClick={() => navigate('catalog')}>
+                <LibraryBig className="size-3.5" aria-hidden="true" /> {t('empty.open_catalog')}
+              </Button>
+            }
+          >
             {t('release.no_fonts_hint')}
           </Empty>
         ) : (
@@ -246,9 +254,9 @@ export default function RoyaltyLedger({ fontId, view, navigate }) {
             </div>
 
             {tab === 'royalties' ? (
-              <RoyaltyTable rows={royalties} fonts={sortedFonts} focusFontId={fontId} money={money} periodLabel={periodLabel} onEdit={setEditRoyalty} />
+              <RoyaltyTable key={fontId ?? 'all'} rows={royalties} fonts={sortedFonts} focusFontId={fontId} money={money} periodLabel={periodLabel} onEdit={setEditRoyalty} />
             ) : (
-              <LicenseTable rows={licenses} fonts={sortedFonts} focusFontId={fontId} money={money} onEdit={setEditLicense} />
+              <LicenseTable key={fontId ?? 'all'} rows={licenses} fonts={sortedFonts} focusFontId={fontId} money={money} onEdit={setEditLicense} />
             )}
           </>
         )}
