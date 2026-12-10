@@ -17,6 +17,9 @@ const FontWatchdog = lazy(() => import('./modules/FontWatchdog.jsx'));
 // Board rilis (checklist paket & vault listing) juga dimuat saat dibuka.
 const BundleChecklist = lazy(() => import('./modules/BundleChecklist.jsx'));
 const ListingVault = lazy(() => import('./modules/ListingVault.jsx'));
+// Matriks cakupan glyph/bahasa & ledger lisensi/royalti juga dimuat saat dibuka.
+const CoverageMatrix = lazy(() => import('./modules/CoverageMatrix.jsx'));
+const RoyaltyLedger = lazy(() => import('./modules/RoyaltyLedger.jsx'));
 
 // Data lokal lama (skema v1) dinaikkan dulu, baru seed bila masih kosong.
 storage.migrateIfNeeded();
@@ -31,6 +34,8 @@ const MODULES = [
   { id: 'watchdog', Component: FontWatchdog },
   { id: 'bundle', Component: BundleChecklist },
   { id: 'listing', Component: ListingVault },
+  { id: 'coverage', Component: CoverageMatrix },
+  { id: 'ledger', Component: RoyaltyLedger },
   { id: 'system', Component: SystemSettings },
 ];
 
