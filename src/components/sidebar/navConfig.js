@@ -21,6 +21,7 @@ import {
   Landmark,
   GitCompareArrows,
   Radar,
+  Rocket,
 } from 'lucide-react';
 
 /**
@@ -39,6 +40,8 @@ const SYSTEM_SUB_VIEWS = ['settings', 'shortcuts'];
 /** Item lintas tim, disematkan di atas semua board. */
 export const NAV_PINNED = [
   { id: 'overview', icon: Gauge, to: () => ['control'], active: (r) => r.mod === 'control' && r.view !== 'analytics', keywords: ['nav.control'] },
+  // Kesiapan rilis lintas modul — dipakai produksi & marketing, jadi disematkan tepat di bawah Ringkasan.
+  { id: 'readiness', icon: Rocket, to: () => ['readiness'], active: (r) => r.mod === 'readiness', keywords: ['nav.readiness', 'readiness.keywords'] },
 ];
 
 /**

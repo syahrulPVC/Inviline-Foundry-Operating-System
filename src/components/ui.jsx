@@ -152,12 +152,17 @@ export function PhaseBadge({ phase }) {
   return <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-300">{t('common.phase', { n: phase })}</span>;
 }
 
-export function Empty({ icon: Icon, title, children }) {
+/**
+ * Empty state seragam: ikon, judul, penjelasan singkat (children) dan aksi
+ * opsional (mis. tombol "Buka Katalog" / "Reset filter").
+ */
+export function Empty({ icon: Icon, title, children, action }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-panel-2/50 px-6 py-10 text-center">
-      {Icon && <Icon className="mb-3 size-8 text-steel-4" />}
+    <div role="status" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-panel-2/50 px-6 py-10 text-center">
+      {Icon && <Icon className="mb-3 size-8 text-steel-4" aria-hidden="true" />}
       <p className="text-sm font-medium text-ink-2">{title}</p>
       {children && <div className="mt-1 max-w-md text-xs text-ink-3">{children}</div>}
+      {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
   );
 }

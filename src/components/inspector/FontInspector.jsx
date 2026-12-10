@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n/index.jsx';
 import { scheduleHealth } from '../../utils/schedule.js';
 import { StageSelect, QcBadge, HealthBadge, categoryFallback, cx } from '../ui.jsx';
 import UploadXrayButton from '../UploadXrayButton.jsx';
+import QuickJump from '../QuickJump.jsx';
 import SpecimenPanel from './SpecimenPanel.jsx';
 import WaterfallPanel from './WaterfallPanel.jsx';
 import MetricsPanel from './MetricsPanel.jsx';
@@ -61,7 +62,7 @@ export default function FontInspector({ font, navigate, initialTab }) {
     <div className="space-y-4">
       {/* Header */}
       <div className="rounded-xl border border-line bg-panel p-5 shadow-sm">
-        <button onClick={() => navigate('catalog')} className="mb-3 flex items-center gap-1 text-xs text-ink-3 hover:text-ink">
+        <button onClick={() => navigate('catalog')} className="mb-3 flex cursor-pointer items-center gap-1 text-xs text-ink-3 transition-colors duration-180 hover:text-ink">
           <ArrowLeft className="size-3" /> {t('inspector.all_fonts')}
         </button>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -105,6 +106,9 @@ export default function FontInspector({ font, navigate, initialTab }) {
             {latest && <p className="text-[11px] text-ink-4">{t('inspector.last_xray', { when: fmtDateTime(latest.created_at) })}</p>}
           </div>
         </div>
+
+        {/* Lompat cepat ke modul terkait dengan font ini terpilih */}
+        <QuickJump font={font} navigate={navigate} className="mt-4 border-t border-line-soft pt-3" />
 
         {/* Style switcher */}
         <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line-soft pt-3">

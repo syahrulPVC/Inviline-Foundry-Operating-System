@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FileText, Tags, Store, X, Save, RotateCcw, PackageCheck, ListChecks, Link2, Lightbulb } from 'lucide-react';
+import { FileText, Tags, Store, X, Save, RotateCcw, PackageCheck, ListChecks, Link2, Lightbulb, LibraryBig } from 'lucide-react';
 import storage from '../services/storageService.js';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
@@ -57,7 +57,15 @@ export default function ListingVault({ fontId, navigate }) {
       />
       <div className="space-y-6 p-8">
         {!font ? (
-          <Empty icon={FileText} title={t('release.no_fonts')}>
+          <Empty
+            icon={FileText}
+            title={t('release.no_fonts')}
+            action={
+              <Button size="sm" onClick={() => navigate('catalog')}>
+                <LibraryBig className="size-3.5" aria-hidden="true" /> {t('empty.open_catalog')}
+              </Button>
+            }
+          >
             {t('release.no_fonts_hint')}
           </Empty>
         ) : (

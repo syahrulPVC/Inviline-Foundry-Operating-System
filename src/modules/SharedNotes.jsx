@@ -76,7 +76,11 @@ export default function SharedNotes({ navigate }) {
             </label>
           </div>
 
-          {list.length === 0 && <Empty icon={StickyNote} title={t('notes.empty')} />}
+          {list.length === 0 && (
+            <Empty icon={StickyNote} title={t('notes.empty')}>
+              {t('notes.empty_hint')}
+            </Empty>
+          )}
           {list.map((n) => {
             const meta = TYPE_META[n.type] ?? TYPE_META.NOTE;
             const Icon = meta.icon;

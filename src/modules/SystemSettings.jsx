@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { DatabaseBackup, Settings2, Download, Upload, RotateCcw, Languages, Keyboard, PanelLeft } from 'lucide-react';
 import storage from '../services/storageService.js';
 import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
@@ -5,6 +6,8 @@ import { useI18n, LANGS } from '../i18n/index.jsx';
 import { useEntity } from '../hooks/useStore.js';
 import { useBackupActions } from '../hooks/useBackupActions.js';
 import { PageHeader, Card, Button, cx } from '../components/ui.jsx';
+// Paket data modul (Coverage, Checklist, Listing, Ledger, Trend, tinjauan) — dimuat saat panel Backup dibuka.
+const WorkspaceSyncCard = lazy(() => import('../components/WorkspaceSync.jsx'));
 
 /**
  * Modul 7 — Sistem: Pengaturan (bahasa ID / EN), Backup & Data JSON, dan Pintasan.
@@ -30,7 +33,7 @@ export default function SystemSettings({ view, navigate }) {
               role="tab"
               aria-selected={active === id}
               onClick={() => navigate('system', null, id)}
-              className={cx('flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium', active === id ? 'bg-chrome text-forge' : 'text-ink-2 hover:bg-steel')}
+              className={cx('flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-180', active === id ? 'bg-chrome text-forge' : 'text-ink-2 hover:bg-steel')}
             >
               <Icon className="size-4" aria-hidden="true" /> {t(`sidebar.item_${id}`)}
             </button>
@@ -91,6 +94,9 @@ function BackupPanel() {
           )}
         </dl>
       </Card>
+      <Suspense fallback={null}>
+        <WorkspaceSyncCard />
+      </Suspense>
     </div>
   );
 }

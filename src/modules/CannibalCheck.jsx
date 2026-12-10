@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
-import { GitCompareArrows, Search, Lightbulb, FlaskConical, Target, ChevronDown, ArrowLeftRight, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { GitCompareArrows, Search, Lightbulb, FlaskConical, Target, ChevronDown, ArrowLeftRight, X, LibraryBig } from 'lucide-react';
 import { useEntity, usePrefValue } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
-import { PageHeader, Card, Empty, Stat, StageBadge, cx } from '../components/ui.jsx';
+import { PageHeader, Card, Empty, Stat, StageBadge, Button, cx } from '../components/ui.jsx';
 import { inputCls } from '../components/Dialog.jsx';
 import { ProgressBar } from '../components/release/shared.jsx';
 import { listCategories, categoryLabel } from '../data/categories.js';
@@ -50,6 +50,10 @@ export default function CannibalCheck({ fontId, navigate }) {
   const [catF, setCatF] = useState('ALL');
   const [fontF, setFontF] = useState(fontId && fonts.some((f) => f.id === fontId) ? fontId : 'ALL');
   const [limit, setLimit] = useState(PAGE);
+  // Lompat cepat dari modul lain (#/cannibal/<fontId>) saat modul sudah terbuka → ikuti font baru.
+  useEffect(() => {
+    if (fontId && fonts.some((f) => f.id === fontId)) setFontF(fontId);
+  }, [fontId]);
 
   const term = q.trim().toLowerCase();
   const matchFont = (f) => [f.name, f.tracking_code, f.category, ...(f.mood_tags ?? [])].some((s) => String(s ?? '').toLowerCase().includes(term));
@@ -96,8 +100,16 @@ export default function CannibalCheck({ fontId, navigate }) {
       <PageHeader index={12} title={t('sidebar.item_cannibal')} subtitle={t('cannibal.subtitle')} />
       <div className="space-y-6 p-8">
         {fonts.length < 2 ? (
-          <Empty icon={GitCompareArrows} title={t('cannibal.need_two')}>
-            {t('release.no_fonts_hint')}
+          <Empty
+            icon={GitCompareArrows}
+            title={t('cannibal.need_two')}
+            action={
+              <Button size="sm" onClick={() => navigate('catalog')}>
+                <LibraryBig className="size-3.5" aria-hidden="true" /> {t('empty.open_catalog')}
+              </Button>
+            }
+          >
+            {t('cannibal.need_two_hint')}
           </Empty>
         ) : (
           <>

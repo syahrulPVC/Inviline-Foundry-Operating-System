@@ -23,6 +23,8 @@ const RoyaltyLedger = lazy(() => import('./modules/RoyaltyLedger.jsx'));
 // Cek kanibalisasi internal (Produksi) & Trend Radar (Marketing) juga dimuat saat dibuka.
 const CannibalCheck = lazy(() => import('./modules/CannibalCheck.jsx'));
 const TrendRadar = lazy(() => import('./modules/TrendRadar.jsx'));
+// Foundry Readiness & Command Overview (lintas modul) juga dimuat saat dibuka.
+const ReadinessOverview = lazy(() => import('./modules/ReadinessOverview.jsx'));
 
 // Data lokal lama (skema v1) dinaikkan dulu, baru seed bila masih kosong.
 storage.migrateIfNeeded();
@@ -30,6 +32,7 @@ storage.seedIfEmpty(seedData);
 
 const MODULES = [
   { id: 'control', Component: ControlRoom },
+  { id: 'readiness', Component: ReadinessOverview },
   { id: 'catalog', Component: FontCatalog },
   { id: 'tracking', Component: TrackingLog },
   { id: 'marketing', Component: MarketingKit },
