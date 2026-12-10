@@ -25,10 +25,10 @@ const dyn = {
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
   nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system'],
-  // Sidebar: label grup, label & tooltip item dari src/components/sidebar/navConfig.js
-  sidebar: ['core', 'audit', 'growth', 'system'].map((g) => `group_${g}`).concat(
-    ['overview', 'catalog', 'lab', 'styles', 'watchdog', 'release', 'notes', 'schedule', 'channels', 'analytics', 'backup', 'settings'].flatMap((i) => [`item_${i}`, `hint_${i}`]),
-  ),
+  // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
+  sidebar: ['general', 'production', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
+    .concat(['production', 'marketing', 'system'].map((b) => `board_${b}_team`))
+    .concat(['overview', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'schedule', 'channels', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),

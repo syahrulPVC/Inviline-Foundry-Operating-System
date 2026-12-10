@@ -7,17 +7,18 @@ import { useBackupActions } from '../hooks/useBackupActions.js';
 import { PageHeader, Card, Button, cx } from '../components/ui.jsx';
 
 /**
- * Modul 7 — Sistem: Backup & Data JSON serta Pengaturan (bahasa ID / EN, sidebar).
+ * Modul 7 — Sistem: Pengaturan (bahasa ID / EN), Backup & Data JSON, dan Pintasan.
  * Hanya memakai API publik storageService (list, getPref/setPref, backup).
  */
 const TABS = [
-  { id: 'backup', icon: DatabaseBackup },
   { id: 'settings', icon: Settings2 },
+  { id: 'backup', icon: DatabaseBackup },
+  { id: 'shortcuts', icon: Keyboard },
 ];
 
 export default function SystemSettings({ view, navigate }) {
   const { t } = useI18n();
-  const active = view === 'settings' ? 'settings' : 'backup';
+  const active = TABS.some((x) => x.id === view) ? view : 'backup';
   return (
     <div>
       <PageHeader index={7} title={t('nav.system')} subtitle={t('system.subtitle')} />
@@ -35,7 +36,7 @@ export default function SystemSettings({ view, navigate }) {
             </button>
           ))}
         </div>
-        {active === 'backup' ? <BackupPanel /> : <SettingsPanel />}
+        {active === 'backup' ? <BackupPanel /> : active === 'settings' ? <SettingsPanel /> : <ShortcutsPanel />}
       </div>
     </div>
   );
@@ -97,7 +98,7 @@ function BackupPanel() {
 function SettingsPanel() {
   const { t, lang, setLang } = useI18n();
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="max-w-xl">
       <Card title={t('lang.label')} icon={Languages}>
         <p className="mb-3 text-sm text-ink-3">{t('system.lang_hint')}</p>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('lang.label')}>
@@ -118,6 +119,14 @@ function SettingsPanel() {
           ))}
         </div>
       </Card>
+    </div>
+  );
+}
+
+function ShortcutsPanel() {
+  const { t } = useI18n();
+  return (
+    <div className="max-w-xl">
       <Card title={t('system.shortcuts')} icon={Keyboard}>
         <ul className="space-y-2 text-sm text-ink-2">
           <li className="flex items-center justify-between gap-3">

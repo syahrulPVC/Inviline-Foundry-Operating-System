@@ -15,12 +15,14 @@ import {
   X,
   FileType2,
   CornerDownLeft,
+  ChevronDown,
 } from 'lucide-react';
+import storage from '../../services/storageService.js';
 import { useI18n } from '../../i18n/index.jsx';
 import { useEntity } from '../../hooks/useStore.js';
 import { useBackupActions } from '../../hooks/useBackupActions.js';
 import { cx } from '../ui.jsx';
-import { NAV_GROUPS, NAV_ITEMS } from './navConfig.js';
+import { NAV_PINNED, NAV_BOARDS, NAV_ITEMS } from './navConfig.js';
 
 const APP_VERSION = 'v0.3';
 const MAX_FONT_RESULTS = 6;
@@ -49,7 +51,17 @@ function isTypingTarget(el) {
 const itemBase =
   'group relative flex w-full cursor-pointer items-center gap-2.5 rounded-md text-left text-[13px] transition-[color,background-color,box-shadow] duration-180 ease-out';
 const itemActive =
-  'bg-steel-2 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] ring-1 ring-line-bright/60 before:absolute before:inset-y-1.5 before:-left-2 before:w-0.5 before:rounded-full before:bg-lime-400';
+  'bg-steel-2 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] ring-1 ring-line-bright/60 before:absolute before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-lime-400';
+
+/** Warna penanda per board (kelas statis agar terbaca Tailwind). */
+const ACCENT = {
+  general: { dot: 'bg-chrome', icon: 'text-chrome', bar: 'bg-chrome', tint: 'from-white/[0.03]' },
+  lime: { dot: 'bg-lime-400', icon: 'text-lime-400', bar: 'bg-lime-400', tint: 'from-lime-400/[0.07]' },
+  violet: { dot: 'bg-violet-400', icon: 'text-violet-300', bar: 'bg-violet-400', tint: 'from-violet-400/[0.08]' },
+  steel: { dot: 'bg-ink-4', icon: 'text-ink-3', bar: 'bg-steel-4', tint: 'from-white/[0.03]' },
+};
+const BOARD_ACCENT = Object.fromEntries([['general', 'general'], ...NAV_BOARDS.map((b) => [b.id, b.accent])]);
+const COLLAPSE_PREF = 'sidebar_boards_collapsed';
 const itemIdle = 'text-ink-2 hover:bg-panel-2 hover:text-ink';
 
 /**
@@ -73,6 +85,18 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   useDismiss(switcherOpen, setSwitcherOpen, switcherRef);
   useDismiss(menuOpen, setMenuOpen, menuRef);
 
+  // Board yang diciutkan (persisten lewat preferensi).
+  const [collapsedBoards, setCollapsedBoards] = useState(() => {
+    const v = storage.getPref(COLLAPSE_PREF, []);
+    return Array.isArray(v) ? v : [];
+  });
+  const toggleBoard = (id) =>
+    setCollapsedBoards((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      storage.setPref(COLLAPSE_PREF, next);
+      return next;
+    });
+
   // Font konteks untuk Lab / Style Families: font yang sedang dibuka, atau font pertama.
   const sortedFonts = useMemo(() => [...fonts].sort((a, b) => a.tracking_code.localeCompare(b.tracking_code)), [fonts]);
   const lastFontRef = useRef(null);
@@ -92,7 +116,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const results = useMemo(() => {
     if (!term) return [];
     const menu = NAV_ITEMS.filter((it) =>
-      [label(it.id), t(`sidebar.group_${it.group}`), ...(it.keywords ?? []).map((k) => t(k))].some((s) => s.toLowerCase().includes(term)),
+      [label(it.id), t(`sidebar.board_${it.board}`), ...(it.keywords ?? []).map((k) => t(k))].some((s) => s.toLowerCase().includes(term)),
     ).map((it) => ({ kind: 'menu', key: `m-${it.id}`, item: it }));
     const fontHits = sortedFonts
       .filter((f) => [f.name, f.tracking_code, f.family_name, f.designer].some((v) => String(v ?? '').toLowerCase().includes(term)))
@@ -138,6 +162,34 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
     if (item.badge === 'lang') return <span className="rounded bg-forge px-1 font-mono text-[10px] leading-4 font-semibold text-ink-3 uppercase ring-1 ring-line">{lang}</span>;
     if (item.id === 'catalog') return <span className="font-mono text-[10px] text-ink-4 tabular-nums">{fonts.length}</span>;
     return null;
+  };
+
+  const renderItem = (item, barPos) => {
+    const active = item.active(route);
+    const Icon = item.icon;
+    const disabled = item.needsFont && !ctxFontId;
+    const badge = badgeFor(item);
+    return (
+      <li key={item.id}>
+        <button
+          onClick={() => go(item)}
+          aria-current={active ? 'page' : undefined}
+          title={rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
+          aria-label={rail ? label(item.id) : undefined}
+          className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? cx(itemActive, barPos) : itemIdle, disabled && 'opacity-60')}
+        >
+          <Icon className={cx('size-4 shrink-0', active ? 'text-chrome' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
+          {!rail && (
+            <>
+              <span className={cx('min-w-0 flex-1 truncate', item.sub && !active && 'text-ink-3')}>{label(item.id)}</span>
+              {badge}
+              {item.sub && <ChevronRight className={cx('size-3.5 shrink-0', active ? 'text-ink-3' : 'text-ink-4')} aria-hidden="true" />}
+            </>
+          )}
+          {rail && item.badge === 'alerts' && openAlerts > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-rose-500" aria-hidden="true" />}
+        </button>
+      </li>
+    );
   };
 
   const menuAction = (fn) => () => {
@@ -274,7 +326,10 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
                         {r.kind === 'font' ? (
                           <span className="font-mono text-[10px] text-ink-4">{r.font.tracking_code}</span>
                         ) : (
-                          <span className="truncate font-mono text-[10px] text-ink-4">{t(`sidebar.group_${r.item.group}`)}</span>
+                          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-ink-4">
+                            <span className={cx('size-1.5 shrink-0 rounded-full', ACCENT[BOARD_ACCENT[r.item.board]].dot)} aria-hidden="true" />
+                            <span>{t(`sidebar.board_${r.item.board}_short`)}</span>
+                          </span>
                         )}
                         {cursor === i && <CornerDownLeft className="size-3 shrink-0 text-ink-4" aria-hidden="true" />}
                       </button>
@@ -285,44 +340,55 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             })}
           </div>
         ) : (
-          NAV_GROUPS.map((g, gi) => (
-            <div key={g.id} className={cx(gi > 0 && 'mt-2 border-t border-line-soft pt-2')} role="group" aria-labelledby={rail ? undefined : `navgroup-${g.id}`}>
-              {!rail && (
-                <p id={`navgroup-${g.id}`} className="px-2 pt-0.5 pb-1 font-mono text-[10px] tracking-[0.16em] text-ink-4 uppercase">
-                  {t(`sidebar.group_${g.id}`)}
-                </p>
-              )}
-              <ul className="space-y-px">
-                {g.items.map((item) => {
-                  const active = item.active(route);
-                  const Icon = item.icon;
-                  const disabled = item.needsFont && !ctxFontId;
-                  const badge = badgeFor(item);
-                  return (
-                    <li key={item.id}>
-                      <button
-                        onClick={() => go(item)}
-                        aria-current={active ? 'page' : undefined}
-                        title={rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
-                        aria-label={rail ? label(item.id) : undefined}
-                        className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? itemActive : itemIdle, disabled && 'opacity-60')}
-                      >
-                        <Icon className={cx('size-4 shrink-0', active ? 'text-chrome' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
-                        {!rail && (
-                          <>
-                            <span className={cx('min-w-0 flex-1 truncate', item.sub && !active && 'text-ink-3')}>{label(item.id)}</span>
-                            {badge}
-                            {item.sub && <ChevronRight className={cx('size-3.5 shrink-0', active ? 'text-ink-3' : 'text-ink-4')} aria-hidden="true" />}
-                          </>
-                        )}
-                        {rail && item.badge === 'alerts' && openAlerts > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-rose-500" aria-hidden="true" />}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))
+          <div className={cx(rail ? 'space-y-2' : 'space-y-2.5')}>
+            <ul className="space-y-px">{NAV_PINNED.map((item) => renderItem(item, 'before:-left-2'))}</ul>
+            {NAV_BOARDS.map((board) => {
+              const accent = ACCENT[board.accent];
+              const BoardIcon = board.icon;
+              const boardName = t(`sidebar.board_${board.id}`);
+              if (rail)
+                return (
+                  <div key={board.id} role="group" aria-label={boardName} className="space-y-px border-t border-line pt-2">
+                    <span className={cx('mx-auto mb-1.5 block h-0.5 w-5 rounded-full', accent.bar)} title={boardName} aria-hidden="true" />
+                    <ul className="space-y-px">{board.items.map((item) => renderItem(item, 'before:-left-2'))}</ul>
+                  </div>
+                );
+              const collapsedBoard = collapsedBoards.includes(board.id);
+              const activeItem = board.items.find((it) => it.active(route));
+              const visible = collapsedBoard ? (activeItem ? [activeItem] : []) : board.items;
+              const alertCount = board.items.some((it) => it.badge === 'alerts') ? openAlerts : 0;
+              return (
+                <section key={board.id} aria-labelledby={`board-${board.id}`} className="relative rounded-lg bg-forge/70 ring-1 ring-line shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]">
+                  <span className={cx('absolute inset-y-2 left-0 w-[3px] rounded-r-full', accent.bar)} aria-hidden="true" />
+                  <button
+                    onClick={() => toggleBoard(board.id)}
+                    aria-expanded={!collapsedBoard}
+                    aria-controls={`board-items-${board.id}`}
+                    title={t(collapsedBoard ? 'sidebar.board_expand' : 'sidebar.board_collapse', { board: boardName })}
+                    className={cx(
+                      'flex w-full cursor-pointer items-center gap-2 rounded-t-lg bg-linear-to-r to-transparent py-1.5 pr-2 pl-3 text-left transition-colors duration-180 hover:bg-panel-2',
+                      accent.tint,
+                      collapsedBoard && !visible.length ? 'rounded-b-lg' : 'border-b border-line-soft',
+                    )}
+                  >
+                    <BoardIcon className={cx('size-4 shrink-0', accent.icon)} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span id={`board-${board.id}`} className="block truncate text-[12px] leading-tight font-semibold text-ink">{boardName}</span>
+                      <span className="block truncate font-mono text-[9.5px] leading-tight tracking-[0.06em] text-ink-4 uppercase">{t(`sidebar.board_${board.id}_team`)}</span>
+                    </span>
+                    {collapsedBoard && alertCount > 0 && <span className="size-1.5 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />}
+                    <span className="font-mono text-[10px] text-ink-4 tabular-nums">{board.items.length}</span>
+                    <ChevronDown className={cx('size-3.5 shrink-0 text-ink-4 transition-transform duration-180', collapsedBoard && '-rotate-90')} aria-hidden="true" />
+                  </button>
+                  {visible.length > 0 && (
+                    <ul id={`board-items-${board.id}`} className="space-y-px p-1">
+                      {visible.map((item) => renderItem(item, 'before:-left-1'))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
         )}
       </nav>
 
