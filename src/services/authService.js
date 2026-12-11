@@ -4,8 +4,10 @@
  *
  * - Admin: `VITE_ADMIN_EMAIL` & `VITE_ADMIN_PASSWORD`. Tim: `VITE_TEAM_EMAIL` & `VITE_TEAM_PASSWORD`
  *   (file `.env.local` atau Environment Variables di Vercel). Tiap akun memakai kredensial
- *   lokal (FALLBACK_ACCOUNTS) bila pasangan variabelnya tidak diisi lengkap — kredensial
- *   lokal ditampilkan terbuka di panel bantuan login & README, jadi bukan rahasia.
+ *   lokal (FALLBACK_ACCOUNTS) bila pasangan variabelnya tidak diisi lengkap. Kredensial apa pun
+ *   (env maupun lokal) TIDAK pernah ditampilkan di layar login, panel bantuan, atau pesan error.
+ * - Panel bantuan login mengarahkan pengguna untuk menghubungi admin; kontaknya opsional lewat
+ *   `VITE_ADMIN_CONTACT_NAME`, `VITE_ADMIN_CONTACT_EMAIL`, `VITE_ADMIN_CONTACT_URL` (lihat getAdminContact).
  * - Peran sesi TIDAK dipilih bebas: peran ditentukan oleh akun yang cocok. Form login memilih
  *   jenis akun (tab Khusus Admin / Khusus Tim) dan kredensial dicocokkan HANYA dengan akun itu.
  * - Kredensial admin & tim wajib berbeda. Bila email keduanya sama (salah konfigurasi env),
@@ -31,7 +33,7 @@ export const FALLBACK_ACCOUNTS = Object.freeze({
   team: Object.freeze({ email: 'team@inviline.local', password: 'inviline-team' }),
 });
 
-/** Nama variabel environment per peran (untuk panel bantuan & README). */
+/** Nama variabel environment per peran (dokumentasi/README — tidak ditampilkan di layar login). */
 export const ENV_KEYS = Object.freeze({
   admin: Object.freeze({ email: 'VITE_ADMIN_EMAIL', password: 'VITE_ADMIN_PASSWORD' }),
   team: Object.freeze({ email: 'VITE_TEAM_EMAIL', password: 'VITE_TEAM_PASSWORD' }),
@@ -65,26 +67,40 @@ const ACCOUNTS = { admin: resolveAccount('admin'), team: resolveAccount('team') 
 const CONFLICT = ACCOUNTS.admin.email.toLowerCase() === ACCOUNTS.team.email.toLowerCase();
 if (CONFLICT) ACCOUNTS.team.disabled = true;
 
-/** Info lingkungan untuk layar cover & panel bantuan (tanpa membocorkan kredensial env). */
+/**
+ * Info lingkungan untuk layar cover & panel bantuan. Hanya status — TIDAK menyertakan email,
+ * username, password, maupun nama variabel kredensial akun mana pun.
+ */
 export function getAuthEnvironment() {
-  const accounts = Object.fromEntries(
-    ROLES.map((r) => [
-      r,
-      {
-        source: ACCOUNTS[r].source,
-        disabled: ACCOUNTS[r].disabled,
-        fallback: ACCOUNTS[r].source === 'FALLBACK' ? FALLBACK_ACCOUNTS[r] : null,
-        envKeys: ENV_KEYS[r],
-      },
-    ]),
-  );
   const sources = new Set(ROLES.map((r) => ACCOUNTS[r].source));
   return {
     source: sources.size > 1 ? 'MIXED' : [...sources][0],
     mode: env.PROD ? 'PRODUCTION' : 'DEVELOPMENT',
-    conflict: CONFLICT,
-    accounts,
+    /** Peran yang akunnya sedang tidak bisa dipakai (mis. salah konfigurasi) — tanpa detail. */
+    unavailable: ROLES.filter((r) => ACCOUNTS[r].disabled),
   };
+}
+
+const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
+const clean = (v, max = 120) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+
+/**
+ * Kontak admin untuk panel bantuan login (opsional, dari env). Nilai yang tidak valid diabaikan,
+ * dan email kontak yang sama dengan email login akun mana pun TIDAK dipakai agar identitas login
+ * tidak pernah tampil di halaman login.
+ * @returns {{ name: string, email: string|null, url: string|null }}
+ */
+export function getAdminContact() {
+  const name = clean(env.VITE_ADMIN_CONTACT_NAME, 80);
+  let email = clean(env.VITE_ADMIN_CONTACT_EMAIL).toLowerCase();
+  if (!EMAIL_RE.test(email) || ROLES.some((r) => ACCOUNTS[r].email.toLowerCase() === email)) email = null;
+  let url = clean(env.VITE_ADMIN_CONTACT_URL, 300);
+  try {
+    url = url && ['https:', 'http:'].includes(new URL(url).protocol) ? new URL(url).href : null;
+  } catch {
+    url = null;
+  }
+  return { name, email, url };
 }
 
 export class AuthError extends Error {
@@ -208,5 +224,5 @@ export function logout() {
   emit();
 }
 
-const authService = { getSession, subscribe, login, logout, getAuthEnvironment };
+const authService = { getSession, subscribe, login, logout, getAuthEnvironment, getAdminContact };
 export default authService;

@@ -1,27 +1,32 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
+  Check,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   FlaskConical,
   Grid3x3,
-  Info,
   KeyRound,
   Languages,
+  LifeBuoy,
   Loader2,
   Lock,
   Mail,
+  MessageSquare,
   Rocket,
   ShieldCheck,
   Store,
   TriangleAlert,
   UserCog,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { LANGS, useI18n } from '../../i18n/index.jsx';
 import { useSession } from '../../hooks/useAuth.js';
-import { AuthError, ROLES, getAuthEnvironment, login } from '../../services/authService.js';
+import { AuthError, ROLES, getAdminContact, getAuthEnvironment, login } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { APP_VERSION } from '../sidebar/Sidebar.jsx';
 
@@ -395,57 +400,157 @@ function LoginForm({ env, onSuccess }) {
         </button>
       </form>
 
-      <details className="group mt-4 rounded-lg bg-panel-2/60 text-[12.5px] text-ink-3 ring-1 ring-line-soft">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 transition-colors duration-180 hover:text-ink [&::-webkit-details-marker]:hidden">
-          <Info className="size-3.5 shrink-0 text-ink-4" aria-hidden="true" />
-          <span className="flex-1">{t('auth.help_title')}</span>
-          <span className="font-mono text-[10px] text-ink-4 transition-transform duration-180 group-open:rotate-90">›</span>
-        </summary>
-        <div className="space-y-2.5 border-t border-line-soft px-3 py-3 leading-relaxed">
-          <p>{t('auth.help_intro')}</p>
-          {env.conflict && (
-            <p role="note" className="flex gap-2 rounded-md bg-amber-500/10 px-2.5 py-2 text-amber-200 ring-1 ring-amber-500/30">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-              <span>{t('auth.help_conflict')}</span>
-            </p>
-          )}
-          {ROLES.map((r) => (
-            <HelpAccount key={r} role={r} info={env.accounts[r]} active={r === role} />
-          ))}
-          <p className="text-ink-4">{t('auth.help_note')}</p>
-        </div>
-      </details>
+      <AdminContactHelp env={env} role={role} />
     </div>
   );
 }
 
-/** Satu blok kredensial di panel bantuan login (lokal atau diatur lewat env). */
-function HelpAccount({ role, info, active }) {
+const HELP_TOPICS = [
+  { id: 'access', icon: KeyRound },
+  { id: 'login', icon: LifeBuoy },
+  { id: 'account', icon: UserPlus },
+];
+
+/** Salin teks ke clipboard; fallback textarea untuk konteks non-secure. */
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* lanjut ke fallback */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Panel "Bantuan login → Hubungi admin". Tidak pernah menampilkan kredensial akun mana pun:
+ * hanya panduan, topik permintaan, dan kontak admin (opsional dari env, default teks netral).
+ */
+function AdminContactHelp({ env, role }) {
   const { t } = useI18n();
-  const Icon = ROLE_ICON[role];
+  const uid = useId();
+  const contact = useMemo(() => getAdminContact(), []);
+  const [topic, setTopic] = useState('login');
+  const [copied, setCopied] = useState(null); // 'ok' | 'fail' | null
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const contactName = contact.name || t('auth.help_contact_default_name');
+  const account = t(`auth.account_${role}`);
+  const subject = t('auth.help_mail_subject', { topic: t(`auth.help_topic_${topic}`), account });
+  // Template permintaan — sengaja tanpa email/username/password.
+  const body = t('auth.help_mail_body', { topic: t(`auth.help_topic_${topic}`), account, url: window.location.origin });
+  const mailto = contact.email ? `mailto:${contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : null;
+
+  const copy = async () => {
+    const lines = [subject, '', body];
+    if (contact.email || contact.url) lines.push('', `${t('auth.help_contact_to')}: ${[contactName, contact.email, contact.url].filter(Boolean).join(' · ')}`);
+    const ok = await copyText(lines.join('\n'));
+    setCopied(ok ? 'ok' : 'fail');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(null), 2400);
+  };
+
+  const actionBase =
+    'inline-flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-[12px] font-semibold transition-colors duration-180 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
+
   return (
-    <section aria-label={t(`auth.role_${role}`)} className={cx('rounded-md bg-field px-3 py-2 ring-1 transition-colors duration-180', active ? 'ring-line-bright' : 'ring-line')}>
-      <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
-        <Icon className={cx('size-3.5', active ? 'text-lime-300' : 'text-ink-4')} aria-hidden="true" />
-        {t(`auth.role_${role}`)}
-        <span className="ml-auto font-mono text-[9.5px] font-medium tracking-wider text-ink-4 uppercase">{t(`auth.help_source_${info.source}`)}</span>
-      </h3>
-      {info.disabled ? (
-        <p className="mt-1 text-amber-200">{t('auth.help_disabled')}</p>
-      ) : info.fallback ? (
-        <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-[11.5px]">
-          <dt className="text-ink-4">{t('auth.help_email')}</dt>
-          <dd className="truncate text-ink select-all">{info.fallback.email}</dd>
-          <dt className="text-ink-4">{t('auth.help_password')}</dt>
-          <dd className="truncate text-ink select-all">{info.fallback.password}</dd>
-        </dl>
-      ) : (
-        <p className="mt-1">{t(`auth.help_env_${role}`)}</p>
-      )}
-      <p className="mt-1.5 flex flex-wrap gap-1">
-        <code className="rounded bg-panel px-1 font-mono text-[10.5px] text-ink-2 ring-1 ring-line">{info.envKeys.email}</code>
-        <code className="rounded bg-panel px-1 font-mono text-[10.5px] text-ink-2 ring-1 ring-line">{info.envKeys.password}</code>
-      </p>
-    </section>
+    <details className="group mt-4 rounded-lg bg-panel-2/60 text-[12.5px] text-ink-3 ring-1 ring-line-soft">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 transition-colors duration-180 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 [&::-webkit-details-marker]:hidden">
+        <LifeBuoy className="size-3.5 shrink-0 text-ink-4 group-open:text-lime-300" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium text-ink-2">{t('auth.help_title')}</span>
+          <span className="block truncate text-[11px] text-ink-4">{t('auth.help_subtitle')}</span>
+        </span>
+        <span className="font-mono text-[10px] text-ink-4 transition-transform duration-180 group-open:rotate-90" aria-hidden="true">›</span>
+      </summary>
+
+      <div className="space-y-3 border-t border-line-soft px-3 py-3 leading-relaxed">
+        <p>{t('auth.help_intro')}</p>
+
+        {env.unavailable.length > 0 && (
+          <p role="note" className="flex gap-2 rounded-md bg-amber-500/10 px-2.5 py-2 text-amber-200 ring-1 ring-amber-500/30">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+            <span>{t('auth.help_unavailable', { account: env.unavailable.map((r) => t(`auth.account_${r}`)).join(', ') })}</span>
+          </p>
+        )}
+
+        <fieldset>
+          <legend className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink-4 uppercase">{t('auth.help_topic_label')}</legend>
+          <div className="grid gap-1.5">
+            {HELP_TOPICS.map(({ id, icon: Icon }) => {
+              const active = topic === id;
+              return (
+                <label
+                  key={id}
+                  className={cx(
+                    'flex min-w-0 cursor-pointer gap-2.5 rounded-md px-2.5 py-2 ring-1 transition-[background-color,box-shadow] duration-180 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-lime-400',
+                    active ? 'bg-steel-2 ring-line-bright shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'bg-field ring-line hover:bg-panel-2',
+                  )}
+                >
+                  <input type="radio" name={`${uid}-topic`} value={id} checked={active} onChange={() => setTopic(id)} className="sr-only" />
+                  <Icon className={cx('mt-0.5 size-3.5 shrink-0', active ? 'text-lime-300' : 'text-ink-4')} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-[12px] leading-tight font-semibold text-ink">{t(`auth.help_topic_${id}`)}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">{t(`auth.help_topic_${id}_hint`)}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <section aria-labelledby={`${uid}-contact`} className="metal-panel rounded-md bg-field px-3 py-2.5 ring-1 ring-line">
+          <h3 id={`${uid}-contact`} className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+            <ShieldCheck className="size-3.5 shrink-0 text-lime-300" aria-hidden="true" />
+            <span className="min-w-0 truncate">{contactName}</span>
+          </h3>
+          <p className="mt-1 text-[11.5px] leading-snug text-ink-3">
+            {contact.email || contact.url ? t('auth.help_contact_lead') : t('auth.help_contact_default')}
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {mailto && (
+              <a href={mailto} className={cx(actionBase, 'bg-lime-400 text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.2)] hover:bg-lime-300')}>
+                <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('auth.help_contact_email')}
+              </a>
+            )}
+            {contact.url && (
+              <a href={contact.url} target="_blank" rel="noopener noreferrer" className={cx(actionBase, 'bg-steel text-ink ring-1 ring-line-strong hover:bg-steel-2')}>
+                <MessageSquare className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('auth.help_contact_open')}
+                <ExternalLink className="size-3 shrink-0 text-ink-4" aria-hidden="true" />
+              </a>
+            )}
+            <button type="button" onClick={copy} className={cx(actionBase, 'bg-steel text-ink ring-1 ring-line-strong hover:bg-steel-2')}>
+              {copied === 'ok' ? <Check className="size-3.5 shrink-0 text-lime-300" aria-hidden="true" /> : <Copy className="size-3.5 shrink-0" aria-hidden="true" />}
+              {copied === 'ok' ? t('auth.help_copied') : t('auth.help_copy')}
+            </button>
+          </div>
+          <p aria-live="polite" className={cx('text-[11px]', copied ? 'mt-1.5' : 'sr-only', copied === 'fail' ? 'text-amber-300' : 'text-lime-300')}>
+            {copied === 'ok' ? t('auth.help_copied_hint') : copied === 'fail' ? t('auth.help_copy_failed') : ''}
+          </p>
+        </section>
+
+        <p className="flex gap-2 text-ink-4">
+          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('auth.help_note')}</span>
+        </p>
+      </div>
+    </details>
   );
 }

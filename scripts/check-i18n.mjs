@@ -107,8 +107,8 @@ const dyn = {
     .concat(['fb_sample_poster', 'fb_sample_paper', 'fb_sample_small', 'tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
   // Gerbang login admin (src/services/authService.js, src/components/auth/AdminLoginGate.jsx)
   // Peran sesi admin/team: tab login, label form per akun, badge sidebar.
-  auth: ROLES.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`, `account_${r}`, `badge_${r}`, `badge_role_${r}`, `badge_short_${r}`, `form_lead_${r}`, `id_label_${r}`, `id_placeholder_${r}`, `password_label_${r}`, `submit_${r}`, `help_env_${r}`])
-    .concat(['ENV', 'FALLBACK'].map((s) => `help_source_${s}`))
+  auth: ROLES.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`, `account_${r}`, `badge_${r}`, `badge_role_${r}`, `badge_short_${r}`, `form_lead_${r}`, `id_label_${r}`, `id_placeholder_${r}`, `password_label_${r}`, `submit_${r}`])
+    .concat(['access', 'login', 'account'].flatMap((h) => [`help_topic_${h}`, `help_topic_${h}_hint`]))
     .concat(['env_source_MIXED'])
     .concat(AUTH_ERRORS.map((c) => `err_${c}`))
     .concat(['production', 'coverage', 'distribution', 'readiness'].flatMap((f) => [`flow_${f}`, `flow_${f}_hint`]))
