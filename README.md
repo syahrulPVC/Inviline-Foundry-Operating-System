@@ -65,6 +65,40 @@ yang cocok, bukan dipilih bebas:
 - Ini gerbang sisi klien untuk Fase 1: variabel `VITE_*` ikut ter-bundle ke JavaScript, jadi
   bukan pengganti autentikasi server saat data pindah ke backend tim.
 
+## Cloud Storage (Supabase) & fallback lokal
+
+Opsional. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` dan (opsional) `VITE_SUPABASE_BUCKET`
+(default `inviline-foundry`) di `.env.local` / Vercel. Hanya **anon/publishable key** — kunci
+`service_role` / `sb_secret_…` ditolak oleh `src/lib/supabase.js` dan tidak pernah dipakai di frontend.
+
+| Status | Kapan | Penyimpanan |
+| --- | --- | --- |
+| `Cloud Storage: Supabase Connected` | URL + anon key valid | Snapshot `workspace/state.json`, file font `fonts/<fontId>/<styleId>/…`, aset rilis `releases/<fontId>/…`, backup `backups/…` |
+| `Cloud Storage: Local Fallback` | env kosong / tidak valid | localStorage (data) + IndexedDB (file font & aset rilis) — perilaku lama |
+
+- **Storage & Sync** (Sistem › Pengaturan untuk semua peran, Sistem › Backup & Data untuk Admin; badge di
+  bawah sidebar): backend aktif, bucket, sync/pull terakhir, snapshot cloud, **Sync Now**,
+  **Pull from Cloud** (gabung), **Pull & Timpa Lokal**, auto-sync, dan backup cloud.
+- Upload & X-Ray font menyalin file ke `fonts/…` di latar belakang; perangkat lain yang IndexedDB-nya kosong
+  mengambil file dari cloud saat specimen/X-Ray dibuka. Checklist Rilis punya kartu **File rilis** per font.
+- Bila kuota localStorage (5–10 MB) penuh, perubahan disimpan di memori sesi dan panel memberi peringatan —
+  jalankan *Sync Now* agar tersimpan di Supabase.
+
+**Hak akses** (`canStorage` di `src/lib/foundryStorage.js`, dicek di UI dan di setiap fungsi service):
+
+| Aksi | Admin | Tim |
+| --- | --- | --- |
+| Baca / unduh semua file, Pull from Cloud (gabung) | ✓ | ✓ |
+| Upload file font produksi/QC (`fonts/`, boleh timpa) | ✓ | ✓ |
+| Upload spesimen/aset rilis (`releases/`) | ✓ | ✓ (tanpa timpa) |
+| Sync Now (timpa snapshot), Pull & Timpa Lokal, backup cloud & restore | ✓ | ✗ |
+| Hapus file font / purge arsip rilis / hapus backup | ✓ | ✗ |
+
+Setup bucket: buat bucket **privat** lalu jalankan `supabase/storage-policies.sql` di SQL Editor.
+Catatan: login Admin/Tim masih gerbang sisi klien dan semua request memakai anon key, jadi guard peran di atas
+adalah guard aplikasi; RLS di file SQL membatasi apa yang boleh dilakukan anon key (mis. snapshot & backup
+tidak bisa dihapus). Pemisahan peran yang kuat di server memerlukan Supabase Auth dengan klaim peran.
+
 ## Fitur utama
 
 - **Bahasa ID / EN** — tombol di sidebar; mengganti seluruh label, navigasi, status, pesan X-Ray
@@ -142,6 +176,9 @@ src/
     foundryDefs.js         Konstanta murni readiness/lompat cepat/paket (dipakai check-i18n)
     authService.js         Login akun Admin & Tim terpisah (env + fallback), sesi localStorage, logout
     accessPolicy.js        Hak akses per peran (rute & aksi khusus admin)
+  lib/
+    supabase.js            Klien Supabase (lazy) dari env VITE_SUPABASE_*; tolak kunci service_role
+    foundryStorage.js      Snapshot workspace, aset font/rilis/backup, guard Admin vs Tim, fallback IndexedDB
   workers/
     fontXrayWorker.js      X-Ray deterministik (opentype.js + woff2 decompress); Web Worker & modul Node
   i18n/
@@ -154,6 +191,7 @@ src/
   hooks/useAuth.js         useSession()
   components/
     ui.jsx, Toaster.jsx, Dialog.jsx, CategorySelect.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
+    storage/               StorageSync (badge status, panel Storage & Sync, kartu File rilis)
     auth/                  AdminLoginGate (Cover & Login + pengalihan rute), AdminAccessRequired
     catalog/               AddFontDialog, DeleteFontDialog
     inspector/             FontInspector, DetailsPanel, StylesPanel, SpecimenPanel, WaterfallPanel,
@@ -167,7 +205,8 @@ scripts/check-i18n.mjs     Verifikasi kelengkapan kamus
 `fonts`, `font_releases_and_xray`, `marketing_kits`, `market_metrics_monthly`,
 `handover_notes`, `jobs` — semua record berbentuk `{ id, created_at, updated_at, ...fields }`
 (lihat `src/data/schema.js`). Backup JSON (`sidebar → Export backup JSON`) memuat semua entitas
-dan bisa di-import kembali. File biner font tidak ikut backup JSON — unggah ulang bila pindah mesin.
+dan bisa di-import kembali. File biner font tidak ikut backup JSON — unggah ulang bila pindah mesin,
+atau aktifkan Supabase Storage agar file font diambil otomatis dari cloud.
 
 **Mulai dari kondisi bersih.** Tidak ada data contoh/seed: workspace baru selalu terbuka dengan
 `0 font`, `0 alert`, `0 tren`, `0 ledger`. Tombol *Reset workspace* (khusus Admin) mengosongkan

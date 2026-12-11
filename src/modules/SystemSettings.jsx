@@ -6,6 +6,7 @@ import { useI18n, LANGS } from '../i18n/index.jsx';
 import { useEntity } from '../hooks/useStore.js';
 import { useBackupActions } from '../hooks/useBackupActions.js';
 import { PageHeader, Card, Button, cx } from '../components/ui.jsx';
+import { StorageSyncCard } from '../components/storage/StorageSync.jsx';
 // Paket data modul (Coverage, Checklist, Listing, Ledger, Trend, tinjauan) — dimuat saat panel Backup dibuka.
 const WorkspaceSyncCard = lazy(() => import('../components/WorkspaceSync.jsx'));
 
@@ -56,6 +57,7 @@ function BackupPanel() {
   const meta = storage.meta?.() ?? null;
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <StorageSyncCard className="xl:col-span-2" />
       <Card title={t('system.actions')} icon={DatabaseBackup}>
         <p className="mb-4 text-sm text-ink-3">{t('system.backup_hint')}</p>
         <div className="flex flex-wrap gap-2">
@@ -104,7 +106,7 @@ function BackupPanel() {
 function SettingsPanel() {
   const { t, lang, setLang } = useI18n();
   return (
-    <div className="max-w-xl">
+    <div className="max-w-xl space-y-6">
       <Card title={t('lang.label')} icon={Languages}>
         <p className="mb-3 text-sm text-ink-3">{t('system.lang_hint')}</p>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('lang.label')}>
@@ -125,6 +127,8 @@ function SettingsPanel() {
           ))}
         </div>
       </Card>
+      {/* Status Storage & Sync juga terlihat oleh peran tim (aksi destruktif tetap khusus admin). */}
+      <StorageSyncCard />
     </div>
   );
 }

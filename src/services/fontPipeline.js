@@ -7,6 +7,7 @@ import { guessCategoryFromName } from '../data/categories.js';
  */
 import storage from './storageService.js';
 import { fontBinaryStore } from './fontBinaryStore.js';
+import { queueFontUpload } from '../lib/foundryStorage.js';
 import { xrayBuffer } from './xrayClient.js';
 import { attachRuntime } from './fontRuntime.js';
 import { createFont, makeStyle, sortStyles, styleFieldsFromDetection, todayIso } from './catalogService.js';
@@ -106,6 +107,8 @@ export async function uploadAndXray(file, { targetFontId = null, targetStyleId =
 
     // 4. Simpan biner + daftarkan runtime
     await fontBinaryStore.put(binaryKey, { buffer, fileName: file.name, format: summary.file.format });
+    // Salinan cloud (Supabase Storage) bila dikonfigurasi — non-blocking; lokal tetap sumber utama.
+    queueFontUpload(font.id, style.id, buffer.slice(0), file.name);
     await attachRuntime(binaryKey, buffer, report, file.name);
 
     // 5. Update style (override MANUAL dipertahankan; hasil deteksi selalu disimpan)

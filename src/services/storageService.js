@@ -31,8 +31,11 @@ function createLocalAdapter() {
     }
   })();
   return {
+    /** true bila kuota localStorage pernah penuh — sebagian data hanya ada di memori. */
+    quotaExceeded: false,
     read(key) {
-      const raw = ls ? ls.getItem(key) : memory.get(key);
+      // Key yang gagal ditulis karena kuota penuh disimpan di memori (lebih baru dari localStorage).
+      const raw = memory.has(key) ? memory.get(key) : ls ? ls.getItem(key) : null;
       if (raw == null) return null;
       try {
         return JSON.parse(raw);
@@ -42,12 +45,23 @@ function createLocalAdapter() {
     },
     write(key, value) {
       const raw = JSON.stringify(value);
-      if (ls) ls.setItem(key, raw);
-      else memory.set(key, raw);
+      if (!ls) return void memory.set(key, raw);
+      try {
+        ls.setItem(key, raw);
+        memory.delete(key);
+      } catch {
+        // QuotaExceededError (batas 5–10 MB): simpan di memori agar sesi tetap jalan;
+        // Supabase Storage (Sync Now) menjadi tempat persisten bila dikonfigurasi.
+        memory.set(key, raw);
+        if (!this.quotaExceeded) {
+          this.quotaExceeded = true;
+          emit('__quota');
+        }
+      }
     },
     remove(key) {
+      memory.delete(key);
       if (ls) ls.removeItem(key);
-      else memory.delete(key);
     },
   };
 }
@@ -261,6 +275,11 @@ export const storage = {
     adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, initialized_at: prev.initialized_at ?? prev.seeded_at ?? now() });
     emit('__prefs');
     return summary;
+  },
+
+  /** Kesehatan penyimpanan lokal: { quotaExceeded } — dipakai panel Storage & Sync. */
+  health() {
+    return { quotaExceeded: Boolean(adapter.quotaExceeded) };
   },
 
   /** Ganti adapter (mis. ke API tim di fase 2). Adapter: { read, write, remove }. */

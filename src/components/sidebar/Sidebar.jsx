@@ -25,6 +25,7 @@ import { useEntity } from '../../hooks/useStore.js';
 import { useBackupActions } from '../../hooks/useBackupActions.js';
 import { useAccess, useSession } from '../../hooks/useAuth.js';
 import { RoleBadge } from '../auth/AdminAccessRequired.jsx';
+import { StorageStatusBadge } from '../storage/StorageSync.jsx';
 import { logout } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { NAV_PINNED, NAV_BOARDS, NAV_ITEMS } from './navConfig.js';
@@ -410,8 +411,19 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         )}
       </nav>
 
+      {/* ---- Status Storage & Sync (Supabase / fallback lokal) → Sistem › Pengaturan */}
+      <div className={cx('border-t border-line px-2 pt-2', rail && 'flex justify-center')}>
+        <StorageStatusBadge
+          compact={rail}
+          onClick={() => {
+            navigate('system', null, 'settings');
+            onClose?.();
+          }}
+        />
+      </div>
+
       {/* ---- Profil & aksi bawah */}
-      <div className={cx('relative border-t border-line p-2', rail ? 'flex flex-col items-center gap-1' : 'flex flex-wrap items-center gap-1')} ref={menuRef}>
+      <div className={cx('relative p-2', rail ? 'flex flex-col items-center gap-1' : 'flex flex-wrap items-center gap-1')} ref={menuRef}>
         {rail && session && (
           <span title={`${session.email} · ${t(`auth.role_${session.role}`)}`}>
             <RoleBadge role={session.role} compact />

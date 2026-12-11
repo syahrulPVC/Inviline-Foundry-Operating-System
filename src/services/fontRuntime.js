@@ -2,12 +2,13 @@
  * fontRuntime — status sesi untuk style yang punya file asli:
  *  - mendaftarkan FontFace agar specimen memakai font sungguhan,
  *  - menyimpan hasil X-Ray lengkap (termasuk path glyph) di memori.
- * Kunci = `binary_key` style (kunci file di IndexedDB). Path glyph tidak
+ * Kunci = `binary_key` style (kunci file di IndexedDB; salinan cloud di Supabase Storage bila dikonfigurasi). Path glyph tidak
  * dipersist; setelah reload, file diambil dari IndexedDB lalu di-X-Ray
  * ulang (deterministik).
  */
 import { fontBinaryStore } from './fontBinaryStore.js';
 import { xrayBuffer } from './xrayClient.js';
+import { fetchFontBinary } from '../lib/foundryStorage.js';
 
 const entries = new Map(); // binaryKey -> { cssFamily, summary, glyphs, fileName }
 const inflight = new Map();
@@ -46,8 +47,13 @@ export function ensureRuntime(key) {
   if (entries.has(key)) return Promise.resolve(entries.get(key));
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
-    const stored = await fontBinaryStore.get(key);
-    if (!stored?.buffer) return null;
+    let stored = await fontBinaryStore.get(key);
+    if (!stored?.buffer) {
+      // Perangkat lain / cache lokal kosong → ambil dari Supabase Storage bila tersedia.
+      stored = await fetchFontBinary(key);
+      if (!stored?.buffer) return null;
+      await fontBinaryStore.put(key, { ...stored, buffer: stored.buffer.slice(0) });
+    }
     const report = await xrayBuffer(stored.buffer, stored.fileName);
     return attachRuntime(key, stored.buffer, report, stored.fileName);
   })()

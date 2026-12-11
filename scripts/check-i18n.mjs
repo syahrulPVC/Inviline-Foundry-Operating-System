@@ -9,6 +9,8 @@ import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, T
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
 import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
 import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
+import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
+import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
@@ -119,6 +121,12 @@ const dyn = {
   access: ADMIN_ACTIONS.map((a) => `action_${a}`)
     .concat(['production', 'qc', 'coverage', 'readiness'].map((k) => `team_can_${k}`))
     .concat(['ledger', 'core', 'data'].map((k) => `team_cannot_${k}`)),
+  // Storage & Sync (src/lib/foundryStorage.js, src/lib/supabase.js, src/components/storage/StorageSync.jsx)
+  storage: STORAGE_ACTIONS.map((a) => `action_${a}`)
+    .concat(STORAGE_ERRORS.map((c) => `err_${c}`))
+    .concat(STORAGE_BACKENDS.flatMap((b) => [`badge_${b}`, `badge_short_${b}`, `backend_${b}`]))
+    .concat(STORAGE_ISSUES.map((i) => `issue_${i}`))
+    .concat(['syncing', 'pulling', 'pull', 'uploading', 'quota_cloud', 'quota_local', 'note_admin', 'note_team', 'note_local']),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
