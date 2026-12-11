@@ -1,13 +1,18 @@
 /**
- * Auth Service — gerbang login admin Inviline Foundry OS (Fase 1, sisi klien).
+ * Auth Service — gerbang login Inviline Foundry OS (Fase 1, sisi klien) dengan DUA akun
+ * terpisah: "Khusus Admin" (role `admin`) dan "Khusus Tim" (role `team`).
  *
- * - Kredensial dibaca dari `VITE_ADMIN_EMAIL` & `VITE_ADMIN_PASSWORD` (file `.env.local`
- *   atau Environment Variables di Vercel). Bila tidak diisi, dipakai kredensial demo lokal
- *   (FALLBACK_CREDENTIALS) yang ditampilkan terbuka di panel bantuan login & README —
- *   itu bukan rahasia, hanya agar aplikasi bisa langsung dicoba.
+ * - Admin: `VITE_ADMIN_EMAIL` & `VITE_ADMIN_PASSWORD`. Tim: `VITE_TEAM_EMAIL` & `VITE_TEAM_PASSWORD`
+ *   (file `.env.local` atau Environment Variables di Vercel). Tiap akun memakai kredensial
+ *   demo lokal (FALLBACK_ACCOUNTS) bila pasangan variabelnya tidak diisi lengkap — kredensial
+ *   demo ditampilkan terbuka di panel bantuan login & README, jadi bukan rahasia.
+ * - Peran sesi TIDAK dipilih bebas: peran ditentukan oleh akun yang cocok. Form login memilih
+ *   jenis akun (tab Khusus Admin / Khusus Tim) dan kredensial dicocokkan HANYA dengan akun itu.
+ * - Kredensial admin & tim wajib berbeda. Bila email keduanya sama (salah konfigurasi env),
+ *   akun tim dinonaktifkan agar tim tidak pernah masuk dengan hak admin (dan sebaliknya).
  * - Sesi disimpan di key terpisah `inviline.auth.session` (localStorage), BUKAN lewat
- *   storageService: tidak ikut backup JSON dan tidak terhapus oleh "Reset data".
- *   Sesi bertahan saat reload sampai pengguna menekan Logout.
+ *   storageService: tidak ikut backup JSON dan tidak terhapus oleh "Reset data". Sesi hanya
+ *   sah bila email-nya masih milik akun untuk peran tersebut (sesi lama/rusak → login ulang).
  *
  * Catatan keamanan: variabel `VITE_*` ikut ter-bundle ke JavaScript klien, jadi gerbang
  * ini adalah pemisah akses ringan untuk tim, bukan pengganti autentikasi server.
@@ -15,28 +20,70 @@
  */
 
 export const SESSION_KEY = 'inviline.auth.session';
-export const ROLES = ['ADMIN', 'PRODUCTION'];
+/** Peran sesi — urutan = urutan tab di form login. */
+export const ROLES = ['admin', 'team'];
 /** Kode error login → kunci i18n `auth.err_<CODE>`. */
-export const AUTH_ERRORS = ['ID_REQUIRED', 'PASSWORD_REQUIRED', 'ROLE_REQUIRED', 'INVALID_CREDENTIALS', 'LOCKED'];
+export const AUTH_ERRORS = ['ID_REQUIRED', 'PASSWORD_REQUIRED', 'ROLE_REQUIRED', 'INVALID_CREDENTIALS', 'WRONG_ACCOUNT', 'ACCOUNT_DISABLED', 'LOCKED'];
 
-/** Kredensial demo lokal — aman dipublikasikan, dipakai hanya bila env tidak diisi. */
-export const FALLBACK_CREDENTIALS = Object.freeze({ email: 'admin@inviline.local', password: 'inviline-foundry' });
+/** Kredensial demo lokal per peran — aman dipublikasikan, dipakai hanya bila env tidak diisi. */
+export const FALLBACK_ACCOUNTS = Object.freeze({
+  admin: Object.freeze({ email: 'admin@inviline.local', password: 'inviline-foundry' }),
+  team: Object.freeze({ email: 'team@inviline.local', password: 'inviline-team' }),
+});
+
+/** Nama variabel environment per peran (untuk panel bantuan & README). */
+export const ENV_KEYS = Object.freeze({
+  admin: Object.freeze({ email: 'VITE_ADMIN_EMAIL', password: 'VITE_ADMIN_PASSWORD' }),
+  team: Object.freeze({ email: 'VITE_TEAM_EMAIL', password: 'VITE_TEAM_PASSWORD' }),
+});
 
 const MAX_ATTEMPTS = 5;
 const LOCK_MS = 30_000;
 
 const env = import.meta.env ?? {};
-const envEmail = String(env.VITE_ADMIN_EMAIL ?? '').trim();
-const envPassword = String(env.VITE_ADMIN_PASSWORD ?? '');
-const usingEnv = Boolean(envEmail && envPassword);
-const CREDENTIALS = usingEnv ? { email: envEmail, password: envPassword } : FALLBACK_CREDENTIALS;
+// Akses statis per variabel agar Vite bisa menggantinya saat build.
+const RAW_ENV = {
+  admin: { email: env.VITE_ADMIN_EMAIL, password: env.VITE_ADMIN_PASSWORD },
+  team: { email: env.VITE_TEAM_EMAIL, password: env.VITE_TEAM_PASSWORD },
+};
 
-/** Info lingkungan untuk panel status di layar cover (tanpa membocorkan kredensial env). */
-export function getAuthEnvironment() {
+function resolveAccount(role) {
+  const email = String(RAW_ENV[role].email ?? '').trim();
+  const password = String(RAW_ENV[role].password ?? '');
+  const usingEnv = Boolean(email && password);
   return {
+    role,
     source: usingEnv ? 'ENV' : 'FALLBACK',
+    email: usingEnv ? email : FALLBACK_ACCOUNTS[role].email,
+    password: usingEnv ? password : FALLBACK_ACCOUNTS[role].password,
+    disabled: false,
+  };
+}
+
+const ACCOUNTS = { admin: resolveAccount('admin'), team: resolveAccount('team') };
+// Admin & tim wajib berbeda: email sama (tanpa peduli huruf besar) → akun tim dimatikan.
+const CONFLICT = ACCOUNTS.admin.email.toLowerCase() === ACCOUNTS.team.email.toLowerCase();
+if (CONFLICT) ACCOUNTS.team.disabled = true;
+
+/** Info lingkungan untuk layar cover & panel bantuan (tanpa membocorkan kredensial env). */
+export function getAuthEnvironment() {
+  const accounts = Object.fromEntries(
+    ROLES.map((r) => [
+      r,
+      {
+        source: ACCOUNTS[r].source,
+        disabled: ACCOUNTS[r].disabled,
+        fallback: ACCOUNTS[r].source === 'FALLBACK' ? FALLBACK_ACCOUNTS[r] : null,
+        envKeys: ENV_KEYS[r],
+      },
+    ]),
+  );
+  const sources = new Set(ROLES.map((r) => ACCOUNTS[r].source));
+  return {
+    source: sources.size > 1 ? 'MIXED' : [...sources][0],
     mode: env.PROD ? 'PRODUCTION' : 'DEVELOPMENT',
-    fallback: usingEnv ? null : FALLBACK_CREDENTIALS,
+    conflict: CONFLICT,
+    accounts,
   };
 }
 
@@ -58,7 +105,10 @@ function store() {
 }
 
 function isValidSession(s) {
-  return Boolean(s && typeof s === 'object' && typeof s.email === 'string' && s.email && ROLES.includes(s.role) && typeof s.signedInAt === 'string');
+  if (!s || typeof s !== 'object' || !ROLES.includes(s.role) || typeof s.email !== 'string' || typeof s.signedInAt !== 'string') return false;
+  const acc = ACCOUNTS[s.role];
+  // Sesi harus milik akun peran tersebut (env berubah / role diubah manual → tidak sah).
+  return !acc.disabled && s.email.toLowerCase() === acc.email.toLowerCase();
 }
 
 function readSession() {
@@ -99,24 +149,33 @@ let failures = 0;
 let lockedUntil = 0;
 
 /** Email lengkap atau username (bagian sebelum "@") — tidak peka huruf besar/kecil. */
-function matchesId(input) {
+function matchesId(input, account) {
   const id = input.trim().toLowerCase();
-  const email = CREDENTIALS.email.toLowerCase();
+  const email = account.email.toLowerCase();
   return id === email || (email.includes('@') && id === email.split('@')[0]);
 }
 
+const matches = (account, id, password) => !account.disabled && matchesId(id, account) && password === account.password;
+
 /**
- * Validasi + cocokkan kredensial. Melempar AuthError (code ∈ AUTH_ERRORS) atau
- * mengembalikan sesi baru yang sudah disimpan.
+ * Validasi + cocokkan kredensial dengan akun peran `role` ('admin' | 'team').
+ * Melempar AuthError (code ∈ AUTH_ERRORS) atau mengembalikan sesi baru yang sudah disimpan.
  */
 export function login({ id, password, role }) {
   const now = Date.now();
   if (lockedUntil > now) throw new AuthError('LOCKED', { seconds: Math.ceil((lockedUntil - now) / 1000) });
+  if (!ROLES.includes(role)) throw new AuthError('ROLE_REQUIRED');
   if (!String(id ?? '').trim()) throw new AuthError('ID_REQUIRED');
   if (!String(password ?? '')) throw new AuthError('PASSWORD_REQUIRED');
-  if (!ROLES.includes(role)) throw new AuthError('ROLE_REQUIRED');
 
-  if (!matchesId(String(id)) || password !== CREDENTIALS.password) {
+  const account = ACCOUNTS[role];
+  if (account.disabled) throw new AuthError('ACCOUNT_DISABLED', { role });
+
+  if (!matches(account, String(id), password)) {
+    // Kredensial sah tetapi milik akun peran lain → arahkan ke tab yang benar (tidak dihitung gagal).
+    const other = ROLES.find((r) => r !== role && matches(ACCOUNTS[r], String(id), password));
+    if (other) throw new AuthError('WRONG_ACCOUNT', { role, other });
+
     failures += 1;
     const left = MAX_ATTEMPTS - failures;
     if (left <= 0) {
@@ -124,12 +183,12 @@ export function login({ id, password, role }) {
       lockedUntil = now + LOCK_MS;
       throw new AuthError('LOCKED', { seconds: Math.ceil(LOCK_MS / 1000) });
     }
-    throw new AuthError('INVALID_CREDENTIALS', { left });
+    throw new AuthError('INVALID_CREDENTIALS', { role, left });
   }
 
   failures = 0;
   lockedUntil = 0;
-  current = { email: CREDENTIALS.email, role, signedInAt: new Date().toISOString() };
+  current = { email: account.email, role, signedInAt: new Date().toISOString() };
   try {
     store()?.setItem(SESSION_KEY, JSON.stringify(current));
   } catch {

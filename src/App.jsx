@@ -7,6 +7,8 @@ import { I18nProvider, useI18n } from './i18n/index.jsx';
 import { cx } from './components/ui.jsx';
 import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
 import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
+import AdminAccessRequired from './components/auth/AdminAccessRequired.jsx';
+import { useAccess } from './hooks/useAuth.js';
 import ControlRoom from './modules/ControlRoom.jsx';
 import FontCatalog from './modules/FontCatalog.jsx';
 import TrackingLog from './modules/TrackingLog.jsx';
@@ -74,6 +76,9 @@ function Shell() {
   const [route, setRoute] = useState(readHash);
   const { mod, fontId, view } = route;
   const { t } = useI18n();
+  const access = useAccess();
+  // Role guard: rute khusus admin untuk sesi `team` → layar Admin Access Required.
+  const blocked = !access.canRoute({ mod, view });
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [rail, setRail] = useState(() => storage.getPref('sidebar_collapsed', false) === true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -87,8 +92,8 @@ function Shell() {
   }, []);
 
   useEffect(() => {
-    document.title = `${t(`nav.${mod}`)} · Inviline Foundry OS`;
-  }, [mod, t]);
+    document.title = `${blocked ? `${t('access.title')} · ` : ''}${t(`nav.${mod}`)} · Inviline Foundry OS`;
+  }, [mod, t, blocked]);
 
   useEffect(() => {
     if (isDesktop) setDrawerOpen(false);
@@ -167,7 +172,11 @@ function Shell() {
       </aside>
       <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Suspense fallback={<div className="p-8 font-mono text-xs text-ink-4">…</div>}>
-          <Active fontId={fontId} view={view} navigate={navigate} />
+          {blocked ? (
+            <AdminAccessRequired moduleLabel={t(`nav.${mod}`)} navigate={navigate} />
+          ) : (
+            <Active fontId={fontId} view={view} navigate={navigate} />
+          )}
         </Suspense>
       </main>
     </div>

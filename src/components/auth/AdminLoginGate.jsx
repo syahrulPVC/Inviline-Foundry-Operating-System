@@ -17,7 +17,7 @@ import {
   Store,
   TriangleAlert,
   UserCog,
-  Wrench,
+  Users,
 } from 'lucide-react';
 import { LANGS, useI18n } from '../../i18n/index.jsx';
 import { useSession } from '../../hooks/useAuth.js';
@@ -34,7 +34,7 @@ const FLOW = [
   { id: 'distribution', icon: Store },
   { id: 'readiness', icon: Rocket },
 ];
-const ROLE_ICON = { ADMIN: ShieldCheck, PRODUCTION: Wrench };
+const ROLE_ICON = { admin: ShieldCheck, team: Users };
 
 /** Hash rute internal yang layak dipulihkan setelah login (bukan #/login / kosong). */
 function internalHash(hash) {
@@ -210,7 +210,7 @@ function LoginForm({ env, onSuccess }) {
   const uid = useId();
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('ADMIN');
+  const [role, setRole] = useState(ROLES[0]);
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(null); // { code, params }
   const [busy, setBusy] = useState(false);
@@ -223,6 +223,14 @@ function LoginForm({ env, onSuccess }) {
 
   const fieldErr = (field) =>
     error && ((field === 'id' && error.code === 'ID_REQUIRED') || (field === 'password' && (error.code === 'PASSWORD_REQUIRED' || error.code === 'INVALID_CREDENTIALS')));
+
+  // Ganti jenis akun: bersihkan password & pesan error agar tidak tercampur antar-akun.
+  const pickRole = (next) => {
+    if (next === role) return;
+    setRole(next);
+    setPassword('');
+    setError(null);
+  };
 
   const submit = (e) => {
     e.preventDefault();
@@ -246,36 +254,83 @@ function LoginForm({ env, onSuccess }) {
     }, 280);
   };
 
-  const errText = error
-    ? error.code === 'INVALID_CREDENTIALS'
-      ? `${t('auth.err_INVALID_CREDENTIALS')} ${t('auth.attempts_left', { count: error.params?.left ?? 0 })}`
-      : t(`auth.err_${error.code}`, error.params)
-    : null;
+  const errText = !error
+    ? null
+    : error.code === 'INVALID_CREDENTIALS'
+      ? `${t('auth.err_INVALID_CREDENTIALS', { account: t(`auth.account_${role}`) })} ${t('auth.attempts_left', { count: error.params?.left ?? 0 })}`
+      : error.code === 'WRONG_ACCOUNT'
+        ? t('auth.err_WRONG_ACCOUNT', { account: t(`auth.account_${error.params.other}`) })
+        : error.code === 'ACCOUNT_DISABLED'
+          ? t('auth.err_ACCOUNT_DISABLED', { account: t(`auth.account_${role}`) })
+          : t(`auth.err_${error.code}`, error.params);
 
   return (
     <div className="w-full max-w-[420px] min-w-0">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 rounded-md bg-steel px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink-3 uppercase ring-1 ring-line-strong">
           <Lock className="size-3" aria-hidden="true" />
-          {t('auth.badge')}
+          {t(`auth.badge_${role}`)}
         </span>
         <LanguageToggle />
       </div>
 
       <h2 className="mt-6 text-2xl font-semibold tracking-tight text-ink">{t('auth.form_title')}</h2>
-      <p className="mt-1.5 text-sm text-ink-3">{t('auth.form_lead')}</p>
+      <p className="mt-1.5 text-sm text-ink-3">{t(`auth.form_lead_${role}`)}</p>
 
       <form onSubmit={submit} noValidate className="metal-panel mt-6 space-y-4 rounded-xl border border-line bg-panel p-5">
         {errText && (
           <div role="alert" className="flex gap-2 rounded-lg bg-rose-500/10 px-3 py-2.5 text-[13px] leading-snug text-rose-200 ring-1 ring-rose-500/30">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-rose-400" aria-hidden="true" />
-            <span>{errText}</span>
+            <span className="min-w-0">
+              {errText}
+              {error.code === 'WRONG_ACCOUNT' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRole(error.params.other);
+                    setError(null);
+                    window.setTimeout(() => pwRef.current?.focus(), 0);
+                  }}
+                  className="mt-1.5 flex cursor-pointer items-center gap-1 font-semibold text-rose-100 underline decoration-rose-400/50 underline-offset-2 transition-colors duration-180 hover:text-white"
+                >
+                  {t('auth.switch_to', { account: t(`auth.account_${error.params.other}`) })}
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </span>
           </div>
         )}
 
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-medium text-ink-2">{t('auth.account_label')}</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {ROLES.map((r) => {
+              const Icon = ROLE_ICON[r];
+              const active = role === r;
+              return (
+                <label
+                  key={r}
+                  className={cx(
+                    'relative flex min-w-0 cursor-pointer gap-2.5 rounded-lg p-2.5 ring-1 transition-[background-color,box-shadow] duration-180 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-lime-400',
+                    active ? 'bg-steel-2 ring-line-bright shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'bg-field ring-line hover:bg-panel-2',
+                  )}
+                >
+                  <input type="radio" name="role" value={r} checked={active} onChange={() => pickRole(r)} className="sr-only" />
+                  <Icon className={cx('mt-0.5 size-4 shrink-0', active ? 'text-lime-300' : 'text-ink-4')} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-[12.5px] leading-tight font-semibold text-ink">{t(`auth.role_${r}`)}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">{t(`auth.role_${r}_hint`)}</span>
+                  </span>
+                  {active && <BadgeCheck className="absolute top-2 right-2 size-3.5 text-lime-400" aria-hidden="true" />}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
         <div>
           <label htmlFor={`${uid}-id`} className="mb-1.5 block text-xs font-medium text-ink-2">
-            {t('auth.id_label')}
+            {t(`auth.id_label_${role}`)}
           </label>
           <div className="relative">
             <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
@@ -290,7 +345,7 @@ function LoginForm({ env, onSuccess }) {
               spellCheck={false}
               value={id}
               onChange={(e) => setId(e.target.value)}
-              placeholder={t('auth.id_placeholder')}
+              placeholder={t(`auth.id_placeholder_${role}`)}
               aria-invalid={fieldErr('id') || undefined}
               className={cx(inputBase, fieldErr('id') ? 'ring-rose-500/60 focus-visible:ring-rose-400' : 'ring-line-strong focus-visible:ring-lime-400')}
             />
@@ -299,7 +354,7 @@ function LoginForm({ env, onSuccess }) {
 
         <div>
           <label htmlFor={`${uid}-pw`} className="mb-1.5 block text-xs font-medium text-ink-2">
-            {t('auth.password_label')}
+            {t(`auth.password_label_${role}`)}
           </label>
           <div className="relative">
             <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
@@ -328,32 +383,6 @@ function LoginForm({ env, onSuccess }) {
           </div>
         </div>
 
-        <fieldset>
-          <legend className="mb-1.5 text-xs font-medium text-ink-2">{t('auth.role_label')}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {ROLES.map((r) => {
-              const Icon = ROLE_ICON[r];
-              const active = role === r;
-              return (
-                <label
-                  key={r}
-                  className={cx(
-                    'relative flex min-w-0 cursor-pointer gap-2.5 rounded-lg p-2.5 ring-1 transition-[background-color,box-shadow] duration-180 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-lime-400',
-                    active ? 'bg-steel-2 ring-line-bright shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'bg-field ring-line hover:bg-panel-2',
-                  )}
-                >
-                  <input type="radio" name="role" value={r} checked={active} onChange={() => setRole(r)} className="sr-only" />
-                  <Icon className={cx('mt-0.5 size-4 shrink-0', active ? 'text-lime-300' : 'text-ink-4')} aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block text-[12.5px] leading-tight font-semibold text-ink">{t(`auth.role_${r}`)}</span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">{t(`auth.role_${r}_hint`)}</span>
-                  </span>
-                  {active && <BadgeCheck className="absolute top-2 right-2 size-3.5 text-lime-400" aria-hidden="true" />}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
 
         <button
           type="submit"
@@ -361,7 +390,7 @@ function LoginForm({ env, onSuccess }) {
           className="group inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-lime-400 text-sm font-semibold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.2)] transition-colors duration-180 hover:bg-lime-300 disabled:cursor-wait disabled:opacity-70"
         >
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <UserCog className="size-4" aria-hidden="true" />}
-          {busy ? t('auth.submitting') : t('auth.submit')}
+          {busy ? t('auth.submitting') : t(`auth.submit_${role}`)}
           {!busy && <ArrowRight className="size-4 transition-transform duration-180 group-hover:translate-x-0.5" aria-hidden="true" />}
         </button>
       </form>
@@ -372,28 +401,51 @@ function LoginForm({ env, onSuccess }) {
           <span className="flex-1">{t('auth.help_title')}</span>
           <span className="font-mono text-[10px] text-ink-4 transition-transform duration-180 group-open:rotate-90">›</span>
         </summary>
-        <div className="space-y-2 border-t border-line-soft px-3 py-3 leading-relaxed">
-          {env.fallback ? (
-            <>
-              <p>{t('auth.help_fallback')}</p>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md bg-field px-3 py-2 font-mono text-[11.5px] ring-1 ring-line">
-                <dt className="text-ink-4">{t('auth.help_email')}</dt>
-                <dd className="truncate text-ink select-all">{env.fallback.email}</dd>
-                <dt className="text-ink-4">{t('auth.help_password')}</dt>
-                <dd className="truncate text-ink select-all">{env.fallback.password}</dd>
-              </dl>
-            </>
-          ) : (
-            <p>{t('auth.help_env')}</p>
+        <div className="space-y-2.5 border-t border-line-soft px-3 py-3 leading-relaxed">
+          <p>{t('auth.help_intro')}</p>
+          {env.conflict && (
+            <p role="note" className="flex gap-2 rounded-md bg-amber-500/10 px-2.5 py-2 text-amber-200 ring-1 ring-amber-500/30">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+              <span>{t('auth.help_conflict')}</span>
+            </p>
           )}
-          <p>
-            {t('auth.help_configure')}{' '}
-            <code className="rounded bg-field px-1 font-mono text-[11px] text-ink-2 ring-1 ring-line">VITE_ADMIN_EMAIL</code>{' '}
-            <code className="rounded bg-field px-1 font-mono text-[11px] text-ink-2 ring-1 ring-line">VITE_ADMIN_PASSWORD</code>
-          </p>
+          {ROLES.map((r) => (
+            <HelpAccount key={r} role={r} info={env.accounts[r]} active={r === role} />
+          ))}
           <p className="text-ink-4">{t('auth.help_note')}</p>
         </div>
       </details>
     </div>
+  );
+}
+
+/** Satu blok kredensial di panel bantuan login (demo lokal atau diatur lewat env). */
+function HelpAccount({ role, info, active }) {
+  const { t } = useI18n();
+  const Icon = ROLE_ICON[role];
+  return (
+    <section aria-label={t(`auth.role_${role}`)} className={cx('rounded-md bg-field px-3 py-2 ring-1 transition-colors duration-180', active ? 'ring-line-bright' : 'ring-line')}>
+      <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+        <Icon className={cx('size-3.5', active ? 'text-lime-300' : 'text-ink-4')} aria-hidden="true" />
+        {t(`auth.role_${role}`)}
+        <span className="ml-auto font-mono text-[9.5px] font-medium tracking-wider text-ink-4 uppercase">{t(`auth.help_source_${info.source}`)}</span>
+      </h3>
+      {info.disabled ? (
+        <p className="mt-1 text-amber-200">{t('auth.help_disabled')}</p>
+      ) : info.fallback ? (
+        <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-[11.5px]">
+          <dt className="text-ink-4">{t('auth.help_email')}</dt>
+          <dd className="truncate text-ink select-all">{info.fallback.email}</dd>
+          <dt className="text-ink-4">{t('auth.help_password')}</dt>
+          <dd className="truncate text-ink select-all">{info.fallback.password}</dd>
+        </dl>
+      ) : (
+        <p className="mt-1">{t(`auth.help_env_${role}`)}</p>
+      )}
+      <p className="mt-1.5 flex flex-wrap gap-1">
+        <code className="rounded bg-panel px-1 font-mono text-[10.5px] text-ink-2 ring-1 ring-line">{info.envKeys.email}</code>
+        <code className="rounded bg-panel px-1 font-mono text-[10.5px] text-ink-2 ring-1 ring-line">{info.envKeys.password}</code>
+      </p>
+    </section>
   );
 }

@@ -8,6 +8,7 @@ import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LAN
 import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS, SAMPLE_TRENDS } from '../src/services/insightDefs.js';
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
 import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
+import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
@@ -106,12 +107,19 @@ const dyn = {
     .concat(['EMPTY', 'SPARSE', 'DENSE', 'NOISY'].map((k) => `fb_issue_${k}`))
     .concat(['fb_sample_poster', 'fb_sample_paper', 'fb_sample_small', 'tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
   // Gerbang login admin (src/services/authService.js, src/components/auth/AdminLoginGate.jsx)
-  auth: ROLES.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`])
+  // Peran sesi admin/team: tab login, label form per akun, badge sidebar.
+  auth: ROLES.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`, `account_${r}`, `badge_${r}`, `badge_role_${r}`, `badge_short_${r}`, `form_lead_${r}`, `id_label_${r}`, `id_placeholder_${r}`, `password_label_${r}`, `submit_${r}`, `help_env_${r}`])
+    .concat(['ENV', 'FALLBACK'].map((s) => `help_source_${s}`))
+    .concat(['env_source_MIXED'])
     .concat(AUTH_ERRORS.map((c) => `err_${c}`))
     .concat(['production', 'coverage', 'distribution', 'readiness'].flatMap((f) => [`flow_${f}`, `flow_${f}_hint`]))
     .concat(['DEVELOPMENT', 'PRODUCTION'].map((m) => `env_mode_${m}`))
     .concat(['ENV', 'FALLBACK'].map((s) => `env_source_${s}`))
     .concat(['password_show', 'password_hide']),
+  // Pembatasan akses peran (src/services/accessPolicy.js, src/components/auth/AdminAccessRequired.jsx)
+  access: ADMIN_ACTIONS.map((a) => `action_${a}`)
+    .concat(['production', 'qc', 'coverage', 'readiness'].map((k) => `team_can_${k}`))
+    .concat(['ledger', 'core', 'data'].map((k) => `team_cannot_${k}`)),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
