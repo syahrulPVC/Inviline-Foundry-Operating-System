@@ -36,8 +36,13 @@ yang cocok, bukan dipilih bebas:
 - Email admin & tim wajib berbeda — bila sama, akun tim dinonaktifkan (tidak bisa masuk dengan hak admin).
 - **Lokal:** salin `.env.example` ke `.env.local`, isi, lalu jalankan ulang `npm run dev`.
 - **Vercel:** Project → Settings → Environment Variables, isi variabelnya, lalu redeploy.
-- Kredensial fallback adalah kredensial lokal publik (ditampilkan juga di panel *Bantuan login*);
-  akun yang pasangan variabelnya terisi tidak lagi menampilkan kredensial apa pun.
+- Kredensial (env maupun fallback lokal) **tidak pernah** ditampilkan di layar login, panel bantuan,
+  maupun pesan error. Fallback lokal hanya untuk pengembangan — isi variabel env di deployment.
+- Panel **Bantuan login · Hubungi admin** memandu pengguna menghubungi admin (permintaan akses,
+  kendala login, buat/perbarui akun tim) dan menyiapkan pesan permintaan tanpa password.
+  Kontak opsional: `VITE_ADMIN_CONTACT_NAME`, `VITE_ADMIN_CONTACT_EMAIL` (tombol `mailto:`),
+  `VITE_ADMIN_CONTACT_URL` (tautan https kanal internal). Kosong → teks default netral.
+  Email kontak yang sama dengan email login akun mana pun diabaikan.
 
 **Hak akses** (`src/services/accessPolicy.js`):
 
