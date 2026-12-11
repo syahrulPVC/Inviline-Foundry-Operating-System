@@ -16,15 +16,18 @@ import {
   FileType2,
   CornerDownLeft,
   ChevronDown,
+  LogOut,
 } from 'lucide-react';
 import storage from '../../services/storageService.js';
 import { useI18n } from '../../i18n/index.jsx';
 import { useEntity } from '../../hooks/useStore.js';
 import { useBackupActions } from '../../hooks/useBackupActions.js';
+import { useSession } from '../../hooks/useAuth.js';
+import { logout } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { NAV_PINNED, NAV_BOARDS, NAV_ITEMS } from './navConfig.js';
 
-const APP_VERSION = 'v0.3';
+export const APP_VERSION = 'v0.3';
 const MAX_FONT_RESULTS = 6;
 
 /** Tutup popover saat klik di luar / Esc. */
@@ -75,6 +78,8 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const notes = useEntity('handover_notes');
   const openAlerts = notes.filter((n) => n.type === 'QC_ALERT' && !n.resolved).length;
   const backup = useBackupActions();
+  const session = useSession();
+  const initials = (session?.email ?? 'IF').replace(/@.*/, '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'IF';
 
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -393,13 +398,19 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
       </nav>
 
       {/* ---- Profil & aksi bawah */}
-      <div className={cx('relative border-t border-line p-2', rail ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1')} ref={menuRef}>
+      <div className={cx('relative border-t border-line p-2', rail ? 'flex flex-col items-center gap-1' : 'flex flex-wrap items-center gap-1')} ref={menuRef}>
         {!rail && (
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1">
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-steel font-mono text-[10px] font-semibold text-ink ring-1 ring-line-strong">IF</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1" title={session ? `${session.email} · ${t(`auth.role_${session.role}`)}` : undefined}>
+            <span className="relative grid size-7 shrink-0 place-items-center rounded-md bg-steel font-mono text-[10px] font-semibold text-ink ring-1 ring-line-strong">
+              {initials}
+              <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-lime-400 ring-2 ring-forge" aria-hidden="true" />
+            </span>
             <span className="min-w-0">
-              <span className="block truncate text-xs font-medium text-ink">Inviline Foundry</span>
-              <span className="block truncate font-mono text-[10px] text-ink-4">{t('sidebar.profile_sub', { count: fonts.length })}</span>
+              <span className="block truncate text-xs font-medium text-ink">{session?.email ?? 'Inviline Foundry'}</span>
+              <span className="block truncate font-mono text-[10px] text-ink-4">
+                <span className="sr-only">{t('auth.session_role')}: </span>
+                {session ? t(`auth.role_short_${session.role}`) : t('sidebar.profile_sub', { count: fonts.length })}
+              </span>
             </span>
           </div>
         )}
@@ -437,6 +448,22 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             <MenuItem icon={RotateCcw} danger onClick={menuAction(backup.reset)}>{t('backup.reset')}</MenuItem>
           </div>
         )}
+        <button
+          onClick={() => {
+            setMenuOpen(false);
+            onClose?.();
+            logout();
+          }}
+          title={t('auth.logout_hint')}
+          aria-label={t('auth.logout')}
+          className={cx(
+            'flex cursor-pointer items-center gap-1.5 rounded-md text-ink-3 ring-1 ring-line transition-colors duration-180 hover:bg-rose-500/10 hover:text-rose-300 hover:ring-rose-500/30',
+            rail ? 'p-1.5' : 'h-7 basis-full justify-center px-2 text-[11.5px] font-medium',
+          )}
+        >
+          <LogOut className="size-3.5" aria-hidden="true" />
+          {!rail && <span>{t('auth.logout')}</span>}
+        </button>
         <input {...backup.inputProps} />
       </div>
     </div>

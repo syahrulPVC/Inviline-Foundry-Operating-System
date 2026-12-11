@@ -6,6 +6,7 @@ import { ToastProvider } from './components/Toaster.jsx';
 import { I18nProvider, useI18n } from './i18n/index.jsx';
 import { cx } from './components/ui.jsx';
 import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
+import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
 import ControlRoom from './modules/ControlRoom.jsx';
 import FontCatalog from './modules/FontCatalog.jsx';
 import TrackingLog from './modules/TrackingLog.jsx';
@@ -177,7 +178,10 @@ export default function App() {
   return (
     <I18nProvider>
       <ToastProvider>
-        <Shell />
+        {/* Tanpa sesi login aktif, semua rute dialihkan ke layar Cover & Login Admin. */}
+        <AdminLoginGate>
+          <Shell />
+        </AdminLoginGate>
       </ToastProvider>
     </I18nProvider>
   );

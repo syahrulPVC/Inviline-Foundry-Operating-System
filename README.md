@@ -19,6 +19,28 @@ npm run preview    # sajikan dist/ di http://localhost:4173
 npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
 ```
 
+## Login admin
+
+Tanpa sesi aktif, aplikasi menampilkan layar **Cover & Login Admin** dan semua rute internal
+(`#/catalog`, `#/system`, …) dialihkan ke `#/login`; rute yang dibuka langsung dipulihkan setelah login.
+
+| Variabel | Fungsi | Fallback (bila kosong) |
+| --- | --- | --- |
+| `VITE_ADMIN_EMAIL` | Email admin (username = bagian sebelum `@`, tidak peka huruf besar) | `admin@inviline.local` |
+| `VITE_ADMIN_PASSWORD` | Password / passcode admin | `inviline-foundry` |
+
+- **Lokal:** salin `.env.example` ke `.env.local`, isi, lalu jalankan ulang `npm run dev`.
+- **Vercel:** Project → Settings → Environment Variables, isi kedua variabel, lalu redeploy.
+- Kredensial fallback adalah kredensial demo publik (ditampilkan juga di panel *Bantuan login*);
+  begitu kedua variabel diisi, panel bantuan tidak lagi menampilkan kredensial apa pun.
+- Peran sesi (*Admin / Creative Director* atau *Production / QC Member*) dipilih saat login untuk
+  simulasi sudut pandang tim; kredensialnya sama.
+- Sesi disimpan di `localStorage` key `inviline.auth.session` oleh `src/services/authService.js` —
+  terpisah dari data `inviline.v1.*`, tidak ikut backup JSON, dan bertahan saat reload sampai
+  tombol **Keluar / Log out** di bagian bawah sidebar ditekan. 5 kali gagal → dikunci 30 detik.
+- Ini gerbang sisi klien untuk Fase 1: variabel `VITE_*` ikut ter-bundle ke JavaScript, jadi
+  bukan pengganti autentikasi server saat data pindah ke backend tim.
+
 ## Fitur utama
 
 - **Bahasa ID / EN** — tombol di sidebar; mengganti seluruh label, navigasi, status, pesan X-Ray
@@ -95,6 +117,7 @@ src/
     readinessService.js    Skor & langkah kesiapan rilis lintas modul (hanya baca)
     workspaceService.js    Ekspor/impor paket JSON data modul (validasi + gabung tanpa duplikat)
     foundryDefs.js         Konstanta murni readiness/lompat cepat/paket (dipakai check-i18n)
+    authService.js         Login admin (kredensial env + fallback), sesi localStorage terpisah, logout
   workers/
     fontXrayWorker.js      X-Ray deterministik (opentype.js + woff2 decompress); Web Worker & modul Node
   i18n/
@@ -104,8 +127,10 @@ src/
     techFacts.js           Fakta teknis marketing dari ringkasan X-Ray
     schedule.js            Status jadwal vs QC + event kalender
   hooks/useStore.js        useEntity(), useStyleRuntime()
+  hooks/useAuth.js         useSession()
   components/
     ui.jsx, Toaster.jsx, Dialog.jsx, CategorySelect.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
+    auth/                  AdminLoginGate (layar Cover & Login Admin + pengalihan rute)
     catalog/               AddFontDialog, DeleteFontDialog
     inspector/             FontInspector, DetailsPanel, StylesPanel, SpecimenPanel, WaterfallPanel,
                            MetricsPanel, GlyphAuditPanel, SchedulePanel
