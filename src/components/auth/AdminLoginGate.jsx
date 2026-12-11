@@ -419,7 +419,7 @@ function LoginForm({ env, onSuccess }) {
   );
 }
 
-/** Satu blok kredensial di panel bantuan login (demo lokal atau diatur lewat env). */
+/** Satu blok kredensial di panel bantuan login (lokal atau diatur lewat env). */
 function HelpAccount({ role, info, active }) {
   const { t } = useI18n();
   const Icon = ROLE_ICON[role];

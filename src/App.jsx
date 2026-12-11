@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 import storage from './services/storageService.js';
-import { seedData } from './data/seedFonts.js';
 import { ToastProvider } from './components/Toaster.jsx';
 import { I18nProvider, useI18n } from './i18n/index.jsx';
 import { cx } from './components/ui.jsx';
@@ -29,9 +28,10 @@ const TrendRadar = lazy(() => import('./modules/TrendRadar.jsx'));
 // Foundry Readiness & Command Overview (lintas modul) juga dimuat saat dibuka.
 const ReadinessOverview = lazy(() => import('./modules/ReadinessOverview.jsx'));
 
-// Data lokal lama (skema v1) dinaikkan dulu, baru seed bila masih kosong.
+// Data lokal lama (skema v1) dinaikkan dulu. Tidak ada data contoh/seed:
+// workspace baru selalu dimulai kosong (0 font, 0 alert, 0 tren, 0 ledger).
 storage.migrateIfNeeded();
-storage.seedIfEmpty(seedData);
+storage.initIfNeeded();
 
 const MODULES = [
   { id: 'control', Component: ControlRoom },

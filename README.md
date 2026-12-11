@@ -36,7 +36,7 @@ yang cocok, bukan dipilih bebas:
 - Email admin & tim wajib berbeda — bila sama, akun tim dinonaktifkan (tidak bisa masuk dengan hak admin).
 - **Lokal:** salin `.env.example` ke `.env.local`, isi, lalu jalankan ulang `npm run dev`.
 - **Vercel:** Project → Settings → Environment Variables, isi variabelnya, lalu redeploy.
-- Kredensial fallback adalah kredensial demo publik (ditampilkan juga di panel *Bantuan login*);
+- Kredensial fallback adalah kredensial lokal publik (ditampilkan juga di panel *Bantuan login*);
   akun yang pasangan variabelnya terisi tidak lagi menampilkan kredensial apa pun.
 
 **Hak akses** (`src/services/accessPolicy.js`):
@@ -125,7 +125,6 @@ src/
     styleStandards.json    Nama weight/width, kata kunci slope & dekorasi, style preset
     categories.js          Kategori preset/kustom: normalisasi, label i18n, tebakan dari nama
     channelPresets.js      Preset kanal marketplace & showcase + status kanal
-    seedFonts.js           7 font contoh INV-001…INV-007 + style, jadwal, kanal, rilis & catatan
   services/
     storageService.js      CRUD seragam + subscribe + Export/Import backup JSON (adapter localStorage)
     fontBinaryStore.js     File font asli di IndexedDB (siap diganti object storage)
@@ -164,6 +163,11 @@ scripts/check-i18n.mjs     Verifikasi kelengkapan kamus
 `handover_notes`, `jobs` — semua record berbentuk `{ id, created_at, updated_at, ...fields }`
 (lihat `src/data/schema.js`). Backup JSON (`sidebar → Export backup JSON`) memuat semua entitas
 dan bisa di-import kembali. File biner font tidak ikut backup JSON — unggah ulang bila pindah mesin.
+
+**Mulai dari kondisi bersih.** Tidak ada data contoh/seed: workspace baru selalu terbuka dengan
+`0 font`, `0 alert`, `0 tren`, `0 ledger`. Tombol *Reset workspace* (khusus Admin) mengosongkan
+seluruh data lokal & file font tersimpan tanpa mengisi ulang data contoh. Workspace lama yang
+pernah terisi data contoh tidak dihapus otomatis — gunakan *Reset workspace* untuk mengosongkannya.
 
 **Skema v2.** `fonts` kini memuat `styles[]` (nama, weight, width, italic, tag, file, hasil `detected`,
 `source` AUTO/MANUAL), `schedule { target_launch_date, qc_pass_date, update_date }`, dan `channels[]`

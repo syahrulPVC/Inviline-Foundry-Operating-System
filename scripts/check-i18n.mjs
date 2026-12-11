@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { messages } from '../src/i18n/messages.js';
 import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
 import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LANGUAGE_EFFECTIVE, READINESS, PRIORITY_LEVELS } from '../src/services/coverageDefs.js';
-import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS, SAMPLE_TRENDS } from '../src/services/insightDefs.js';
+import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS } from '../src/services/insightDefs.js';
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
 import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
 import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
@@ -85,8 +85,7 @@ const dyn = {
     .concat(TREND_PRIORITY.map((s) => `prio_${s}`))
     .concat(TREND_COVERAGE.flatMap((s) => [`cov_${s}`, `advice_${s}`]))
     .concat(TREND_ERRORS.map((s) => `err_${s}`))
-    .concat(['opportunity', 'priority', 'momentum', 'name', 'updated'].map((s) => `sort_${s}`))
-    .concat(SAMPLE_TRENDS.flatMap((s) => [`sample_${s.id}_name`, `sample_${s.id}_note`])),
+    .concat(['opportunity', 'priority', 'momentum', 'name', 'updated'].map((s) => `sort_${s}`)),
   // Foundry Readiness & Command Overview (src/services/readinessService.js)
   readiness: READINESS_STATUS.flatMap((s) => [`status_${s}`, `status_${s}_hint`])
     .concat(SIGNAL_IDS.flatMap((s) => [`signal_${s}`, `signal_${s}_hint`]))

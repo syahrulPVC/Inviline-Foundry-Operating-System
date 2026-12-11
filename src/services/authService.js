@@ -4,8 +4,8 @@
  *
  * - Admin: `VITE_ADMIN_EMAIL` & `VITE_ADMIN_PASSWORD`. Tim: `VITE_TEAM_EMAIL` & `VITE_TEAM_PASSWORD`
  *   (file `.env.local` atau Environment Variables di Vercel). Tiap akun memakai kredensial
- *   demo lokal (FALLBACK_ACCOUNTS) bila pasangan variabelnya tidak diisi lengkap — kredensial
- *   demo ditampilkan terbuka di panel bantuan login & README, jadi bukan rahasia.
+ *   lokal (FALLBACK_ACCOUNTS) bila pasangan variabelnya tidak diisi lengkap — kredensial
+ *   lokal ditampilkan terbuka di panel bantuan login & README, jadi bukan rahasia.
  * - Peran sesi TIDAK dipilih bebas: peran ditentukan oleh akun yang cocok. Form login memilih
  *   jenis akun (tab Khusus Admin / Khusus Tim) dan kredensial dicocokkan HANYA dengan akun itu.
  * - Kredensial admin & tim wajib berbeda. Bila email keduanya sama (salah konfigurasi env),
@@ -25,7 +25,7 @@ export const ROLES = ['admin', 'team'];
 /** Kode error login → kunci i18n `auth.err_<CODE>`. */
 export const AUTH_ERRORS = ['ID_REQUIRED', 'PASSWORD_REQUIRED', 'ROLE_REQUIRED', 'INVALID_CREDENTIALS', 'WRONG_ACCOUNT', 'ACCOUNT_DISABLED', 'LOCKED'];
 
-/** Kredensial demo lokal per peran — aman dipublikasikan, dipakai hanya bila env tidak diisi. */
+/** Kredensial lokal per peran — aman dipublikasikan, dipakai hanya bila env tidak diisi. */
 export const FALLBACK_ACCOUNTS = Object.freeze({
   admin: Object.freeze({ email: 'admin@inviline.local', password: 'inviline-foundry' }),
   team: Object.freeze({ email: 'team@inviline.local', password: 'inviline-team' }),

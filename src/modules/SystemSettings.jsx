@@ -86,10 +86,10 @@ function BackupPanel() {
             <dt className="font-mono text-xs text-ink-3">schema_version</dt>
             <dd className="font-mono text-ink">{SCHEMA_VERSION}</dd>
           </div>
-          {meta?.seeded_at && (
+          {(meta?.initialized_at || meta?.seeded_at) && (
             <div className="flex items-center justify-between py-1.5">
-              <dt className="font-mono text-xs text-ink-3">seeded_at</dt>
-              <dd className="font-mono text-xs text-ink-2">{fmtDateTime(meta.seeded_at)}</dd>
+              <dt className="font-mono text-xs text-ink-3">initialized_at</dt>
+              <dd className="font-mono text-xs text-ink-2">{fmtDateTime(meta.initialized_at || meta.seeded_at)}</dd>
             </div>
           )}
         </dl>

@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import storage from '../services/storageService.js';
 import { fontBinaryStore } from '../services/fontBinaryStore.js';
 import { clearRuntime } from '../services/fontRuntime.js';
-import { seedData } from '../data/seedFonts.js';
 import { useToast } from '../components/Toaster.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { getSession } from '../services/authService.js';
@@ -47,7 +46,8 @@ export function useBackupActions() {
     storage.resetAll();
     await fontBinaryStore.clear();
     clearRuntime();
-    storage.seedIfEmpty(seedData);
+    // Kembali ke workspace kosong — tanpa auto-reseed data contoh.
+    storage.initIfNeeded();
     toast(t('backup.reset_done'), 'info');
   }
 

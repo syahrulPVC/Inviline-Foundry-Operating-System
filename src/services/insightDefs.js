@@ -32,12 +32,3 @@ export const TREND_PRIORITY = ['HIGH', 'MEDIUM', 'LOW'];
 /** Kecocokan katalog: sudah terwakili (rilis/siap), baru di pipeline, atau belum ada. */
 export const TREND_COVERAGE = ['COVERED', 'PIPELINE', 'GAP'];
 export const TREND_ERRORS = ['TREND_INVALID', 'IMPORT_JSON', 'IMPORT_KIND', 'IMPORT_VERSION', 'IMPORT_SIZE', 'IMPORT_EMPTY'];
-/** Contoh tren (nama & catatan diambil dari kamus `trends.sample_<id>_*`). */
-export const SAMPLE_TRENDS = [
-  { id: 'y2k', kind: 'STYLE', momentum: 'RISING', priority: 'HIGH', keywords: ['retro', 'y2k', 'chrome', 'bold', 'poster'], categories: ['Display'] },
-  { id: 'ramadan', kind: 'SEASONAL', momentum: 'RISING', priority: 'HIGH', keywords: ['ramadan', 'eid', 'islamic', 'arabic', 'greeting'], categories: ['Script', 'Decorative'] },
-  { id: 'wedding', kind: 'USECASE', momentum: 'STEADY', priority: 'MEDIUM', keywords: ['wedding', 'elegant', 'invitation', 'romantic', 'signature'], categories: ['Script'] },
-  { id: 'gaming', kind: 'COMMERCIAL', momentum: 'RISING', priority: 'MEDIUM', keywords: ['gaming', 'esports', 'glitch', 'thumbnail', 'futuristic'], categories: ['Display'] },
-  { id: 'grunge', kind: 'STYLE', momentum: 'COOLING', priority: 'LOW', keywords: ['distressed', 'grunge', 'texture', 'raw'], categories: ['Grunge'] },
-  { id: 'ui_mono', kind: 'COMMERCIAL', momentum: 'STEADY', priority: 'MEDIUM', keywords: ['ui', 'code', 'developer', 'dashboard', 'tech'], categories: ['Monospace', 'Sans'] },
-];
