@@ -7,6 +7,7 @@ import { normalizeCategory, DEFAULT_CATEGORY } from '../data/categories.js';
  */
 import storage, { newId, nextTrackingCode } from './storageService.js';
 import { fontBinaryStore } from './fontBinaryStore.js';
+import { removeFontBinaries } from '../lib/foundryStorage.js';
 import { dropRuntime } from './fontRuntime.js';
 import { normalizeFont } from '../data/migrations.js';
 import { makeChannel, presetChannels } from '../data/channelPresets.js';
@@ -113,6 +114,8 @@ export async function deleteFont(id) {
     }
   }
   storage.remove('fonts', id);
+  // File cloud ikut dihapus hanya untuk admin; untuk tim tetap diarsipkan di bucket.
+  removeFontBinaries(id);
 }
 
 // ---------------------------------------------------------------------------
@@ -215,6 +218,7 @@ export async function removeStyle(fontId, styleId) {
   if (style?.binary_key) {
     await fontBinaryStore.remove(style.binary_key);
     dropRuntime(style.binary_key);
+    removeFontBinaries(fontId, styleId);
   }
   return writeStyles(
     fontId,

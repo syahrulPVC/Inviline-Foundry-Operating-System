@@ -6,6 +6,8 @@ import { useToast } from '../components/Toaster.jsx';
 import { PageHeader, Card, Empty, StageBadge, Stat, Button, cx } from '../components/ui.jsx';
 import { ProgressBar, FontPicker, BundleStateBadge } from '../components/release/shared.jsx';
 import { useFocusFont, rememberFocus } from './ListingVault.jsx';
+import { AssetFilesCard } from '../components/storage/StorageSync.jsx';
+import { releaseFolder } from '../lib/foundryStorage.js';
 import {
   CHECKLIST_GROUPS,
   BUNDLE_STATES,
@@ -312,6 +314,9 @@ function BundleDetail({ row, releases, notes, navigate }) {
             </Button>
           </div>
         </Card>
+
+        {/* File paket rilis & spesimen: Supabase Storage (releases/<fontId>/…) atau IndexedDB lokal. */}
+        <AssetFilesCard folder={releaseFolder(font.id)} title={t('storage.files_title', { name: font.name })} />
       </div>
     </div>
   );

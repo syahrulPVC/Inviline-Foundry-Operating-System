@@ -8,6 +8,7 @@ import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
 import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
 import AdminAccessRequired from './components/auth/AdminAccessRequired.jsx';
 import { useAccess } from './hooks/useAuth.js';
+import { startAutoSync } from './lib/foundryStorage.js';
 import ControlRoom from './modules/ControlRoom.jsx';
 import FontCatalog from './modules/FontCatalog.jsx';
 import TrackingLog from './modules/TrackingLog.jsx';
@@ -84,6 +85,9 @@ function Shell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const findRef = useRef(null);
   const collapsed = isDesktop && rail;
+
+  // Auto-sync snapshot ke Supabase Storage (bila diaktifkan admin & Supabase dikonfigurasi).
+  useEffect(() => startAutoSync(), []);
 
   useEffect(() => {
     const onHash = () => setRoute(readHash());
