@@ -7,6 +7,7 @@ import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
 import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LANGUAGE_EFFECTIVE, READINESS, PRIORITY_LEVELS } from '../src/services/coverageDefs.js';
 import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS, SAMPLE_TRENDS } from '../src/services/insightDefs.js';
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
+import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
@@ -104,6 +105,13 @@ const dyn = {
     .concat(['known', 'free', 'hproj', 'aspect', 'vproj', 'stroke', 'contour', 'crossings', 'density', 'charAspect'].map((k) => `sig_${k}`))
     .concat(['EMPTY', 'SPARSE', 'DENSE', 'NOISY'].map((k) => `fb_issue_${k}`))
     .concat(['fb_sample_poster', 'fb_sample_paper', 'fb_sample_small', 'tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
+  // Gerbang login admin (src/services/authService.js, src/components/auth/AdminLoginGate.jsx)
+  auth: ROLES.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`])
+    .concat(AUTH_ERRORS.map((c) => `err_${c}`))
+    .concat(['production', 'coverage', 'distribution', 'readiness'].flatMap((f) => [`flow_${f}`, `flow_${f}_hint`]))
+    .concat(['DEVELOPMENT', 'PRODUCTION'].map((m) => `env_mode_${m}`))
+    .concat(['ENV', 'FALLBACK'].map((s) => `env_source_${s}`))
+    .concat(['password_show', 'password_hide']),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
