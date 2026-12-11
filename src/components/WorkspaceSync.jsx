@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { FileDown, FileUp, PackageOpen, AlertTriangle } from 'lucide-react';
+import { FileDown, FileUp, PackageOpen, AlertTriangle, LockKeyhole } from 'lucide-react';
+import { useAccess } from '../hooks/useAuth.js';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { useToast } from './Toaster.jsx';
@@ -20,6 +21,19 @@ import {
  * pratinjau: hitungan perubahan & duplikat per bagian, bagian bisa dipilih.
  */
 export function WorkspaceSyncButtons({ size = 'sm' }) {
+  const { t } = useI18n();
+  const access = useAccess();
+  // Export/import paket modul = aksi khusus admin; peran tim melihat tombol nonaktif bergembok.
+  if (!access.can('workspace_sync'))
+    return (
+      <Button size={size} variant="ghost" disabled title={t('access.action_locked', { action: t('access.action_workspace_sync') })}>
+        <LockKeyhole className="size-3.5" aria-hidden="true" /> {t('access.action_workspace_sync')} · {t('access.admin_only')}
+      </Button>
+    );
+  return <WorkspaceSyncControls size={size} />;
+}
+
+function WorkspaceSyncControls({ size }) {
   const { t } = useI18n();
   const toast = useToast();
   const fonts = useEntity('fonts');

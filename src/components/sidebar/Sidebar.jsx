@@ -17,12 +17,14 @@ import {
   CornerDownLeft,
   ChevronDown,
   LogOut,
+  LockKeyhole,
 } from 'lucide-react';
 import storage from '../../services/storageService.js';
 import { useI18n } from '../../i18n/index.jsx';
 import { useEntity } from '../../hooks/useStore.js';
 import { useBackupActions } from '../../hooks/useBackupActions.js';
-import { useSession } from '../../hooks/useAuth.js';
+import { useAccess, useSession } from '../../hooks/useAuth.js';
+import { RoleBadge } from '../auth/AdminAccessRequired.jsx';
 import { logout } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { NAV_PINNED, NAV_BOARDS, NAV_ITEMS } from './navConfig.js';
@@ -79,6 +81,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const openAlerts = notes.filter((n) => n.type === 'QC_ALERT' && !n.resolved).length;
   const backup = useBackupActions();
   const session = useSession();
+  const access = useAccess();
   const initials = (session?.email ?? 'IF').replace(/@.*/, '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'IF';
 
   const [query, setQuery] = useState('');
@@ -115,6 +118,13 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   };
 
   const label = (id) => t(`sidebar.item_${id}`);
+  // Item yang rutenya khusus admin untuk sesi aktif (peran `team`): tetap tampil dengan gembok,
+  // klik membuka layar Admin Access Required.
+  const isLocked = (item) => {
+    const [mod, , view = null] = item.to({ fontId: ctxFontId });
+    return !access.canRoute({ mod, view });
+  };
+  const lockIcon = <LockKeyhole className="size-3 shrink-0 text-amber-300/80" aria-hidden="true" />;
 
   // ---- Quick Find
   const term = query.trim().toLowerCase();
@@ -173,25 +183,27 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
     const active = item.active(route);
     const Icon = item.icon;
     const disabled = item.needsFont && !ctxFontId;
-    const badge = badgeFor(item);
+    const locked = isLocked(item);
+    const badge = locked ? lockIcon : badgeFor(item);
     return (
       <li key={item.id}>
         <button
           onClick={() => go(item)}
           aria-current={active ? 'page' : undefined}
-          title={rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
-          aria-label={rail ? label(item.id) : undefined}
+          title={locked ? t('access.locked_item', { item: label(item.id) }) : rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
+          aria-label={rail || locked ? (locked ? t('access.locked_item', { item: label(item.id) }) : label(item.id)) : undefined}
           className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? cx(itemActive, barPos) : itemIdle, disabled && 'opacity-60')}
         >
           <Icon className={cx('size-4 shrink-0', active ? 'text-chrome' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
           {!rail && (
             <>
-              <span className={cx('min-w-0 flex-1 truncate', item.sub && !active && 'text-ink-3')}>{label(item.id)}</span>
+              <span className={cx('min-w-0 flex-1 truncate', (item.sub || locked) && !active && 'text-ink-3')}>{label(item.id)}</span>
               {badge}
               {item.sub && <ChevronRight className={cx('size-3.5 shrink-0', active ? 'text-ink-3' : 'text-ink-4')} aria-hidden="true" />}
             </>
           )}
           {rail && item.badge === 'alerts' && openAlerts > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-rose-500" aria-hidden="true" />}
+          {rail && locked && <span className="absolute top-0.5 right-0.5">{lockIcon}</span>}
         </button>
       </li>
     );
@@ -336,6 +348,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
                             <span>{t(`sidebar.board_${r.item.board}_short`)}</span>
                           </span>
                         )}
+                        {r.kind === 'menu' && isLocked(r.item) && lockIcon}
                         {cursor === i && <CornerDownLeft className="size-3 shrink-0 text-ink-4" aria-hidden="true" />}
                       </button>
                     );
@@ -399,6 +412,11 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
 
       {/* ---- Profil & aksi bawah */}
       <div className={cx('relative border-t border-line p-2', rail ? 'flex flex-col items-center gap-1' : 'flex flex-wrap items-center gap-1')} ref={menuRef}>
+        {rail && session && (
+          <span title={`${session.email} · ${t(`auth.role_${session.role}`)}`}>
+            <RoleBadge role={session.role} compact />
+          </span>
+        )}
         {!rail && (
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1" title={session ? `${session.email} · ${t(`auth.role_${session.role}`)}` : undefined}>
             <span className="relative grid size-7 shrink-0 place-items-center rounded-md bg-steel font-mono text-[10px] font-semibold text-ink ring-1 ring-line-strong">
@@ -407,10 +425,14 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             </span>
             <span className="min-w-0">
               <span className="block truncate text-xs font-medium text-ink">{session?.email ?? 'Inviline Foundry'}</span>
-              <span className="block truncate font-mono text-[10px] text-ink-4">
-                <span className="sr-only">{t('auth.session_role')}: </span>
-                {session ? t(`auth.role_short_${session.role}`) : t('sidebar.profile_sub', { count: fonts.length })}
-              </span>
+              {session ? (
+                <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                  <RoleBadge role={session.role} />
+                  <span className="truncate font-mono text-[10px] text-ink-4">{t(`auth.role_short_${session.role}`)}</span>
+                </span>
+              ) : (
+                <span className="block truncate font-mono text-[10px] text-ink-4">{t('sidebar.profile_sub', { count: fonts.length })}</span>
+              )}
             </span>
           </div>
         )}
@@ -441,11 +463,24 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         {menuOpen && (
           <div role="menu" className={cx('metal-panel absolute bottom-full z-50 mb-1 w-56 rounded-lg bg-panel p-1 ring-1 ring-line-strong', rail ? 'left-2' : 'right-2')}>
             <p className="px-2 pt-1.5 pb-1 font-mono text-[10px] tracking-[0.16em] text-ink-4 uppercase">{t('backup.section')}</p>
-            <MenuItem icon={Download} onClick={menuAction(backup.exportJson)}>{t('backup.export')}</MenuItem>
-            <MenuItem icon={Upload} onClick={menuAction(backup.pickImport)}>{t('backup.import')}</MenuItem>
-            <MenuItem icon={DatabaseBackup} onClick={menuAction(() => go(NAV_ITEMS.find((i) => i.id === 'backup')))}>{t('sidebar.item_backup')}</MenuItem>
-            <div className="my-1 border-t border-line-soft" />
-            <MenuItem icon={RotateCcw} danger onClick={menuAction(backup.reset)}>{t('backup.reset')}</MenuItem>
+            {access.can('data_backup') ? (
+              <>
+                <MenuItem icon={Download} onClick={menuAction(backup.exportJson)}>{t('backup.export')}</MenuItem>
+                <MenuItem icon={Upload} onClick={menuAction(backup.pickImport)}>{t('backup.import')}</MenuItem>
+                <MenuItem icon={DatabaseBackup} onClick={menuAction(() => go(NAV_ITEMS.find((i) => i.id === 'backup')))}>{t('sidebar.item_backup')}</MenuItem>
+              </>
+            ) : (
+              <p className="flex gap-2 px-2 py-1.5 text-[11.5px] leading-snug text-ink-3">
+                <LockKeyhole className="mt-0.5 size-3.5 shrink-0 text-amber-300/80" aria-hidden="true" />
+                {t('access.menu_locked')}
+              </p>
+            )}
+            {access.can('data_reset') && (
+              <>
+                <div className="my-1 border-t border-line-soft" />
+                <MenuItem icon={RotateCcw} danger onClick={menuAction(backup.reset)}>{t('backup.reset')}</MenuItem>
+              </>
+            )}
           </div>
         )}
         <button
@@ -455,14 +490,14 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             logout();
           }}
           title={t('auth.logout_hint')}
-          aria-label={t('auth.logout')}
+          aria-label={t('auth.logout_switch')}
           className={cx(
             'flex cursor-pointer items-center gap-1.5 rounded-md text-ink-3 ring-1 ring-line transition-colors duration-180 hover:bg-rose-500/10 hover:text-rose-300 hover:ring-rose-500/30',
             rail ? 'p-1.5' : 'h-7 basis-full justify-center px-2 text-[11.5px] font-medium',
           )}
         >
           <LogOut className="size-3.5" aria-hidden="true" />
-          {!rail && <span>{t('auth.logout')}</span>}
+          {!rail && <span>{t('auth.logout_switch')}</span>}
         </button>
         <input {...backup.inputProps} />
       </div>

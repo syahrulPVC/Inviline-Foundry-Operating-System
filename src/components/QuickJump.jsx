@@ -2,6 +2,7 @@ import { Rocket, Languages, PackageCheck, FileText, GitCompareArrows, Landmark }
 import { useI18n } from '../i18n/index.jsx';
 import storage from '../services/storageService.js';
 import { JUMP_IDS } from '../services/foundryDefs.js';
+import { useAccess } from '../hooks/useAuth.js';
 import { cx } from './ui.jsx';
 
 /**
@@ -27,8 +28,10 @@ export function jumpTo(navigate, mod, fontId, view = null) {
 
 export default function QuickJump({ font, navigate, exclude = [], compact = false, className }) {
   const { t } = useI18n();
+  const access = useAccess();
   if (!font) return null;
-  const targets = JUMP_TARGETS.filter((x) => !exclude.includes(x.id));
+  // Modul khusus admin (mis. Ledger) tidak ditawarkan untuk peran tim.
+  const targets = JUMP_TARGETS.filter((x) => !exclude.includes(x.id) && access.canRoute({ mod: x.id }));
   return (
     <div className={cx('flex flex-wrap items-center gap-1', className)} role="group" aria-label={t('jump.label', { name: font.name })}>
       {!compact && <span className="mr-1 font-mono text-[10px] font-semibold tracking-[0.12em] text-ink-4 uppercase">{t('jump.title')}</span>}

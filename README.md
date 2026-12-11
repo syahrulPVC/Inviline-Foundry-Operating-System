@@ -19,25 +19,44 @@ npm run preview    # sajikan dist/ di http://localhost:4173
 npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
 ```
 
-## Login admin
+## Login & peran akses (Admin vs Tim)
 
-Tanpa sesi aktif, aplikasi menampilkan layar **Cover & Login Admin** dan semua rute internal
+Tanpa sesi aktif, aplikasi menampilkan layar **Cover & Login** dan semua rute internal
 (`#/catalog`, `#/system`, …) dialihkan ke `#/login`; rute yang dibuka langsung dipulihkan setelah login.
+Form login punya dua jenis akun dengan **kredensial terpisah** — peran sesi ditentukan oleh akun
+yang cocok, bukan dipilih bebas:
 
-| Variabel | Fungsi | Fallback (bila kosong) |
+| Akun | Variabel | Fallback lokal (bila pasangan kosong) |
 | --- | --- | --- |
-| `VITE_ADMIN_EMAIL` | Email admin (username = bagian sebelum `@`, tidak peka huruf besar) | `admin@inviline.local` |
-| `VITE_ADMIN_PASSWORD` | Password / passcode admin | `inviline-foundry` |
+| **Khusus Admin** (`role: "admin"`) | `VITE_ADMIN_EMAIL`, `VITE_ADMIN_PASSWORD` | `admin@inviline.local` / `inviline-foundry` |
+| **Khusus Tim** (`role: "team"`) | `VITE_TEAM_EMAIL`, `VITE_TEAM_PASSWORD` | `team@inviline.local` / `inviline-team` |
 
+- Username = bagian sebelum `@` (tidak peka huruf besar). Kredensial dicocokkan **hanya** dengan
+  akun pada tab yang dipilih; bila kredensial ternyata milik akun lain, form menawarkan pindah tab.
+- Email admin & tim wajib berbeda — bila sama, akun tim dinonaktifkan (tidak bisa masuk dengan hak admin).
 - **Lokal:** salin `.env.example` ke `.env.local`, isi, lalu jalankan ulang `npm run dev`.
-- **Vercel:** Project → Settings → Environment Variables, isi kedua variabel, lalu redeploy.
+- **Vercel:** Project → Settings → Environment Variables, isi variabelnya, lalu redeploy.
 - Kredensial fallback adalah kredensial demo publik (ditampilkan juga di panel *Bantuan login*);
-  begitu kedua variabel diisi, panel bantuan tidak lagi menampilkan kredensial apa pun.
-- Peran sesi (*Admin / Creative Director* atau *Production / QC Member*) dipilih saat login untuk
-  simulasi sudut pandang tim; kredensialnya sama.
-- Sesi disimpan di `localStorage` key `inviline.auth.session` oleh `src/services/authService.js` —
-  terpisah dari data `inviline.v1.*`, tidak ikut backup JSON, dan bertahan saat reload sampai
-  tombol **Keluar / Log out** di bagian bawah sidebar ditekan. 5 kali gagal → dikunci 30 detik.
+  akun yang pasangan variabelnya terisi tidak lagi menampilkan kredensial apa pun.
+
+**Hak akses** (`src/services/accessPolicy.js`):
+
+| | Admin | Tim |
+| --- | --- | --- |
+| Ringkasan, Kesiapan Rilis, Katalog/Lab, Polisi Font, Catatan, Rilis, Cakupan Glyph, Checklist, Kanibalisasi, Jadwal, Kanal, Listing, Trend | ✅ | ✅ |
+| Sistem › Pengaturan bahasa & Pintasan (preferensi pribadi) | ✅ | ✅ |
+| **Ledger Lisensi & Royalti** (`#/ledger`) | ✅ | ⛔ |
+| **Sistem › Backup & Data** (`#/system`, `#/system/-/backup`) | ✅ | ⛔ |
+| Reset data, export/import backup JSON, export/import paket modul | ✅ | ⛔ |
+
+- Rute khusus admin yang dibuka akun Tim (sidebar, tautan, atau hash langsung) menampilkan layar
+  **Admin Access Required** dengan tombol kembali ke modul kerja tim atau *Keluar / Ganti Akun*.
+- Item sidebar khusus admin tampil bergembok; menu `…` dan tombol paket modul di Kesiapan Rilis
+  disembunyikan/dinonaktifkan untuk Tim, dan aksi data dicek ulang terhadap peran saat dipanggil.
+- Badge peran (`Admin` / `Tim`) dan tombol **Keluar / Ganti Akun** ada di bagian bawah sidebar.
+- Sesi (`{ email, role, signedInAt }`) disimpan di `localStorage` key `inviline.auth.session` oleh
+  `src/services/authService.js` — terpisah dari data `inviline.v1.*`, tidak ikut backup JSON, bertahan
+  saat reload, dan hanya sah bila email-nya masih milik akun peran tersebut. 5 kali gagal → dikunci 30 detik.
 - Ini gerbang sisi klien untuk Fase 1: variabel `VITE_*` ikut ter-bundle ke JavaScript, jadi
   bukan pengganti autentikasi server saat data pindah ke backend tim.
 
@@ -117,7 +136,8 @@ src/
     readinessService.js    Skor & langkah kesiapan rilis lintas modul (hanya baca)
     workspaceService.js    Ekspor/impor paket JSON data modul (validasi + gabung tanpa duplikat)
     foundryDefs.js         Konstanta murni readiness/lompat cepat/paket (dipakai check-i18n)
-    authService.js         Login admin (kredensial env + fallback), sesi localStorage terpisah, logout
+    authService.js         Login akun Admin & Tim terpisah (env + fallback), sesi localStorage, logout
+    accessPolicy.js        Hak akses per peran (rute & aksi khusus admin)
   workers/
     fontXrayWorker.js      X-Ray deterministik (opentype.js + woff2 decompress); Web Worker & modul Node
   i18n/
@@ -130,7 +150,7 @@ src/
   hooks/useAuth.js         useSession()
   components/
     ui.jsx, Toaster.jsx, Dialog.jsx, CategorySelect.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
-    auth/                  AdminLoginGate (layar Cover & Login Admin + pengalihan rute)
+    auth/                  AdminLoginGate (Cover & Login + pengalihan rute), AdminAccessRequired
     catalog/               AddFontDialog, DeleteFontDialog
     inspector/             FontInspector, DetailsPanel, StylesPanel, SpecimenPanel, WaterfallPanel,
                            MetricsPanel, GlyphAuditPanel, SchedulePanel
