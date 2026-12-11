@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Radar, Plus, Pencil, Trash2, FileDown, FileUp, Search, TrendingUp, TrendingDown, Minus, ExternalLink, Sparkles, X, Layers } from 'lucide-react';
+import { Radar, Plus, Pencil, Trash2, FileDown, FileUp, Search, TrendingUp, TrendingDown, Minus, ExternalLink, X, Layers } from 'lucide-react';
 import { useEntity, usePrefValue } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { useToast } from '../components/Toaster.jsx';
@@ -12,7 +12,6 @@ import {
   MOMENTUM,
   TREND_PRIORITY,
   TREND_COVERAGE,
-  SAMPLE_TRENDS,
   TREND_FILE_LIMIT,
   readTrends,
   saveTrend,
@@ -120,13 +119,6 @@ export default function TrendRadar({ navigate }) {
     toast(t('trends.export_done', { n: data.trends.length }), 'success');
   }
 
-  function loadSamples() {
-    for (const s of SAMPLE_TRENDS) {
-      saveTrend({ ...s, id: `trd_sample_${s.id}`, name: t(`trends.sample_${s.id}_name`), note: t(`trends.sample_${s.id}_note`) });
-    }
-    toast(t('trends.samples_done', { n: SAMPLE_TRENDS.length }), 'success');
-  }
-
   function remove(trend) {
     if (!window.confirm(t('trends.confirm_delete', { name: trend.name }))) return;
     removeTrend(trend.id);
@@ -165,9 +157,6 @@ export default function TrendRadar({ navigate }) {
           <Empty icon={Radar} title={t('trends.empty')}>
             <p>{t('trends.empty_hint')}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Button size="sm" onClick={loadSamples}>
-                <Sparkles className="size-3.5" aria-hidden="true" /> {t('trends.load_samples')}
-              </Button>
               <Button size="sm" variant="accent" onClick={() => setEdit({})}>
                 <Plus className="size-3.5" aria-hidden="true" /> {t('trends.add')}
               </Button>

@@ -128,7 +128,7 @@ export const storage = {
     save(entity, load(entity).filter((r) => r.id !== id));
   },
 
-  /** Ganti seluruh isi entitas (dipakai import & seed). */
+  /** Ganti seluruh isi entitas (dipakai import). */
   replaceAll(entity, rows) {
     assertEntity(entity);
     save(entity, rows);
@@ -140,7 +140,7 @@ export const storage = {
   },
 
   meta() {
-    return adapter.read(META_KEY) ?? { schema_version: SCHEMA_VERSION, seeded_at: null };
+    return adapter.read(META_KEY) ?? { schema_version: SCHEMA_VERSION, initialized_at: null };
   },
 
   /**
@@ -150,7 +150,8 @@ export const storage = {
   migrateIfNeeded() {
     const meta = this.meta();
     const from = meta.schema_version ?? 1;
-    if (!meta.seeded_at || from >= SCHEMA_VERSION) return from;
+    // `seeded_at` = penanda workspace lama (sebelum data contoh dihapus).
+    if (!(meta.initialized_at || meta.seeded_at) || from >= SCHEMA_VERSION) return from;
     const data = {};
     for (const entity of ENTITY_NAMES) data[entity] = load(entity);
     const migrated = migrateData(data, from);
@@ -159,14 +160,14 @@ export const storage = {
     return from;
   },
 
-  /** Isi data awal sekali saja (saat storage kosong). */
-  seedIfEmpty(seed) {
+  /**
+   * Tandai workspace sebagai terinisialisasi (sekali saja). TIDAK mengisi data
+   * apa pun — aplikasi production selalu dimulai dari kondisi bersih (0 data).
+   */
+  initIfNeeded() {
     const meta = this.meta();
-    if (meta.seeded_at) return false;
-    for (const entity of ENTITY_NAMES) {
-      if (seed[entity] && load(entity).length === 0) save(entity, seed[entity]);
-    }
-    adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, seeded_at: now() });
+    if (meta.initialized_at || meta.seeded_at) return false;
+    adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, initialized_at: now() });
     return true;
   },
 
@@ -256,7 +257,8 @@ export const storage = {
       summary[entity] = incoming.length;
     }
     if (parsed.prefs && typeof parsed.prefs === 'object') adapter.write(PREFS_KEY, { ...this.prefs(), ...parsed.prefs });
-    adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, seeded_at: this.meta().seeded_at ?? now() });
+    const prev = this.meta();
+    adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, initialized_at: prev.initialized_at ?? prev.seeded_at ?? now() });
     emit('__prefs');
     return summary;
   },
