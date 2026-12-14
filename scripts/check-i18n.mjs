@@ -11,6 +11,7 @@ import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
 import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
 import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
+import { CSV_DATASET_IDS, CSV_ERRORS, CSV_MODES, CSV_EMPTY_POLICIES, CSV_ROW_ACTIONS, CSV_SKIP_REASONS, CSV_COLUMN_TYPES } from '../src/services/csvDefs.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
 const root = new URL('../src/', import.meta.url).pathname;
@@ -36,7 +37,7 @@ const dyn = {
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
   sidebar: ['general', 'production', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
     .concat(['production', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),
@@ -127,6 +128,15 @@ const dyn = {
     .concat(STORAGE_BACKENDS.flatMap((b) => [`badge_${b}`, `badge_short_${b}`, `backend_${b}`]))
     .concat(STORAGE_ISSUES.map((i) => `issue_${i}`))
     .concat(['syncing', 'pulling', 'pull', 'uploading', 'quota_cloud', 'quota_local', 'note_admin', 'note_team', 'note_local']),
+  // Import / Export CSV terstruktur (src/services/csvService.js, src/components/csv/CsvDataPanel.jsx)
+  csv: CSV_DATASET_IDS.flatMap((d) => [`ds_${d}`, `ds_${d}_hint`])
+    .concat(CSV_ERRORS.map((c) => `err_${c}`))
+    .concat(CSV_MODES.flatMap((m) => [`mode_${m}`, `mode_${m}_hint`]))
+    .concat(CSV_EMPTY_POLICIES.flatMap((p) => [`empty_${p}`, `empty_${p}_hint`]))
+    .concat(['all', ...CSV_ROW_ACTIONS].map((a) => `action_${a}`))
+    .concat(CSV_SKIP_REASONS.map((r) => `skip_${r}`))
+    .concat(CSV_COLUMN_TYPES.map((x) => `type_${x}`))
+    .concat(['total', 'valid', 'create', 'update', 'skip', 'error'].map((s) => `stat_${s}`)),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
