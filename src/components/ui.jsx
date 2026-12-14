@@ -115,8 +115,8 @@ export function Card({ title, icon: Icon, actions, children, className, bodyClas
 
 export function Button({ variant = 'secondary', size = 'md', className, children, ...props }) {
   const variants = {
-    primary: 'bg-chrome text-forge hover:bg-chrome-hover disabled:bg-steel-4',
-    accent: 'bg-lime-400 text-forge hover:bg-lime-300 disabled:opacity-50',
+    primary: 'bg-chrome text-forge shadow-[0_0_0_1px_rgb(95_227_236/0.5),0_0_20px_-6px_rgb(95_227_236/0.6)] hover:bg-chrome-hover disabled:bg-steel-4 disabled:shadow-none',
+    accent: 'bg-lime-400 text-forge shadow-[0_0_20px_-6px_rgb(163_230_53/0.6)] hover:bg-lime-300 disabled:opacity-50 disabled:shadow-none',
     secondary: 'bg-steel text-ink-2 ring-1 ring-inset ring-line-strong shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] hover:bg-steel-2 hover:text-ink disabled:opacity-50',
     ghost: 'text-ink-2 hover:bg-steel hover:text-ink disabled:opacity-50',
     danger: 'bg-steel text-rose-300 ring-1 ring-inset ring-rose-500/30 hover:bg-rose-500/15',
@@ -125,7 +125,7 @@ export function Button({ variant = 'secondary', size = 'md', className, children
   return (
     <button
       type="button"
-      className={cx('inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors duration-180 disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
+      className={cx('holo-btn inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors duration-180 disabled:cursor-not-allowed', variants[variant], sizes[size], className)}
       {...props}
     >
       {children}
@@ -136,11 +136,12 @@ export function Button({ variant = 'secondary', size = 'md', className, children
 export function PageHeader({ index, title, subtitle, actions }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line bg-linear-to-b from-panel to-canvas px-8 py-5">
-      <div>
-        <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-4"><span className="h-px w-5 bg-lime-400" aria-hidden="true" />{t('common.module', { n: index })}</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-3">{subtitle}</p>}
+    <div data-holo-header className="holo-header flex flex-wrap items-end justify-between gap-4 border-b border-line px-8 py-5">
+      <span data-holo-beam className="holo-beam" aria-hidden="true" />
+      <div data-holo-title className="min-w-0">
+        <p className="font-mono text-[11px] font-medium text-neon/80 tabular-nums">{t('common.module', { n: index })}</p>
+        <h1 className="holo-title mt-1 font-display text-[1.6rem] leading-tight font-semibold tracking-tight text-ink">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[72ch] text-sm text-ink-3">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

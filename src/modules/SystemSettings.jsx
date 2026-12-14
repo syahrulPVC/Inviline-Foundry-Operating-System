@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { DatabaseBackup, Settings2, Download, Upload, RotateCcw, Languages, Keyboard, PanelLeft, FileSpreadsheet } from 'lucide-react';
+import { DatabaseBackup, Settings2, Download, Upload, RotateCcw, Languages, Keyboard, PanelLeft, FileSpreadsheet, Orbit } from 'lucide-react';
 import storage from '../services/storageService.js';
 import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
 import { useI18n, LANGS } from '../i18n/index.jsx';
@@ -7,6 +7,7 @@ import { useEntity } from '../hooks/useStore.js';
 import { useBackupActions } from '../hooks/useBackupActions.js';
 import { PageHeader, Card, Button, cx } from '../components/ui.jsx';
 import { StorageSyncCard } from '../components/storage/StorageSync.jsx';
+import { useHolo } from '../components/holo/HoloProvider.jsx';
 // Paket data modul (Coverage, Checklist, Listing, Ledger, Trend, tinjauan) — dimuat saat panel Backup dibuka.
 const WorkspaceSyncCard = lazy(() => import('../components/WorkspaceSync.jsx'));
 // Import / Export CSV terstruktur (semua peran; dataset Ledger khusus admin).
@@ -120,6 +121,7 @@ function SettingsPanel() {
   const { t, lang, setLang } = useI18n();
   return (
     <div className="max-w-xl space-y-6">
+      <HoloCard />
       <Card title={t('lang.label')} icon={Languages}>
         <p className="mb-3 text-sm text-ink-3">{t('system.lang_hint')}</p>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('lang.label')}>
@@ -143,6 +145,79 @@ function SettingsPanel() {
       {/* Status Storage & Sync juga terlihat oleh peran tim (aksi destruktif tetap khusus admin). */}
       <StorageSyncCard />
     </div>
+  );
+}
+
+/**
+ * Sakelar mode Hologram 3D / efek berat. Preferensi lokal `holo_mode` (ikut backup JSON).
+ * Status di bawah sakelar menjelaskan apa yang benar-benar berjalan di perangkat ini.
+ */
+function HoloCard() {
+  const { t } = useI18n();
+  const holo = useHolo();
+  const on = holo.enabled;
+  const rows = [
+    {
+      key: 'scene',
+      label: t('holo.status_scene'),
+      value: holo.scene3d ? t('holo.scene_live') : t('holo.scene_static'),
+      live: holo.scene3d,
+      note: !on ? null : holo.powerSave ? t('holo.reason_power') : !holo.webgl ? t('holo.reason_webgl') : null,
+    },
+    { key: 'glass', label: t('holo.status_glass'), value: holo.fx === 'holo' ? t('holo.glass_blur') : t('holo.glass_flat'), live: holo.fx === 'holo' },
+    {
+      key: 'motion',
+      label: t('holo.status_motion'),
+      value: holo.motion === 'full' ? t('holo.motion_full') : t('holo.motion_reduced'),
+      live: holo.motion === 'full',
+      note: on && holo.reduced ? t('holo.reason_reduced') : null,
+    },
+  ];
+  return (
+    <Card title={t('holo.title')} icon={Orbit}>
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-sm text-ink-3">{t('holo.hint')}</p>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={t('holo.switch')}
+          onClick={() => holo.setEnabled(!on)}
+          className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-full py-1 pr-1 pl-3 text-xs font-medium text-ink-2 ring-1 ring-line-strong hover:text-ink hover:ring-line-bright"
+        >
+          <span>{on ? t('holo.on') : t('holo.off')}</span>
+          <span
+            className={cx(
+              'relative h-6 w-11 rounded-full ring-1 ring-inset transition-colors duration-180',
+              on ? 'bg-lime-400/20 ring-lime-400/60' : 'bg-field ring-line-strong',
+            )}
+            aria-hidden="true"
+          >
+            <span
+              className={cx(
+                'absolute top-1 left-1 size-4 rounded-full transition-[transform,background-color,box-shadow] duration-200',
+                on ? 'translate-x-5 bg-lime-400 shadow-[0_0_12px_rgb(163_230_53/0.8)]' : 'bg-steel-4',
+              )}
+            />
+          </span>
+        </button>
+      </div>
+      <dl className="mt-4 divide-y divide-line-soft rounded-lg bg-panel-2 px-3 ring-1 ring-line-soft">
+        {rows.map((r) => (
+          <div key={r.key} className="py-2">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <dt className="text-ink-3">{r.label}</dt>
+              <dd className="flex items-center gap-2 text-ink">
+                <span className={cx('size-1.5 rounded-full', r.live ? 'bg-neon shadow-[0_0_8px_var(--color-neon)]' : 'bg-steel-4')} aria-hidden="true" />
+                {r.value}
+              </dd>
+            </div>
+            {r.note && <p className="mt-1 text-[11.5px] leading-snug text-amber-200/90">{r.note}</p>}
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-[11px] text-ink-4">{t('holo.saved_note')}</p>
+    </Card>
   );
 }
 

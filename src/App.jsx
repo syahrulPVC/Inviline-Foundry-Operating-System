@@ -9,6 +9,9 @@ import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
 import AdminAccessRequired from './components/auth/AdminAccessRequired.jsx';
 import { useAccess } from './hooks/useAuth.js';
 import { startAutoSync } from './lib/foundryStorage.js';
+import { HoloProvider, useHolo } from './components/holo/HoloProvider.jsx';
+import HoloBackdrop from './components/holo/HoloBackdrop.jsx';
+import { useHoloMotion } from './components/holo/useHoloMotion.js';
 import ControlRoom from './modules/ControlRoom.jsx';
 import FontCatalog from './modules/FontCatalog.jsx';
 import TrackingLog from './modules/TrackingLog.jsx';
@@ -84,7 +87,13 @@ function Shell() {
   const [rail, setRail] = useState(() => storage.getPref('sidebar_collapsed', false) === true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const findRef = useRef(null);
+  const mainRef = useRef(null);
   const collapsed = isDesktop && rail;
+  const { motion } = useHolo();
+  // Transisi sinematik per tampilan. Di katalog, memilih font / tab inspector tidak
+  // memutar ulang seluruh halaman — hanya berpindah daftar ↔ detail.
+  const motionKey = mod === 'catalog' ? `catalog:${fontId ? 'font' : 'list'}` : `${mod}:${view ?? ''}:${blocked}`;
+  useHoloMotion(mainRef, motionKey, motion === 'full');
 
   // Auto-sync snapshot ke Supabase Storage (bila diaktifkan admin & Supabase dikonfigurasi).
   useEffect(() => startAutoSync(), []);
@@ -140,7 +149,7 @@ function Shell() {
   const Active = MODULES.find((m) => m.id === mod).Component;
 
   return (
-    <div className="flex h-full flex-col lg:flex-row">
+    <div className="relative z-[1] flex h-full flex-col lg:flex-row">
       {/* Bar atas untuk layar < 1024px */}
       <header className="brushed-steel flex h-12 shrink-0 items-center gap-2 border-b border-line px-3 lg:hidden">
         <button
@@ -174,7 +183,7 @@ function Shell() {
           findRef={findRef}
         />
       </aside>
-      <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Suspense fallback={<div className="p-8 font-mono text-xs text-ink-4">…</div>}>
           {blocked ? (
             <AdminAccessRequired moduleLabel={t(`nav.${mod}`)} navigate={navigate} />
@@ -190,12 +199,18 @@ function Shell() {
 export default function App() {
   return (
     <I18nProvider>
-      <ToastProvider>
-        {/* Tanpa sesi login aktif, semua rute dialihkan ke layar Cover & Login Admin. */}
-        <AdminLoginGate>
-          <Shell />
-        </AdminLoginGate>
-      </ToastProvider>
+      <HoloProvider>
+        {/* Latar ruang hologram (fixed, pointer-events: none) — juga di belakang layar login. */}
+        <HoloBackdrop />
+        <ToastProvider>
+          {/* Tanpa sesi login aktif, semua rute dialihkan ke layar Cover & Login Admin. */}
+          <div className="relative z-[1] h-full">
+            <AdminLoginGate>
+              <Shell />
+            </AdminLoginGate>
+          </div>
+        </ToastProvider>
+      </HoloProvider>
     </I18nProvider>
   );
 }
