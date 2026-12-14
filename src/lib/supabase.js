@@ -1,5 +1,6 @@
 /**
- * Klien Supabase terpusat (Storage saja) untuk Inviline Foundry OS.
+ * Klien Supabase terpusat untuk Inviline Foundry OS: Real-Time Database (PostgreSQL +
+ * Realtime Postgres Changes, lihat src/lib/realtimeSync.js) dan Storage (file biner).
  *
  * Membaca konfigurasi publik dari env Vite:
  *  - VITE_SUPABASE_URL       URL proyek (https://<ref>.supabase.co)
@@ -16,6 +17,8 @@
 /** @typedef {'NOT_CONFIGURED' | 'UNSAFE_KEY' | 'INVALID_URL' | null} ConfigIssue */
 
 export const DEFAULT_BUCKET = 'inviline-foundry';
+/** Key localStorage sesi Supabase Auth (terpisah dari `inviline.v1.*`, tidak ikut backup). */
+export const AUTH_STORAGE_KEY = 'inviline.sb.auth';
 /** Backend & masalah konfigurasi → kunci i18n `storage.badge_*`, `storage.backend_*`, `storage.issue_*`. */
 export const STORAGE_BACKENDS = ['SUPABASE', 'LOCAL'];
 export const STORAGE_ISSUES = ['NOT_CONFIGURED', 'UNSAFE_KEY', 'INVALID_URL'];
@@ -79,8 +82,11 @@ export function getSupabase() {
     clientPromise = import('@supabase/supabase-js')
       .then(({ createClient }) =>
         createClient(supabaseConfig.url, supabaseConfig.anonKey, {
-          // Login aplikasi memakai gerbang lokal (authService), bukan Supabase Auth.
-          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          // Login aplikasi tetap lewat gerbang Admin/Tim (authService). Bila user Supabase Auth
+          // dengan email+password yang sama ada, realtimeSync ikut login agar RLS memakai peran
+          // dari JWT (app_metadata.role). Sesi Auth disimpan terpisah dari data workspace.
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH_STORAGE_KEY },
+          realtime: { params: { eventsPerSecond: 20 } },
         }),
       )
       .catch(() => {

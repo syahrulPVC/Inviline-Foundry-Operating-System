@@ -16,7 +16,10 @@ npm run dev        # http://localhost:5173
 ```bash
 npm run build      # build produksi ke dist/
 npm run preview    # sajikan dist/ di http://localhost:4173
-npm run check:i18n # pastikan semua kunci teks ada di Bahasa Indonesia & English
+npm run check:i18n     # pastikan semua kunci teks ada di Bahasa Indonesia & English
+npm run check:security # matriks peran Admin vs Tim, RLS SQL ⇄ aplikasi, policy storage, kebocoran kunci
+npm run check:realtime # uji mesin Real-Time Database dengan server Supabase tiruan
+npm run check          # semua pemeriksaan di atas + build
 ```
 
 ## Login & peran akses (Admin vs Tim)
@@ -67,39 +70,72 @@ yang cocok, bukan dipilih bebas:
 - Ini gerbang sisi klien untuk Fase 1: variabel `VITE_*` ikut ter-bundle ke JavaScript, jadi
   bukan pengganti autentikasi server saat data pindah ke backend tim.
 
-## Cloud Storage (Supabase) & fallback lokal
+## Real-Time Database (Supabase PostgreSQL + Realtime) & fallback lokal
 
 Opsional. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` dan (opsional) `VITE_SUPABASE_BUCKET`
 (default `inviline-foundry`) di `.env.local` / Vercel. Hanya **anon/publishable key** — kunci
 `service_role` / `sb_secret_…` ditolak oleh `src/lib/supabase.js` dan tidak pernah dipakai di frontend.
 
-| Status | Kapan | Penyimpanan |
+| Badge (bawah sidebar) | Kapan | Penyimpanan |
 | --- | --- | --- |
-| `Cloud Storage: Supabase Connected` | URL + anon key valid | Snapshot `workspace/state.json`, file font `fonts/<fontId>/<styleId>/…`, aset rilis `releases/<fontId>/…`, backup `backups/…` |
-| `Cloud Storage: Local Fallback` | env kosong / tidak valid | localStorage (data) + IndexedDB (file font & aset rilis) — perilaku lama |
+| `Real-Time Database: Live` | URL + anon key valid, skema terpasang | Data workspace di tabel Postgres `foundry_*` (auto-save + update instan); file biner di bucket Storage |
+| `Real-Time: Offline` | koneksi putus | Perubahan diantrekan di jurnal lokal, dikirim otomatis saat tersambung |
+| `Real-Time: Perlu Setup` | tabel belum dibuat / peran database kosong | Tetap jalan dengan cache lokal; panel menjelaskan langkah perbaikan |
+| `Penyimpanan: Fallback Lokal` | env kosong / tidak valid | localStorage (data) + IndexedDB (file font & aset rilis) — perilaku lama |
 
-- **Storage & Sync** (Sistem › Pengaturan untuk semua peran, Sistem › Backup & Data untuk Admin; badge di
-  bawah sidebar): backend aktif, bucket, sync/pull terakhir, snapshot cloud, **Sync Now**,
-  **Pull from Cloud** (gabung), **Pull & Timpa Lokal**, auto-sync, dan backup cloud.
-- Upload & X-Ray font menyalin file ke `fonts/…` di latar belakang; perangkat lain yang IndexedDB-nya kosong
-  mengambil file dari cloud saat specimen/X-Ray dibuka. Checklist Rilis punya kartu **File rilis** per font.
-- Bila kuota localStorage (5–10 MB) penuh, perubahan disimpan di memori sesi dan panel memberi peringatan —
-  jalankan *Sync Now* agar tersimpan di Supabase.
+### Setup (sekali)
 
-**Hak akses** (`canStorage` di `src/lib/foundryStorage.js`, dicek di UI dan di setiap fungsi service):
+1. Supabase → SQL Editor: jalankan **`supabase/realtime-schema.sql`** (tabel terstruktur, RLS, publikasi
+   `supabase_realtime` untuk semua tabel). Aman dijalankan ulang.
+2. Buat bucket **privat** `inviline-foundry`, lalu jalankan **`supabase/storage-policies.sql`** (memakai
+   `public.foundry_role()` dari langkah 1).
+3. **Penegakan peran di server (disarankan):** buat dua user di Supabase → Authentication dengan email & password
+   yang **sama** dengan `VITE_ADMIN_*` / `VITE_TEAM_*`, lalu set `app_metadata.role`:
+   ```sql
+   update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"admin"}' where email = '<email admin>';
+   update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"team"}'  where email = '<email tim>';
+   update public.foundry_config set anon_role = 'none';  -- tutup akses anon key setelah Auth tertaut
+   ```
+   Saat login Admin/Tim berhasil, aplikasi ikut login ke Supabase Auth sehingga RLS memakai peran dari JWT.
+   Tanpa langkah ini, request memakai anon key dengan peran `foundry_config.anon_role` (default `team`) — panel
+   menampilkan peringatan bila sesi Admin diperlakukan sebagai Tim oleh server.
+
+### Cara kerja (`src/lib/realtimeSync.js`)
+
+- **Tabel** (`src/lib/realtimeSchema.js` memetakan record ⇄ baris): `foundry_fonts` (katalog + jadwal),
+  `foundry_font_styles` (style family), `foundry_font_channels` (kanal marketplace), `foundry_marketing_kits`
+  (marketing kit + listing), `foundry_releases` (rilis & QC/X-Ray), `foundry_licenses` & `foundry_royalties`
+  (ledger), `foundry_market_metrics`, `foundry_handover_notes`, `foundry_jobs`, `foundry_workspace_settings`
+  (Trend Radar & tinjauan kanibalisasi). Field non-standar disimpan di kolom `extra` (jsonb) sehingga tidak ada data hilang.
+- **Auto-save:** setiap perubahan lokal dicatat di jurnal persisten lalu dikirim dengan debounce (700 ms, maks 4 dtk)
+  — hanya baris yang benar-benar berubah. Tidak ada lagi *Sync Now* / *Pull*.
+- **Real-time:** langganan Postgres Changes (INSERT/UPDATE/DELETE) semua tabel; perubahan perangkat lain langsung
+  diterapkan tanpa reload. Echo tulisan sendiri diredam (`client_id`), event lama diabaikan (`server_updated_at`).
+- **Field yang sedang diketik tidak ditimpa:** update remote untuk record yang sedang diedit ditunda, lalu digabung
+  3 arah per field (field yang Anda ubah menang, field lain mengikuti perangkat lain).
+- **Offline:** jurnal bertahan saat reload; saat tersambung lagi data direkonsiliasi (last-writer-wins per `updated_at`,
+  penghapusan di perangkat lain dihormati).
+- **Migrasi satu kali:** saat pertama tersambung, data localStorage lama di perangkat mana pun ikut dikirim; Admin
+  juga menggabungkan snapshot lama `workspace/state.json` (hasil Sync Now versi sebelumnya). Tombol
+  *Migrasi ulang snapshot lama* tersedia untuk Admin. Status migrasi tampil di panel.
+- **Backup JSON & CSV tetap kompatibel:** export dari cache lokal (= isi database); import (backup, CSV, paket modul)
+  ditulis ke cache lalu tersimpan otomatis ke database dan langsung muncul di perangkat lain.
+- **Storage file biner** tetap di bucket: `fonts/<fontId>/<styleId>/…`, `releases/<fontId>/…`, `backups/…`.
+
+**Hak akses** — aplikasi (`accessPolicy`, `canStorage`, cermin `canDb`) + server (RLS):
 
 | Aksi | Admin | Tim |
 | --- | --- | --- |
-| Baca / unduh semua file, Pull from Cloud (gabung) | ✓ | ✓ |
-| Upload file font produksi/QC (`fonts/`, boleh timpa) | ✓ | ✓ |
-| Upload spesimen/aset rilis (`releases/`) | ✓ | ✓ (tanpa timpa) |
-| Sync Now (timpa snapshot), Pull & Timpa Lokal, backup cloud & restore | ✓ | ✗ |
-| Hapus file font / purge arsip rilis / hapus backup | ✓ | ✗ |
+| Baca/tulis/hapus katalog, style, kanal, listing, rilis & QC, catatan, job (real-time) | ✓ | ✓ |
+| Ledger lisensi & royalti (`foundry_licenses`, `foundry_royalties`) — baca & tulis | ✓ | ✗ |
+| Hapus font yang masih punya catatan ledger | ✓ | ✗ (ditolak RLS, record dipulihkan) |
+| Pengaturan workspace bersama (Trend Radar, tinjauan kanibalisasi) | ✓ | ✓ |
+| Penanda & migrasi ulang snapshot lama | ✓ | ✗ |
+| Upload file font (`fonts/`, boleh timpa) & aset rilis (`releases/`, tanpa timpa) | ✓ | ✓ |
+| Backup cloud & restore, hapus file storage | ✓ | ✗ |
 
-Setup bucket: buat bucket **privat** lalu jalankan `supabase/storage-policies.sql` di SQL Editor.
-Catatan: login Admin/Tim masih gerbang sisi klien dan semua request memakai anon key, jadi guard peran di atas
-adalah guard aplikasi; RLS di file SQL membatasi apa yang boleh dilakukan anon key (mis. snapshot & backup
-tidak bisa dihapus). Pemisahan peran yang kuat di server memerlukan Supabase Auth dengan klaim peran.
+Perubahan yang ditolak RLS dikembalikan ke versi server dan dilaporkan di panel **Storage & Sync · Real-Time**
+(Sistem › Pengaturan untuk semua peran, Sistem › Backup & Data untuk Admin; badge di bawah sidebar).
 
 ## Fitur utama
 
@@ -167,8 +203,8 @@ Logika di `src/services/csvService.js` (definisi kolom: `src/services/csvDefs.js
   *Kosongkan field* (hanya field opsional). Perubahan style lewat CSV ditandai `source: MANUAL` (deteksi X-Ray tetap
   di `detected`); ganti `tracking_code` ikut memperbarui log rilis; entri log rilis baru ber-`source: CSV`.
 - **Penyimpanan & sync:** impor dihitung ulang terhadap data terbaru lalu tiap entitas yang berubah ditulis sekali
-  lewat `storage.replaceAll` — UI langsung ter-update, **Auto-sync** mengirim snapshot ke Supabase Storage (admin),
-  atau jalankan **Sync Now**; tanpa Supabase data tersimpan di fallback lokal seperti biasa.
+  lewat `storage.replaceAll` — UI langsung ter-update dan Real-Time Database menyimpan baris yang berubah secara
+  otomatis (langsung terlihat di perangkat lain); tanpa Supabase data tersimpan di fallback lokal seperti biasa.
 - **Hak akses:** dicek di UI dan ulang di service (`canCsv`). Tim boleh ekspor/impor dataset kerja (setara edit manual
   di modulnya, tanpa hapus); dataset Ledger terkunci untuk Tim.
 
@@ -224,7 +260,7 @@ src/
     categories.js          Kategori preset/kustom: normalisasi, label i18n, tebakan dari nama
     channelPresets.js      Preset kanal marketplace & showcase + status kanal
   services/
-    storageService.js      CRUD seragam + subscribe + Export/Import backup JSON (adapter localStorage)
+    storageService.js      CRUD seragam + subscribe + Export/Import backup JSON (cache localStorage + hook jurnal realtime)
     fontBinaryStore.js     File font asli di IndexedDB (siap diganti object storage)
     xrayClient.js          Menjalankan X-Ray di Web Worker (fallback main thread)
     catalogService.js      Tambah/edit/hapus font, style, kanal, jadwal (dengan validasi & kode error)
@@ -237,7 +273,10 @@ src/
     accessPolicy.js        Hak akses per peran (rute & aksi khusus admin)
   lib/
     supabase.js            Klien Supabase (lazy) dari env VITE_SUPABASE_*; tolak kunci service_role
-    foundryStorage.js      Snapshot workspace, aset font/rilis/backup, guard Admin vs Tim, fallback IndexedDB
+    realtimeDefs.js        Nama tabel, status, kode error & cermin RLS (canDb) — konstanta murni
+    realtimeSchema.js      Pemetaan record ⇄ baris tabel (pecah/susun font, merge 3 arah)
+    realtimeSync.js        Mesin Real-Time Database: hidrasi, jurnal, auto-save, Postgres Changes, migrasi
+    foundryStorage.js      Aset font/rilis/backup di Storage, guard Admin vs Tim, fallback IndexedDB
   workers/
     fontXrayWorker.js      X-Ray deterministik (opentype.js + woff2 decompress); Web Worker & modul Node
   i18n/
@@ -257,6 +296,9 @@ src/
                            MetricsPanel, GlyphAuditPanel, SchedulePanel
   modules/                 ControlRoom, ReadinessOverview, FontCatalog, TrackingLog, MarketingKit, SharedNotes, …
 scripts/check-i18n.mjs     Verifikasi kelengkapan kamus
+scripts/check-security.mjs Matriks peran, RLS SQL ⇄ aplikasi, policy storage, kebocoran kunci
+scripts/test-realtime.mjs  Uji mesin realtime dengan server Supabase tiruan
+supabase/realtime-schema.sql  Tabel, RLS & publikasi realtime;  supabase/storage-policies.sql  policy bucket
 ```
 
 ## Entitas data

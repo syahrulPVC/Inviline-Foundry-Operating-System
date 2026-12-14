@@ -8,7 +8,7 @@ import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
 import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
 import AdminAccessRequired from './components/auth/AdminAccessRequired.jsx';
 import { useAccess } from './hooks/useAuth.js';
-import { startAutoSync } from './lib/foundryStorage.js';
+import { startRealtime } from './lib/realtimeSync.js';
 import { HoloProvider, useHolo } from './components/holo/HoloProvider.jsx';
 import HoloBackdrop from './components/holo/HoloBackdrop.jsx';
 import { useHoloMotion } from './components/holo/useHoloMotion.js';
@@ -95,8 +95,9 @@ function Shell() {
   const motionKey = mod === 'catalog' ? `catalog:${fontId ? 'font' : 'list'}` : `${mod}:${view ?? ''}:${blocked}`;
   useHoloMotion(mainRef, motionKey, motion === 'full');
 
-  // Auto-sync snapshot ke Supabase Storage (bila diaktifkan admin & Supabase dikonfigurasi).
-  useEffect(() => startAutoSync(), []);
+  // Real-Time Database (Supabase Postgres + Realtime): auto-save & update langsung dari perangkat lain.
+  // Tanpa Supabase → status OFF, data tetap di fallback lokal.
+  useEffect(() => startRealtime(), []);
 
   useEffect(() => {
     const onHash = () => setRoute(readHash());

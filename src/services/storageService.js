@@ -1,10 +1,13 @@
 /**
  * storageService — abstraksi penyimpanan Inviline Foundry OS.
  *
- * Fase 1: localStorage (satu key per entitas) + Export/Import backup JSON.
- * Semua UI hanya bicara ke API di bawah ini (list/get/create/update/remove),
- * sehingga di fase berikutnya adapter bisa diganti ke database tim
- * (REST/Supabase/Postgres) tanpa menyentuh komponen.
+ * Cache lokal sinkron (localStorage, satu key per entitas) + Export/Import backup JSON.
+ * Semua UI hanya bicara ke API di bawah ini (list/get/create/update/remove).
+ *
+ * Real-Time Database: bila Supabase dikonfigurasi, `src/lib/realtimeSync.js` memasang
+ * `setChangeHook` — setiap perubahan lokal (id yang berubah/dihapus) dicatat lalu disimpan
+ * otomatis ke Postgres, dan perubahan dari perangkat lain masuk lewat `applyRemote*`
+ * (tanpa memicu hook lagi). Tanpa Supabase, cache lokal inilah penyimpanannya (fallback).
  *
  * Bentuk record seragam: { id, created_at, updated_at, ...fields }.
  */
@@ -51,7 +54,7 @@ function createLocalAdapter() {
         memory.delete(key);
       } catch {
         // QuotaExceededError (batas 5–10 MB): simpan di memori agar sesi tetap jalan;
-        // Supabase Storage (Sync Now) menjadi tempat persisten bila dikonfigurasi.
+        // Real-Time Database (Supabase) tetap menyimpan perubahan secara persisten bila dikonfigurasi.
         memory.set(key, raw);
         if (!this.quotaExceeded) {
           this.quotaExceeded = true;
@@ -70,6 +73,35 @@ let adapter = createLocalAdapter();
 const listeners = new Set();
 const cache = new Map();
 
+/**
+ * Hook jurnal perubahan lokal: (entity, changedIds, removedIds). entity `__prefs` = kunci preferensi.
+ * Tidak dipanggil untuk perubahan yang berasal dari database (applyRemote*).
+ */
+let changeHook = null;
+export function setChangeHook(fn) {
+  changeHook = typeof fn === 'function' ? fn : null;
+}
+
+function notifyChange(entity, changed, removed) {
+  if (!changeHook || (!changed.length && !removed.length)) return;
+  try {
+    changeHook(entity, changed, removed);
+  } catch {
+    /* jurnal tidak boleh mengganggu penulisan lokal */
+  }
+}
+
+/** Bandingkan isi lama & baru per id (referensi objek) → id berubah & id terhapus. */
+function diffRows(prev, next) {
+  const before = new Map(prev.map((r) => [r.id, r]));
+  const changed = [];
+  for (const r of next) {
+    if (before.get(r.id) !== r) changed.push(r.id);
+    before.delete(r.id);
+  }
+  return { changed, removed: [...before.keys()] };
+}
+
 function assertEntity(entity) {
   if (!ENTITY_NAMES.includes(entity)) {
     throw new Error(`Entitas tidak dikenal: "${entity}". Pilihan: ${ENTITY_NAMES.join(', ')}`);
@@ -82,6 +114,18 @@ function load(entity) {
 }
 
 function save(entity, rows) {
+  const prev = changeHook ? load(entity) : null;
+  cache.set(entity, rows);
+  adapter.write(PREFIX + entity, rows);
+  if (prev) {
+    const { changed, removed } = diffRows(prev, rows);
+    notifyChange(entity, changed, removed);
+  }
+  emit(entity);
+}
+
+/** Tulis tanpa jurnal (perubahan yang datang dari database). */
+function saveSilently(entity, rows) {
   cache.set(entity, rows);
   adapter.write(PREFIX + entity, rows);
   emit(entity);
@@ -196,6 +240,7 @@ export const storage = {
   setPref(key, value) {
     const prefs = adapter.read(PREFS_KEY) ?? {};
     adapter.write(PREFS_KEY, { ...prefs, [key]: value });
+    notifyChange('__prefs', [key], []);
     emit('__prefs');
   },
 
@@ -203,13 +248,52 @@ export const storage = {
     return adapter.read(PREFS_KEY) ?? {};
   },
 
+  /** Kosongkan semua entitas. Dengan Real-Time Database aktif, penghapusan ikut terkirim ke database. */
   resetAll() {
     for (const entity of ENTITY_NAMES) {
+      const prev = load(entity);
       adapter.remove(PREFIX + entity);
-      cache.delete(entity);
+      cache.set(entity, []);
+      notifyChange(entity, [], prev.map((r) => r.id));
       emit(entity);
     }
     adapter.remove(META_KEY);
+  },
+
+  // -------------------------------------------------------------------------
+  // Real-Time Database (dipanggil src/lib/realtimeSync.js) — tidak memicu jurnal.
+  // -------------------------------------------------------------------------
+  /** Terapkan record dari database: upsert berdasarkan id (urutan lama dipertahankan) + hapus. */
+  applyRemote(entity, upserts = [], removeIds = []) {
+    assertEntity(entity);
+    if (!upserts.length && !removeIds.length) return;
+    const incoming = new Map(upserts.map((r) => [r.id, r]));
+    const drop = new Set(removeIds);
+    const rows = [];
+    for (const r of load(entity)) {
+      if (drop.has(r.id)) continue;
+      if (incoming.has(r.id)) {
+        rows.push(incoming.get(r.id));
+        incoming.delete(r.id);
+      } else rows.push(r);
+    }
+    for (const r of incoming.values()) if (!drop.has(r.id)) rows.push(r);
+    saveSilently(entity, rows);
+  },
+
+  /** Ganti seluruh isi entitas dari database (hidrasi awal / resync). */
+  applyRemoteAll(entity, rows) {
+    assertEntity(entity);
+    saveSilently(entity, rows);
+  },
+
+  /** Terapkan preferensi bersama dari database. value undefined = hapus kunci. */
+  applyRemotePref(key, value) {
+    const prefs = { ...(adapter.read(PREFS_KEY) ?? {}) };
+    if (value === undefined) delete prefs[key];
+    else prefs[key] = value;
+    adapter.write(PREFS_KEY, prefs);
+    emit('__prefs');
   },
 
   // -------------------------------------------------------------------------
@@ -240,7 +324,9 @@ export const storage = {
 
   /**
    * @param {object|string} backup  hasil exportBackup() (objek atau teks JSON)
-   * @param {{mode?: 'replace'|'merge'}} opts  merge = upsert berdasarkan id
+   * @param {{mode?: 'replace'|'merge'|'newer'}} opts  merge = upsert berdasarkan id;
+   *        newer = upsert hanya bila record backup lebih baru (updated_at) atau belum ada —
+   *        dipakai migrasi satu kali snapshot lama ke Real-Time Database.
    */
   importBackup(backup, { mode = 'replace' } = {}) {
     const parsed = typeof backup === 'string' ? JSON.parse(backup) : backup;
@@ -261,16 +347,27 @@ export const storage = {
     const summary = {};
     for (const entity of ENTITY_NAMES) {
       const incoming = Array.isArray(data[entity]) ? data[entity] : [];
-      if (mode === 'merge') {
+      if (mode === 'merge' || mode === 'newer') {
         const byId = new Map(load(entity).map((r) => [r.id, r]));
-        for (const r of incoming) byId.set(r.id, r);
+        for (const r of incoming) {
+          if (!r || r.id == null) continue;
+          const cur = byId.get(r.id);
+          if (mode === 'newer' && cur && !(String(r.updated_at ?? '') > String(cur.updated_at ?? ''))) continue;
+          byId.set(r.id, r);
+        }
         save(entity, [...byId.values()]);
       } else {
         save(entity, incoming);
       }
       summary[entity] = incoming.length;
     }
-    if (parsed.prefs && typeof parsed.prefs === 'object') adapter.write(PREFS_KEY, { ...this.prefs(), ...parsed.prefs });
+    if (parsed.prefs && typeof parsed.prefs === 'object') {
+      const cur = this.prefs();
+      // Mode newer: preferensi lokal yang sudah ada tidak ditimpa.
+      const incomingPrefs = mode === 'newer' ? Object.fromEntries(Object.entries(parsed.prefs).filter(([k]) => !(k in cur))) : parsed.prefs;
+      adapter.write(PREFS_KEY, { ...cur, ...incomingPrefs });
+      notifyChange('__prefs', Object.keys(incomingPrefs).filter((k) => JSON.stringify(cur[k]) !== JSON.stringify(incomingPrefs[k])), []);
+    }
     const prev = this.meta();
     adapter.write(META_KEY, { schema_version: SCHEMA_VERSION, initialized_at: prev.initialized_at ?? prev.seeded_at ?? now() });
     emit('__prefs');
@@ -282,7 +379,7 @@ export const storage = {
     return { quotaExceeded: Boolean(adapter.quotaExceeded) };
   },
 
-  /** Ganti adapter (mis. ke API tim di fase 2). Adapter: { read, write, remove }. */
+  /** Ganti adapter penyimpanan lokal. Adapter: { read, write, remove }. */
   useAdapter(next) {
     adapter = next;
     cache.clear();

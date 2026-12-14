@@ -19,8 +19,7 @@ import {
 import { useI18n } from '../../i18n/index.jsx';
 import { useAccess } from '../../hooks/useAuth.js';
 import { useEntity } from '../../hooks/useStore.js';
-import { useStorageStatus } from '../../hooks/useCloudStorage.js';
-import { canStorage, WORKSPACE_PATH } from '../../lib/foundryStorage.js';
+import { useRealtimeStatus } from '../../hooks/useCloudStorage.js';
 import { downloadCsv } from '../../lib/csv.js';
 import { useToast } from '../Toaster.jsx';
 import Dialog from '../Dialog.jsx';
@@ -63,7 +62,7 @@ export default function CsvDataPanel() {
   const fonts = useEntity('fonts');
   const kits = useEntity('marketing_kits');
   const releases = useEntity('font_releases_and_xray');
-  const status = useStorageStatus();
+  const rt = useRealtimeStatus();
   const [active, setActive] = useState('fonts');
   const [mode, setMode] = useState('upsert');
   const [empty, setEmpty] = useState('keep');
@@ -140,11 +139,10 @@ export default function CsvDataPanel() {
     }
   }
 
-  /** Pesan lanjutan sesuai backend & peran: auto-sync / Sync Now / fallback lokal. */
+  /** Pesan lanjutan sesuai status Real-Time Database: tersimpan otomatis / menunggu koneksi / lokal. */
   function syncHint() {
-    if (status.backend !== 'SUPABASE') return t('csv.sync_local');
-    if (!canStorage(access.role, 'sync_push', WORKSPACE_PATH)) return t('csv.sync_team');
-    return status.autoSync ? t('csv.sync_auto') : t('csv.sync_manual');
+    if (rt.state === 'OFF') return t('csv.sync_local');
+    return rt.state === 'LIVE' ? t('csv.sync_realtime') : t('csv.sync_pending');
   }
 
   return (

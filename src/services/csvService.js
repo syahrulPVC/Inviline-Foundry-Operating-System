@@ -12,7 +12,7 @@
  *    file tidak disentuh; sel kosong mengikuti kebijakan `keep` (default) / `clear`.
  *  - Saat diterapkan, rencana dihitung ulang terhadap data terbaru lalu tiap entitas yang
  *    berubah ditulis SEKALI lewat storage.replaceAll → satu event per entitas, sehingga
- *    UI, Auto-sync, dan Sync Now ke Supabase Storage (snapshot workspace) langsung konsisten.
+ *    UI dan Real-Time Database (auto-save ke Supabase Postgres) langsung konsisten.
  *  - Hak akses dicek di sini (lapisan kedua di bawah UI): dataset `admin` (Ledger) hanya
  *    untuk peran dengan aksi `ledger`.
  */
