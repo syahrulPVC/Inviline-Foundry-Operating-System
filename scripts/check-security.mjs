@@ -120,7 +120,8 @@ try {
 check(!tracked.some((f) => /(^|\/)\.env(\.|$)/.test(f) && !f.endsWith('.env.example')), 'tidak ada file .env yang ter-commit');
 const JWT_RE = /eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/;
 const SECRET_RE = /sb_secret_[A-Za-z0-9_-]{12,}/;
-for (const f of tracked.filter((x) => /\.(m?js|jsx|json|sql|md|example|html|ya?ml)$/.test(x) && !x.endsWith('package-lock.json'))) {
+// scripts/check-security.mjs sendiri berisi literal uji (mis. sb_secret_…) → dikecualikan.
+for (const f of tracked.filter((x) => /\.(m?js|jsx|json|sql|md|example|html|ya?ml)$/.test(x) && !x.endsWith('package-lock.json') && x !== 'scripts/check-security.mjs')) {
   const text = readFileSync(`${root}${f}`, 'utf8');
   check(!JWT_RE.test(text), `${f}: berisi token JWT — jangan commit kunci`);
   check(!SECRET_RE.test(text), `${f}: berisi kunci sb_secret_`);
@@ -128,6 +129,20 @@ for (const f of tracked.filter((x) => /\.(m?js|jsx|json|sql|md|example|html|ya?m
 const env = readFileSync(`${root}.env.example`, 'utf8');
 check(/^VITE_SUPABASE_ANON_KEY=\s*$/m.test(env), '.env.example tidak berisi anon key asli');
 check(!/SERVICE_ROLE|SUPABASE_SECRET/i.test(env.replace(/#[^\n]*/g, '')), '.env.example tidak punya variabel service role');
+
+// ---------------------------------------------------------------------------
+// 4b. Kunci Anthropic hanya di server (/api/generate-copy)
+// ---------------------------------------------------------------------------
+const ANTHROPIC_KEY_RE = /sk-ant-[A-Za-z0-9_-]{16,}/;
+for (const f of tracked.filter((x) => /\.(m?js|jsx|json|md|example|html|ya?ml)$/.test(x) && !x.endsWith('package-lock.json'))) {
+  check(!ANTHROPIC_KEY_RE.test(readFileSync(`${root}${f}`, 'utf8')), `${f}: berisi kunci Anthropic sk-ant-`);
+}
+check(!/VITE_ANTHROPIC/i.test(env), '.env.example tidak mengekspos kunci Anthropic lewat VITE_*');
+check(/^ANTHROPIC_API_KEY=\s*$/m.test(env), '.env.example mendokumentasikan ANTHROPIC_API_KEY (kosong)');
+for (const f of tracked.filter((x) => x.startsWith('src/') && /\.(m?js|jsx)$/.test(x))) {
+  const text = readFileSync(`${root}${f}`, 'utf8');
+  check(!/@anthropic-ai\/sdk|VITE_ANTHROPIC|(process\.env|import\.meta\.env)\??\.?\[?['"]?ANTHROPIC/.test(text), `${f}: kode browser tidak boleh memakai SDK/kunci Anthropic`);
+}
 
 // ---------------------------------------------------------------------------
 // 5. Preferensi pribadi tetap lokal

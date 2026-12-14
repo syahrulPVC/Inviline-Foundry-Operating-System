@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/generate-copy.js": { "maxDuration": 120 }
+  }
+}
