@@ -501,7 +501,9 @@ const id = {
   'catalog.no_match': 'Tidak ada font yang cocok.',
   'catalog.not_found': 'Font tidak ditemukan (mungkin sudah dihapus).',
   'catalog.overview_hint': 'Pilih font untuk masuk ke mode inspeksi, tambah font baru, atau unggah file font asli untuk X-Ray.',
-  'catalog.thumb_note': 'Thumbnail memakai font sistem pengganti per kategori sampai file asli diunggah.',
+  'catalog.thumb_note': 'Thumbnail merender file font asli (style Regular atau terdekat). Font tanpa file, atau yang gagal dimuat, memakai font sistem pengganti.',
+  'catalog.thumb_loading': 'Memuat font…',
+  'catalog.thumb_failed': 'Gagal memuat font',
 
   'add.title': 'Tambah font ke katalog',
   'add.mode_manual': 'Entri manual',
@@ -2422,7 +2424,9 @@ const en = {
   'catalog.no_match': 'No matching fonts.',
   'catalog.not_found': 'Font not found (it may have been deleted).',
   'catalog.overview_hint': 'Pick a font to enter inspection mode, add a new font, or upload a real font file to X-Ray it.',
-  'catalog.thumb_note': 'Thumbnails use a per-category system fallback font until the real file is uploaded.',
+  'catalog.thumb_note': 'Thumbnails render the real font file (the Regular style or the closest one). Fonts without a file, or that fail to load, use a system fallback font.',
+  'catalog.thumb_loading': 'Loading font…',
+  'catalog.thumb_failed': 'Font failed to load',
 
   'add.title': 'Add a font to the catalog',
   'add.mode_manual': 'Manual entry',

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, FileType2, Filter, X, Plus, Layers } from 'lucide-react';
-import { useEntity } from '../hooks/useStore.js';
+import { useEntity, useFontPreview } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { STAGE_STATUS } from '../data/schema.js';
 import { scheduleHealth } from '../utils/schedule.js';
-import { PageHeader, StageBadge, HealthBadge, categoryFallback, cx, Empty, Button } from '../components/ui.jsx';
+import { PageHeader, StageBadge, HealthBadge, CATEGORY_FALLBACK, cx, Empty, Button } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import FontInspector from '../components/inspector/FontInspector.jsx';
 import QuickJump from '../components/QuickJump.jsx';
@@ -232,26 +232,62 @@ function Overview({ fonts, total, onSelect, navigate, onReset, onAdd }) {
       <p className="mb-4 text-sm text-ink-3">{t('catalog.overview_hint')}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {fonts.map((f) => (
-          <div key={f.id} className="group min-w-0 overflow-hidden rounded-xl border border-line bg-panel shadow-sm transition-[border-color,box-shadow] duration-180 hover:border-line-bright hover:shadow-md">
-            <button type="button" onClick={() => onSelect(f.id)} className="block w-full cursor-pointer text-left">
-              <div className="flex h-32 items-center overflow-hidden border-b border-line-soft bg-forge px-5 text-4xl text-ink" style={{ fontFamily: categoryFallback(f.category) }}>
-                <span className="truncate">{f.name}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-                <div className="min-w-0">
-                  <p className="truncate font-mono text-[11px] text-ink-3">
-                    {f.tracking_code} · {categoryLabel(f.category, t)} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
-                  </p>
-                  <p className="truncate text-sm font-semibold">{f.name}</p>
-                </div>
-                <StageBadge status={f.stage_status} />
-              </div>
-            </button>
-            <QuickJump font={f} navigate={navigate} compact className="border-t border-line-soft px-4 py-2" />
-          </div>
+          <CatalogCard key={f.id} font={f} onSelect={onSelect} navigate={navigate} />
         ))}
       </div>
       <p className="mt-4 text-[11px] text-ink-4">{t('catalog.thumb_note')}</p>
+    </div>
+  );
+}
+
+/** Fallback preview bila file font belum ada / belum dimuat / gagal dimuat. */
+const PREVIEW_FALLBACK = CATEGORY_FALLBACK.Sans; // ui-sans-serif, system-ui, "Helvetica Neue", Arial, sans-serif
+
+/** Style yang mewakili font di thumbnail: Regular (400, tegak) bila punya file, lalu style tegak terdekat ke 400. */
+function previewStyle(font) {
+  const withFile = (font.styles ?? []).filter((s) => s.binary_key);
+  if (!withFile.length) return null;
+  const score = (s) => (s.italic ? 1000 : 0) + Math.abs((Number(s.weight) || 400) - 400);
+  return withFile.reduce((best, s) => (score(s) < score(best) ? s : best));
+}
+
+function CatalogCard({ font: f, onSelect, navigate }) {
+  const { t } = useI18n();
+  const style = previewStyle(f);
+  const { ref, preview } = useFontPreview(style?.binary_key);
+  const real = preview?.status === 'ready' && preview.cssFamily;
+  const loading = !!style && (!preview || preview.status === 'loading');
+  const failed = preview?.status === 'error';
+  const fontFamily = real ? `"${preview.cssFamily}", ${PREVIEW_FALLBACK}` : PREVIEW_FALLBACK;
+  return (
+    <div className="group min-w-0 overflow-hidden rounded-xl border border-line bg-panel shadow-sm transition-[border-color,box-shadow] duration-180 hover:border-line-bright hover:shadow-md">
+      <button type="button" onClick={() => onSelect(f.id)} className="block w-full cursor-pointer text-left">
+        <div
+          ref={ref}
+          className="relative flex h-32 items-center overflow-hidden border-b border-line-soft bg-forge px-5 text-4xl leading-tight text-ink"
+          style={{ fontFamily }}
+          aria-busy={loading || undefined}
+          data-preview={real ? 'file' : loading ? 'loading' : failed ? 'error' : 'fallback'}
+          title={real ? style?.file_name ?? style?.name : failed ? t('catalog.thumb_failed') : undefined}
+        >
+          <span className={cx('truncate transition-opacity duration-180', loading && 'opacity-40')}>{f.name}</span>
+          {(loading || failed) && (
+            <span className="absolute top-2 right-3 font-sans text-[10px] font-medium tracking-wide text-ink-4 uppercase" style={{ fontFamily: PREVIEW_FALLBACK }}>
+              {loading ? t('catalog.thumb_loading') : t('catalog.thumb_failed')}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
+          <div className="min-w-0">
+            <p className="truncate font-mono text-[11px] text-ink-3">
+              {f.tracking_code} · {categoryLabel(f.category, t)} · {(f.styles?.length ? t('catalog.styles_count', { count: f.styles.length }) : t('styles.empty_short'))}
+            </p>
+            <p className="truncate text-sm font-semibold">{f.name}</p>
+          </div>
+          <StageBadge status={f.stage_status} />
+        </div>
+      </button>
+      <QuickJump font={f} navigate={navigate} compact className="border-t border-line-soft px-4 py-2" />
     </div>
   );
 }
