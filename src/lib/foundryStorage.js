@@ -1,24 +1,23 @@
 /**
- * foundryStorage — lapisan cloud storage (Supabase Storage) Inviline Foundry OS.
+ * foundryStorage — lapisan Supabase Storage (file biner) Inviline Foundry OS.
  *
- * Fitur:
- *  - Snapshot workspace JSON (`workspace/state.json`): Sync Now (push) & Pull from Cloud,
- *    sehingga data tidak lagi dibatasi kuota localStorage (5–10 MB).
- *  - Aset biner: font (`fonts/<fontId>/<styleId>/…`), paket rilis (`releases/<fontId>/…`),
- *    dan backup JSON (`backups/…`) — upload / list / download / delete.
+ * Data workspace (katalog, style, kanal, listing, rilis/QC, ledger, pengaturan) kini disimpan di
+ * Real-Time Database (Postgres, lihat `src/lib/realtimeSync.js`) dan tersimpan otomatis. Storage
+ * (bucket `inviline-foundry`) tetap dipakai untuk file biner:
+ *  - font (`fonts/<fontId>/<styleId>/…`), paket rilis (`releases/<fontId>/…`), backup JSON (`backups/…`)
+ *    — upload / list / download / delete;
+ *  - snapshot lama `workspace/state.json` — hanya DIBACA untuk migrasi satu kali ke database.
  *
- * Bila Supabase tidak dikonfigurasi: snapshot/backup cloud melempar `NOT_CONFIGURED`, aset
- * (upload/list/download/delete) memakai IndexedDB lokal, dan data workspace tetap di
- * localStorage seperti sebelumnya — dengan guard peran yang sama.
+ * Bila Supabase tidak dikonfigurasi: backup cloud melempar `NOT_CONFIGURED`, aset memakai
+ * IndexedDB lokal, dan data workspace tetap di localStorage — dengan guard peran yang sama.
  *
  * Hak akses (lapisan service — dicek ulang terhadap sesi aktif di setiap operasi):
- *  - admin: baca, upload, sync, timpa, dan hapus di semua path.
- *  - team : baca semua; upload font produksi/QC & spesimen/aset rilis (rilis tanpa timpa);
- *           pull snapshot hanya mode gabung (merge). DIBLOKIR: push/timpa snapshot workspace,
- *           pull mode ganti, hapus snapshot/backup, dan hapus/purge arsip rilis & file font.
+ *  - admin: baca, upload, timpa, backup/restore, dan hapus di semua path.
+ *  - team : baca semua; upload font produksi/QC & spesimen/aset rilis (rilis tanpa timpa).
+ *           DIBLOKIR: backup/restore cloud, hapus/purge arsip rilis, file font, dan backup.
  *
  * Catatan keamanan: guard di sini adalah guard aplikasi. Penegakan sesungguhnya di server
- * wajib lewat RLS policy bucket (lihat `supabase/storage-policies.sql`).
+ * lewat RLS policy bucket (`supabase/storage-policies.sql`, memakai `public.foundry_role()`).
  */
 import storage from '../services/storageService.js';
 import { getSession } from '../services/authService.js';
@@ -33,7 +32,7 @@ export const ASSET_EXTENSIONS = ['.otf', '.ttf', '.woff2', '.zip', '.pdf', '.png
 export const ASSET_MAX_BYTES = 50 * 1024 * 1024;
 
 /** Aksi storage → kunci i18n `storage.action_<id>`. */
-export const STORAGE_ACTIONS = ['read', 'upload', 'overwrite', 'delete', 'sync_push', 'pull_replace', 'pull_merge', 'backup_write'];
+export const STORAGE_ACTIONS = ['read', 'upload', 'overwrite', 'delete', 'pull_replace', 'backup_write'];
 
 /** Kode error → kunci i18n `storage.err_<code>`. */
 export const STORAGE_ERRORS = [
@@ -69,7 +68,6 @@ export function canStorage(role, action, path = '') {
   const root = rootOf(path);
   switch (action) {
     case 'read':
-    case 'pull_merge':
       return true;
     case 'upload':
       return root === ROOTS.fonts || root === ROOTS.releases;
@@ -77,7 +75,7 @@ export function canStorage(role, action, path = '') {
       // Tim boleh memperbarui file font produksi/QC miliknya, bukan arsip rilis/snapshot/pengaturan inti.
       return root === ROOTS.fonts;
     default:
-      // delete, sync_push, pull_replace, backup_write
+      // delete, pull_replace (restore backup), backup_write
       return false;
   }
 }
@@ -89,45 +87,21 @@ function guard(action, path) {
 }
 
 // ---------------------------------------------------------------------------
-// Status (untuk badge/panel; dipakai via useSyncExternalStore)
+// Status Storage (untuk panel; dipakai via useSyncExternalStore)
 // ---------------------------------------------------------------------------
-const STATUS_KEY = 'inviline.v1.__cloud';
 const listeners = new Set();
-
-function readPersisted() {
-  try {
-    return JSON.parse(window.localStorage.getItem(STATUS_KEY) ?? '{}') ?? {};
-  } catch {
-    return {};
-  }
-}
 
 let status = {
   backend: storageBackend(),
   bucket: supabaseConfig.bucket,
   host: supabaseHost(),
   issue: supabaseConfig.issue,
-  busy: null, // 'push' | 'pull' | 'backup' | null
+  busy: null, // 'backup' | null
   lastError: null,
-  lastSyncAt: null,
-  lastPullAt: null,
-  autoSync: false,
-  ...pick(readPersisted(), ['lastSyncAt', 'lastPullAt', 'autoSync']),
 };
-
-function pick(obj, keys) {
-  const out = {};
-  for (const k of keys) if (obj[k] !== undefined) out[k] = obj[k];
-  return out;
-}
 
 function setStatus(patch) {
   status = { ...status, ...patch };
-  try {
-    window.localStorage.setItem(STATUS_KEY, JSON.stringify(pick(status, ['lastSyncAt', 'lastPullAt', 'autoSync'])));
-  } catch {
-    /* kuota penuh — status tetap di memori */
-  }
   listeners.forEach((fn) => fn());
 }
 
@@ -377,27 +351,11 @@ export async function removeFontBinaries(fontId, styleId = null) {
 }
 
 // ---------------------------------------------------------------------------
-// Snapshot workspace
+// Snapshot workspace lama (sebelum Real-Time Database) — hanya dibaca untuk migrasi satu kali.
 // ---------------------------------------------------------------------------
 const toJsonBlob = (obj) => new Blob([JSON.stringify(obj)], { type: 'application/json' });
 
-/** Sync Now — tulis snapshot lokal ke `workspace/state.json` (khusus admin). */
-export async function pushWorkspace() {
-  guard('sync_push', WORKSPACE_PATH);
-  guard('overwrite', WORKSPACE_PATH);
-  setStatus({ busy: 'push', lastError: null });
-  try {
-    const snapshot = { ...storage.exportBackup(), synced_by: getSession()?.email ?? null };
-    await run((b) => b.upload(WORKSPACE_PATH, toJsonBlob(snapshot), { upsert: true, contentType: 'application/json', cacheControl: '0' }));
-    setStatus({ busy: null, lastSyncAt: snapshot.exported_at });
-    return snapshot.exported_at;
-  } catch (e) {
-    setStatus({ busy: null, lastError: e.code ?? 'UNKNOWN' });
-    throw e;
-  }
-}
-
-/** Info snapshot cloud (waktu ubah & ukuran) atau null bila belum ada. */
+/** Info snapshot lama (waktu ubah & ukuran) atau null bila belum ada. */
 export async function remoteWorkspaceInfo() {
   const rows = await listAssets(ROOTS.workspace);
   return rows.find((r) => r.path === WORKSPACE_PATH) ?? null;
@@ -413,26 +371,17 @@ async function readJson(path) {
 }
 
 /**
- * Pull from Cloud. `replace` (admin) menimpa data lokal; `merge` (tim & admin)
- * hanya menambah/memperbarui record berdasarkan id.
- * @param {{mode?: 'replace'|'merge'}} [opts]
+ * Baca snapshot lama `workspace/state.json` (hasil Sync Now versi sebelumnya) untuk dimigrasikan
+ * ke Real-Time Database. Tidak pernah melempar: null bila tidak ada / rusak / tidak dikonfigurasi.
  */
-export async function pullWorkspace({ mode = 'merge' } = {}) {
-  guard(mode === 'replace' ? 'pull_replace' : 'pull_merge', WORKSPACE_PATH);
-  setStatus({ busy: 'pull', lastError: null });
+export async function readLegacySnapshot() {
+  if (!isSupabaseConfigured()) return null;
   try {
-    const snapshot = await readJson(WORKSPACE_PATH);
-    let summary;
-    try {
-      summary = storage.importBackup(snapshot, { mode });
-    } catch (e) {
-      throw e.code === 'BACKUP_NEWER' ? e : fail('INVALID_SNAPSHOT', e);
-    }
-    setStatus({ busy: null, lastPullAt: new Date().toISOString() });
-    return summary;
-  } catch (e) {
-    setStatus({ busy: null, lastError: e.code ?? 'UNKNOWN' });
-    throw e;
+    if (!(await remoteWorkspaceInfo())) return null;
+    const snap = await readJson(WORKSPACE_PATH);
+    return snap && snap.app === 'inviline-foundry-os' && typeof snap.data === 'object' ? snap : null;
+  } catch {
+    return null;
   }
 }
 
@@ -459,34 +408,4 @@ export const listCloudBackups = () => listAssets(ROOTS.backups);
 export async function restoreCloudBackup(path) {
   guard('pull_replace', path);
   return storage.importBackup(await readJson(path), { mode: 'replace' });
-}
-
-// ---------------------------------------------------------------------------
-// Auto-sync (admin): push snapshot beberapa detik setelah perubahan data lokal.
-// ---------------------------------------------------------------------------
-let autoTimer = null;
-let autoUnsub = null;
-const AUTO_DELAY = 5000;
-
-export function setAutoSync(on) {
-  setStatus({ autoSync: Boolean(on) });
-}
-
-/** Mulai pengamat auto-sync. Mengembalikan fungsi berhenti. */
-export function startAutoSync() {
-  autoUnsub?.();
-  autoUnsub = storage.subscribe((entity) => {
-    if (String(entity).startsWith('__') || !status.autoSync || !isSupabaseConfigured()) return;
-    if (!canStorage(currentRole(), 'sync_push', WORKSPACE_PATH)) return;
-    clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => {
-      if (status.busy) return;
-      pushWorkspace().catch(() => {});
-    }, AUTO_DELAY);
-  });
-  return () => {
-    clearTimeout(autoTimer);
-    autoUnsub?.();
-    autoUnsub = null;
-  };
 }

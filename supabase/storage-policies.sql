@@ -1,47 +1,75 @@
--- Inviline Foundry OS — contoh RLS policy untuk bucket Supabase Storage.
+-- Inviline Foundry OS — RLS policy untuk bucket Supabase Storage (file biner).
 --
--- Bucket: inviline-foundry (sesuaikan dengan VITE_SUPABASE_BUCKET), buat sebagai bucket PRIVAT.
+-- Jalankan SETELAH supabase/realtime-schema.sql (policy di bawah memakai public.foundry_role():
+-- peran dari JWT Supabase Auth app_metadata.role, atau foundry_config.anon_role untuk anon key).
+-- Aman dijalankan ulang.
+--
+-- Bucket: inviline-foundry (sesuaikan dengan VITE_SUPABASE_BUCKET), dibuat PRIVAT.
 -- Struktur path:
---   workspace/state.json            snapshot workspace (Sync Now / Pull from Cloud)
 --   fonts/<fontId>/<styleId>/<file>  file font hasil Upload & X-Ray
 --   releases/<fontId>/<file>         paket rilis, spesimen, PDF lisensi, CSV
---   backups/<file>.json              backup JSON cloud
+--   backups/<file>.json              backup JSON cloud (khusus admin)
+--   workspace/state.json             snapshot LAMA (sebelum Real-Time Database) — hanya dibaca untuk
+--                                    migrasi satu kali; data workspace kini ada di tabel foundry_*.
 --
--- PENTING: login aplikasi (Admin / Tim) saat ini adalah gerbang sisi klien, bukan Supabase Auth.
--- Semua request memakai anon key, sehingga guard Admin vs Tim di src/lib/foundryStorage.js adalah
--- guard APLIKASI. Policy di bawah membatasi apa yang bisa dilakukan anon key (mis. tidak ada
--- penghapusan workspace/backups lewat anon), tetapi pemisahan peran yang kuat di server
--- membutuhkan Supabase Auth (role di JWT) — lihat catatan di README.
---
--- Jalankan di Supabase → SQL Editor.
+-- Hak akses (cermin canStorage di src/lib/foundryStorage.js):
+--   admin : baca, upload, timpa, dan hapus di semua folder.
+--   team  : baca semua; upload fonts/ & releases/; timpa hanya fonts/; tidak bisa menghapus apa pun,
+--           tidak bisa menulis backups/ maupun workspace/.
 
 insert into storage.buckets (id, name, public)
 values ('inviline-foundry', 'inviline-foundry', false)
 on conflict (id) do nothing;
 
--- Baca semua objek di bucket.
+drop policy if exists "inviline read" on storage.objects;
+drop policy if exists "inviline insert" on storage.objects;
+drop policy if exists "inviline update" on storage.objects;
+drop policy if exists "inviline delete" on storage.objects;
+
+-- Baca semua objek di bucket (admin & tim).
 create policy "inviline read"
   on storage.objects for select to anon, authenticated
-  using (bucket_id = 'inviline-foundry');
+  using (
+    bucket_id = 'inviline-foundry'
+    and (select public.foundry_role()) in ('admin', 'team')
+  );
 
--- Upload objek baru di semua folder yang dikenal.
+-- Upload objek baru.
 create policy "inviline insert"
   on storage.objects for insert to anon, authenticated
   with check (
     bucket_id = 'inviline-foundry'
-    and (storage.foldername(name))[1] in ('workspace', 'fonts', 'releases', 'backups')
+    and (
+      ((select public.foundry_role()) = 'admin'
+        and (storage.foldername(name))[1] in ('workspace', 'fonts', 'releases', 'backups'))
+      or ((select public.foundry_role()) = 'team'
+        and (storage.foldername(name))[1] in ('fonts', 'releases'))
+    )
   );
 
--- Timpa (upsert): snapshot workspace & file font. Arsip rilis dan backup tidak bisa ditimpa.
+-- Timpa (upsert): admin semua folder; tim hanya file font produksi/QC.
 create policy "inviline update"
   on storage.objects for update to anon, authenticated
-  using (bucket_id = 'inviline-foundry' and (storage.foldername(name))[1] in ('workspace', 'fonts'))
-  with check (bucket_id = 'inviline-foundry' and (storage.foldername(name))[1] in ('workspace', 'fonts'));
+  using (
+    bucket_id = 'inviline-foundry'
+    and (
+      (select public.foundry_role()) = 'admin'
+      or ((select public.foundry_role()) = 'team' and (storage.foldername(name))[1] = 'fonts')
+    )
+  )
+  with check (
+    bucket_id = 'inviline-foundry'
+    and (
+      ((select public.foundry_role()) = 'admin'
+        and (storage.foldername(name))[1] in ('workspace', 'fonts', 'releases', 'backups'))
+      or ((select public.foundry_role()) = 'team' and (storage.foldername(name))[1] = 'fonts')
+    )
+  );
 
--- Hapus: file font & file rilis (tombol hapus hanya tampil untuk Admin di aplikasi).
--- Snapshot workspace dan backup TIDAK bisa dihapus lewat anon key — hapus dari dashboard Supabase.
--- Untuk mengizinkan Admin menghapus backup dari aplikasi, tambahkan 'backups' ke daftar ini
--- (idealnya setelah memakai Supabase Auth dengan klaim role admin).
+-- Hapus: khusus admin (file font, arsip rilis, backup, snapshot lama).
 create policy "inviline delete"
   on storage.objects for delete to anon, authenticated
-  using (bucket_id = 'inviline-foundry' and (storage.foldername(name))[1] in ('fonts', 'releases'));
+  using (
+    bucket_id = 'inviline-foundry'
+    and (select public.foundry_role()) = 'admin'
+  );

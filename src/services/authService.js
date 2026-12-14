@@ -142,6 +142,17 @@ let current = readSession();
 const listeners = new Set();
 const emit = () => listeners.forEach((fn) => fn(current));
 
+/**
+ * Hook login berhasil — dipakai Real-Time Database untuk ikut login ke Supabase Auth
+ * (email & password yang sama) agar RLS di server menegakkan peran. Password hanya
+ * diteruskan di memori saat itu juga; tidak pernah disimpan oleh authService.
+ */
+const loginHooks = new Set();
+export function onCredentialLogin(fn) {
+  loginHooks.add(fn);
+  return () => loginHooks.delete(fn);
+}
+
 export function getSession() {
   return current;
 }
@@ -209,6 +220,13 @@ export function login({ id, password, role }) {
     store()?.setItem(SESSION_KEY, JSON.stringify(current));
   } catch {
     /* penyimpanan penuh/diblokir: sesi tetap aktif di memori untuk tab ini */
+  }
+  for (const fn of loginHooks) {
+    try {
+      fn({ email: account.email, password, role });
+    } catch {
+      /* hook tidak boleh menggagalkan login */
+    }
   }
   emit();
   return current;

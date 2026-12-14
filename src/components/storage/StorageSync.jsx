@@ -3,7 +3,6 @@ import {
   Cloud,
   HardDrive,
   CloudUpload,
-  CloudDownload,
   RefreshCw,
   Loader2,
   LockKeyhole,
@@ -14,20 +13,20 @@ import {
   Upload,
   History,
   FolderArchive,
+  Database,
+  DatabaseZap,
+  Save,
+  ShieldAlert,
+  WifiOff,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/index.jsx';
 import { useToast } from '../Toaster.jsx';
 import { Button, Card, cx, fmtBytes } from '../ui.jsx';
-import { useStorageStatus, useLocalQuota, useStorageAccess } from '../../hooks/useCloudStorage.js';
+import { useStorageStatus, useLocalQuota, useStorageAccess, useRealtimeStatus } from '../../hooks/useCloudStorage.js';
 import { clearRuntime } from '../../services/fontRuntime.js';
 import {
   ASSET_EXTENSIONS,
   ROOTS,
-  WORKSPACE_PATH,
-  pushWorkspace,
-  pullWorkspace,
-  remoteWorkspaceInfo,
-  setAutoSync,
   saveCloudBackup,
   listCloudBackups,
   restoreCloudBackup,
@@ -38,6 +37,7 @@ import {
   validateAsset,
   safeName,
 } from '../../lib/foundryStorage.js';
+import { flushNow, resyncNow, runLegacyMigration } from '../../lib/realtimeSync.js';
 
 /** Terjemahkan error storage (kode `storage.err_*`, fallback ke tError). */
 function useStorageError() {
@@ -55,16 +55,34 @@ function LockedButton({ label, size = 'sm' }) {
   );
 }
 
+/** Warna badge per status Real-Time Database. */
+const STATE_TONE = {
+  OFF: 'bg-steel text-ink-3 ring-line-strong',
+  CONNECTING: 'bg-sky-400/10 text-sky-300 ring-sky-400/30',
+  SYNCING: 'bg-sky-400/10 text-sky-300 ring-sky-400/30',
+  LIVE: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30',
+  OFFLINE: 'bg-amber-400/10 text-amber-300 ring-amber-400/30',
+  ERROR: 'bg-rose-500/10 text-rose-300 ring-rose-400/40',
+};
+
 /**
- * Badge status backend: "Cloud Storage: Supabase Connected" / "Cloud Storage: Local Fallback".
- * `compact` = titik + label pendek (sidebar mode rail).
+ * Badge status Real-Time Database: "Real-Time: Live" / "Offline" / … / "Lokal (Fallback)".
+ * `compact` = label pendek (sidebar mode rail). Titik berdenyut saat Live.
  */
 export function StorageStatusBadge({ compact = false, onClick }) {
   const { t, fmtDateTime } = useI18n();
-  const s = useStorageStatus();
-  const cloud = s.backend === 'SUPABASE';
-  const Icon = cloud ? Cloud : HardDrive;
-  const title = `${t(`storage.badge_${s.backend}`)}${cloud ? ` · ${s.bucket} · ${t('storage.last_sync')}: ${s.lastSyncAt ? fmtDateTime(s.lastSyncAt) : t('storage.never')}` : ''}`;
+  const rt = useRealtimeStatus();
+  const st = rt.state;
+  const busy = st === 'CONNECTING' || st === 'SYNCING';
+  const Icon = st === 'OFF' ? HardDrive : st === 'OFFLINE' ? WifiOff : st === 'ERROR' ? ShieldAlert : Database;
+  const title = [
+    t(`realtime.badge_${st}`),
+    rt.configured && rt.host,
+    rt.pending ? t('realtime.pending_n', { n: rt.pending }) : rt.configured && t('realtime.pending_none'),
+    rt.lastWriteAt && `${t('realtime.last_write')}: ${fmtDateTime(rt.lastWriteAt)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const Tag = onClick ? 'button' : 'span';
   return (
     <Tag
@@ -72,152 +90,181 @@ export function StorageStatusBadge({ compact = false, onClick }) {
       onClick={onClick}
       title={title}
       aria-label={title}
+      aria-live="polite"
       className={cx(
         'inline-flex min-w-0 items-center gap-1.5 rounded-md font-mono ring-1 ring-inset',
         compact ? 'px-1 py-0.5 text-[8.5px]' : 'px-2 py-1 text-[10.5px]',
         onClick && 'cursor-pointer transition-colors duration-180 hover:bg-steel-2',
-        cloud ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30' : 'bg-steel text-ink-3 ring-line-strong',
-        s.lastError && 'ring-rose-400/40',
+        STATE_TONE[st] ?? STATE_TONE.OFF,
       )}
     >
-      {s.busy ? <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" /> : <Icon className="size-3 shrink-0" aria-hidden="true" />}
-      <span className="truncate">{compact ? t(`storage.badge_short_${s.backend}`) : t(`storage.badge_${s.backend}`)}</span>
-      {s.lastError && <AlertTriangle className="size-3 shrink-0 text-rose-300" aria-hidden="true" />}
+      {busy ? (
+        <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />
+      ) : st === 'LIVE' ? (
+        <span className="relative flex size-2 shrink-0" aria-hidden="true">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
+          <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+        </span>
+      ) : (
+        <Icon className="size-3 shrink-0" aria-hidden="true" />
+      )}
+      <span className="truncate">{compact ? t(`realtime.badge_short_${st}`) : t(`realtime.badge_${st}`)}</span>
+      {!compact && rt.pending > 0 && <span className="shrink-0 tabular-nums opacity-80">· {rt.pending}</span>}
     </Tag>
   );
 }
 
-/** Panel Storage & Sync — status backend, Sync Now / Pull from Cloud, backup cloud. */
+/**
+ * Panel Storage & Sync — status Real-Time Database (PostgreSQL + Realtime) dan Storage file
+ * biner (bucket), aksi simpan sekarang / muat ulang / migrasi, serta backup cloud (admin).
+ */
 export function StorageSyncCard({ className }) {
   const { t, fmtDateTime } = useI18n();
   const toast = useToast();
   const errText = useStorageError();
   const s = useStorageStatus();
+  const rt = useRealtimeStatus();
   const quota = useLocalQuota();
   const access = useStorageAccess();
   const cloud = s.backend === 'SUPABASE';
-  const [remote, setRemote] = useState(undefined); // undefined = belum dimuat, null = tidak ada
   const [backups, setBackups] = useState(null);
-
-  const canPush = access.can('sync_push', WORKSPACE_PATH);
-  const canReplace = access.can('pull_replace', WORKSPACE_PATH);
+  const [busy, setBusy] = useState(null); // 'flush' | 'migrate' | null
   const canBackup = access.can('backup_write', ROOTS.backups);
+  const isAdmin = access.role === 'admin';
+  const dbBusy = rt.state === 'CONNECTING' || rt.state === 'SYNCING';
 
   const refresh = useCallback(async () => {
-    if (!cloud) return;
-    try {
-      setRemote(await remoteWorkspaceInfo());
-    } catch {
-      setRemote(null);
-    }
-    if (canBackup) setBackups(await listCloudBackups().catch(() => []));
+    if (cloud && canBackup) setBackups(await listCloudBackups().catch(() => []));
   }, [cloud, canBackup]);
 
   useEffect(() => {
     refresh();
-  }, [refresh, s.lastSyncAt]);
+  }, [refresh]);
 
-  async function act(fn, ok) {
+  async function saveNow() {
+    setBusy('flush');
     try {
-      const res = await fn();
-      if (ok) toast(ok(res), 'success');
+      await flushNow();
+      toast(t('realtime.flush_done'), 'success');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function migrate() {
+    if (!window.confirm(t('realtime.migrate_confirm'))) return;
+    setBusy('migrate');
+    try {
+      const res = await runLegacyMigration();
+      toast(res.found ? t('realtime.migrate_done', { n: res.snapshot }) : t('realtime.migrate_none'), res.found ? 'success' : 'info');
+    } catch (e) {
+      toast(t(`realtime.err_${e?.code ?? 'UNKNOWN'}`), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function backupNow() {
+    try {
+      const path = await saveCloudBackup();
+      toast(t('storage.backup_done', { name: path.split('/').pop() }), 'success');
     } catch (e) {
       toast(errText(e), 'error');
     }
     refresh();
   }
 
-  const syncNow = () => act(pushWorkspace, (at) => t('storage.sync_done', { time: fmtDateTime(at) }));
-  const pullMerge = () => act(() => pullWorkspace({ mode: 'merge' }).then(afterPull), (n) => t('storage.pull_done', { n }));
-  const pullReplace = () => {
-    if (!window.confirm(t('storage.pull_replace_confirm'))) return;
-    act(() => pullWorkspace({ mode: 'replace' }).then(afterPull), (n) => t('storage.pull_done', { n }));
-  };
-  const backupNow = () => act(saveCloudBackup, (path) => t('storage.backup_done', { name: path.split('/').pop() }));
+  const role = rt.serverRole ? t(`auth.badge_role_${rt.serverRole}`) : t('realtime.role_none');
+  const errKey = (c) => t(`realtime.err_${c}`);
 
   return (
-    <Card title={t('storage.title')} icon={cloud ? Cloud : HardDrive} actions={<StorageStatusBadge />} className={className}>
-      <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-        <Row label={t('storage.backend_label')} value={t(`storage.backend_${s.backend}`)} />
-        <Row label={t('storage.bucket_label')} value={cloud ? s.bucket : '—'} mono />
-        {cloud && <Row label={t('storage.host_label')} value={s.host} mono />}
-        <Row label={t('storage.last_sync')} value={s.lastSyncAt ? fmtDateTime(s.lastSyncAt) : t('storage.never')} />
-        <Row label={t('storage.last_pull')} value={s.lastPullAt ? fmtDateTime(s.lastPullAt) : t('storage.never')} />
-        {cloud && (
-          <Row
-            label={t('storage.remote_snapshot')}
-            value={remote === undefined ? '…' : remote ? `${fmtDateTime(remote.updatedAt)} · ${fmtBytes(remote.size)}` : t('storage.remote_none')}
-          />
-        )}
-      </dl>
-
-      {s.issue && (
-        <p className={cx('mt-3 flex items-start gap-1.5 text-xs', s.issue === 'NOT_CONFIGURED' ? 'text-ink-3' : 'text-rose-300')}>
-          <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" /> {t(`storage.issue_${s.issue}`)}
-        </p>
-      )}
-      {quota && (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-300">
-          <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" /> {t(cloud ? 'storage.quota_cloud' : 'storage.quota_local')}
-        </p>
-      )}
-      {s.lastError && (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-rose-300" role="alert">
-          <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" /> {t('storage.last_error', { error: t(`storage.err_${s.lastError}`) })}
-        </p>
-      )}
-
-      {cloud && (
-        <>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {canPush ? (
-              <Button size="sm" variant="accent" onClick={syncNow} disabled={!!s.busy} title={t('storage.sync_now_hint')}>
-                {s.busy === 'push' ? <Loader2 className="size-3.5 animate-spin" /> : <CloudUpload className="size-3.5" />} {t(s.busy === 'push' ? 'storage.syncing' : 'storage.sync_now')}
-              </Button>
-            ) : (
-              <LockedButton label={t('storage.sync_now')} />
-            )}
-            <Button size="sm" onClick={pullMerge} disabled={!!s.busy || !remote} title={t('storage.pull_hint')}>
-              {s.busy === 'pull' ? <Loader2 className="size-3.5 animate-spin" /> : <CloudDownload className="size-3.5" />} {t(s.busy === 'pull' ? 'storage.pulling' : 'storage.pull')}
-            </Button>
-            {canReplace ? (
-              <Button size="sm" variant="danger" onClick={pullReplace} disabled={!!s.busy || !remote} title={t('storage.pull_replace_hint')}>
-                <History className="size-3.5" /> {t('storage.pull_replace')}
-              </Button>
-            ) : (
-              <LockedButton label={t('storage.pull_replace')} />
-            )}
-            <Button size="sm" variant="ghost" onClick={refresh} disabled={!!s.busy} title={t('storage.refresh')} aria-label={t('storage.refresh')}>
-              <RefreshCw className="size-3.5" />
-            </Button>
-          </div>
-          {canPush && (
-            <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs text-ink-2">
-              <input type="checkbox" checked={s.autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="mt-0.5 size-4 accent-lime-400" />
-              <span>
-                {t('storage.autosync')}
-                <span className="block text-[11px] text-ink-4">{t('storage.autosync_hint')}</span>
-              </span>
-            </label>
+    <Card title={t('realtime.title')} icon={rt.configured ? DatabaseZap : HardDrive} actions={<StorageStatusBadge />} className={className}>
+      {/* ---- Real-Time Database */}
+      <section aria-labelledby="rt-db">
+        <h4 id="rt-db" className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">
+          <Database className="size-3.5" aria-hidden="true" /> {t('realtime.db_section')}
+        </h4>
+        <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+          <Row label={t('realtime.state_label')} value={t(`realtime.state_${rt.state}`)} wide />
+          {rt.configured && <Row label={t('realtime.project_label')} value={rt.host || '—'} mono />}
+          {rt.configured && (
+            <Row label={t('realtime.role_label')} value={rt.roleSource ? `${role} · ${t(`realtime.source_${rt.roleSource}`)}` : '…'} />
           )}
+          {rt.configured && <Row label={t('realtime.pending_label')} value={rt.pending ? t('realtime.pending_n', { n: rt.pending }) : t('realtime.pending_none')} />}
+          {rt.configured && <Row label={t('realtime.last_write')} value={rt.lastWriteAt ? fmtDateTime(rt.lastWriteAt) : t('realtime.never')} />}
+          {rt.configured && <Row label={t('realtime.last_event')} value={rt.lastEventAt ? fmtDateTime(rt.lastEventAt) : t('realtime.never')} />}
+          {rt.configured && <Row label={t('realtime.hydrated')} value={rt.hydratedAt ? fmtDateTime(rt.hydratedAt) : t('realtime.never')} />}
+          {rt.configured && (
+            <Row
+              label={t('realtime.migration_label')}
+              value={`${t(`realtime.migration_${rt.migration}`)}${rt.migrationAt ? ` · ${fmtDateTime(rt.migrationAt)}` : ''}`}
+            />
+          )}
+        </dl>
 
-          {canBackup && <CloudBackups backups={backups} busy={s.busy} onBackup={backupNow} onChanged={refresh} />}
-        </>
-      )}
+        {s.issue && (
+          <Alert tone={s.issue === 'NOT_CONFIGURED' ? 'muted' : 'error'}>{t(`storage.issue_${s.issue}`)}</Alert>
+        )}
+        {rt.issue && <Alert tone="error">{errKey(rt.issue)}</Alert>}
+        {rt.roleMismatch && <Alert tone="warn">{t('realtime.role_mismatch', { role })}</Alert>}
+        {rt.lastError && !rt.issue && (
+          <Alert tone={rt.lastError === 'NETWORK' ? 'warn' : 'error'} role="alert">
+            {t('realtime.last_error', { error: errKey(rt.lastError), time: rt.lastErrorAt ? fmtDateTime(rt.lastErrorAt) : '—' })}
+          </Alert>
+        )}
 
-      <p className="mt-4 text-[11px] text-ink-4">{t(cloud ? (access.role === 'admin' ? 'storage.note_admin' : 'storage.note_team') : 'storage.note_local')}</p>
+        {rt.configured && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" variant={rt.pending ? 'accent' : 'ghost'} onClick={saveNow} disabled={!rt.pending || dbBusy || busy === 'flush'} title={t('realtime.flush_hint')}>
+              {busy === 'flush' ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} {t('realtime.flush')}
+            </Button>
+            <Button size="sm" onClick={resyncNow} disabled={dbBusy} title={t('realtime.resync_hint')}>
+              {dbBusy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} {t('realtime.resync')}
+            </Button>
+            {isAdmin ? (
+              <Button size="sm" variant="ghost" onClick={migrate} disabled={rt.state !== 'LIVE' || !!busy} title={t('realtime.migrate_hint')}>
+                {busy === 'migrate' ? <Loader2 className="size-3.5 animate-spin" /> : <History className="size-3.5" />} {t('realtime.migrate_again')}
+              </Button>
+            ) : (
+              <LockedButton label={t('realtime.migrate_again')} />
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* ---- Storage file biner */}
+      <section className="mt-5 border-t border-line-soft pt-4" aria-labelledby="rt-storage">
+        <h4 id="rt-storage" className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">
+          {cloud ? <Cloud className="size-3.5" aria-hidden="true" /> : <HardDrive className="size-3.5" aria-hidden="true" />} {t('realtime.storage_section')}
+        </h4>
+        <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+          <Row label={t('storage.backend_label')} value={t(`storage.backend_${s.backend}`)} />
+          <Row label={t('storage.bucket_label')} value={cloud ? s.bucket : '—'} mono />
+          <Row label={t('realtime.folders_label')} value={cloud ? 'fonts/ · releases/ · backups/' : t('realtime.folders_local')} mono={cloud} wide />
+        </dl>
+        {quota && <Alert tone="warn">{t(rt.state === 'LIVE' ? 'storage.quota_cloud' : 'storage.quota_local')}</Alert>}
+        {s.lastError && <Alert tone="error">{t('storage.last_error', { error: t(`storage.err_${s.lastError}`) })}</Alert>}
+        {canBackup && cloud && <CloudBackups backups={backups} busy={s.busy} onBackup={backupNow} onChanged={refresh} />}
+      </section>
+
+      <p className="mt-4 text-[11px] text-ink-4">{t(rt.configured ? 'realtime.note_live' : 'realtime.note_local')}</p>
+      {rt.configured && <p className="mt-1 text-[11px] text-ink-4">{t(isAdmin ? 'realtime.note_admin' : 'realtime.note_team')}</p>}
     </Card>
   );
-
-  function afterPull(summary) {
-    clearRuntime();
-    return Object.values(summary ?? {}).reduce((a, n) => a + n, 0);
-  }
 }
 
-function Row({ label, value, mono = false }) {
+function Alert({ tone = 'muted', role, children }) {
+  const cls = { muted: 'text-ink-3', warn: 'text-amber-300', error: 'text-rose-300' }[tone];
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-line-soft py-1.5">
+    <p className={cx('mt-2 flex items-start gap-1.5 text-xs', cls)} role={role}>
+      <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" /> <span>{children}</span>
+    </p>
+  );
+}
+
+function Row({ label, value, mono = false, wide = false }) {
+  return (
+    <div className={cx('flex items-center justify-between gap-3 border-b border-line-soft py-1.5', wide && 'sm:col-span-2')}>
       <dt className="text-xs text-ink-3">{label}</dt>
       <dd className={cx('min-w-0 truncate text-right text-ink-2', mono ? 'font-mono text-xs' : 'text-xs')}>{value}</dd>
     </div>

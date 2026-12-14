@@ -8,7 +8,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check:i18n": "node scripts/check-i18n.mjs"
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "check:security": "node scripts/check-security.mjs",
+    "check:realtime": "node scripts/test-realtime.mjs",
+    "check": "npm run check:i18n && npm run check:security && npm run check:realtime && npm run build"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

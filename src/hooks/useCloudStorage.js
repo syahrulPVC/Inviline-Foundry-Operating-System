@@ -1,9 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import storage from '../services/storageService.js';
 import { getStorageStatus, subscribeStorageStatus, canStorage } from '../lib/foundryStorage.js';
+import { getRealtimeStatus, subscribeRealtimeStatus } from '../lib/realtimeSync.js';
 import { useSession } from './useAuth.js';
 
-/** Status cloud storage (backend, bucket, sync terakhir, busy, error). */
+/** Status Real-Time Database (koneksi, peran server, antrean simpan, migrasi). */
+export function useRealtimeStatus() {
+  return useSyncExternalStore(subscribeRealtimeStatus, getRealtimeStatus, getRealtimeStatus);
+}
+
+/** Status Storage file biner (backend, bucket, busy, error). */
 export function useStorageStatus() {
   return useSyncExternalStore(subscribeStorageStatus, getStorageStatus, getStorageStatus);
 }

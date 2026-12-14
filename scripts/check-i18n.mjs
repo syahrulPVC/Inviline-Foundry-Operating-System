@@ -11,6 +11,7 @@ import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
 import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
 import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
+import { REALTIME_STATES, REALTIME_ERRORS, ROLE_SOURCES, MIGRATION_STATES } from '../src/lib/realtimeDefs.js';
 import { CSV_DATASET_IDS, CSV_ERRORS, CSV_MODES, CSV_EMPTY_POLICIES, CSV_ROW_ACTIONS, CSV_SKIP_REASONS, CSV_COLUMN_TYPES } from '../src/services/csvDefs.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
@@ -122,12 +123,18 @@ const dyn = {
   access: ADMIN_ACTIONS.map((a) => `action_${a}`)
     .concat(['production', 'qc', 'coverage', 'readiness'].map((k) => `team_can_${k}`))
     .concat(['ledger', 'core', 'data'].map((k) => `team_cannot_${k}`)),
-  // Storage & Sync (src/lib/foundryStorage.js, src/lib/supabase.js, src/components/storage/StorageSync.jsx)
+  // Storage file biner (src/lib/foundryStorage.js, src/lib/supabase.js, src/components/storage/StorageSync.jsx)
   storage: STORAGE_ACTIONS.map((a) => `action_${a}`)
     .concat(STORAGE_ERRORS.map((c) => `err_${c}`))
     .concat(STORAGE_BACKENDS.flatMap((b) => [`badge_${b}`, `badge_short_${b}`, `backend_${b}`]))
     .concat(STORAGE_ISSUES.map((i) => `issue_${i}`))
-    .concat(['syncing', 'pulling', 'pull', 'uploading', 'quota_cloud', 'quota_local', 'note_admin', 'note_team', 'note_local']),
+    .concat(['uploading', 'quota_cloud', 'quota_local']),
+  // Real-Time Database (src/lib/realtimeSync.js, src/lib/realtimeDefs.js, StorageSync.jsx)
+  realtime: REALTIME_STATES.flatMap((st) => [`state_${st}`, `badge_${st}`, `badge_short_${st}`])
+    .concat(REALTIME_ERRORS.map((c) => `err_${c}`))
+    .concat(ROLE_SOURCES.map((x) => `source_${x}`))
+    .concat(MIGRATION_STATES.map((x) => `migration_${x}`))
+    .concat(['note_live', 'note_local', 'note_admin', 'note_team']),
   // Import / Export CSV terstruktur (src/services/csvService.js, src/components/csv/CsvDataPanel.jsx)
   csv: CSV_DATASET_IDS.flatMap((d) => [`ds_${d}`, `ds_${d}_hint`])
     .concat(CSV_ERRORS.map((c) => `err_${c}`))
