@@ -22,6 +22,7 @@ import {
   GitCompareArrows,
   Radar,
   Rocket,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 /**
@@ -35,7 +36,7 @@ import {
  *  - `keywords`    → kunci i18n tambahan untuk Quick Find
  */
 const INSPECTOR_SIDE_TABS = ['styles', 'schedule'];
-const SYSTEM_SUB_VIEWS = ['settings', 'shortcuts'];
+const SYSTEM_SUB_VIEWS = ['settings', 'shortcuts', 'csv'];
 
 /** Item lintas tim, disematkan di atas semua board. */
 export const NAV_PINNED = [
@@ -107,6 +108,7 @@ export const NAV_BOARDS = [
     items: [
       { id: 'settings', icon: Settings2, to: () => ['system', null, 'settings'], active: (r) => r.mod === 'system' && r.view === 'settings', keywords: ['lang.label'], badge: 'lang' },
       { id: 'backup', icon: DatabaseBackup, to: () => ['system', null, 'backup'], active: (r) => r.mod === 'system' && !SYSTEM_SUB_VIEWS.includes(r.view), keywords: ['backup.export', 'backup.import'] },
+      { id: 'csv', icon: FileSpreadsheet, to: () => ['system', null, 'csv'], active: (r) => r.mod === 'system' && r.view === 'csv', keywords: ['csv.keywords'] },
       { id: 'shortcuts', icon: Keyboard, to: () => ['system', null, 'shortcuts'], active: (r) => r.mod === 'system' && r.view === 'shortcuts', keywords: ['system.shortcuts', 'sidebar.find'] },
     ],
   },

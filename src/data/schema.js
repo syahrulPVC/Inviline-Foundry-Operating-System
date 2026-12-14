@@ -52,7 +52,7 @@ export const ENTITIES = {
       xray_status: 'enum PASS|FAIL|PENDING',
       xray_report: 'object|null — ringkasan X-Ray (tanpa path glyph)',
       released_at: 'ISO date|null',
-      source: 'enum UPLOAD|SEED',
+      source: 'enum UPLOAD|SEED|CSV — CSV = entri log yang ditambahkan lewat Import CSV (tanpa file)',
       notes: 'string',
     },
   },

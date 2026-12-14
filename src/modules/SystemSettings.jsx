@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { DatabaseBackup, Settings2, Download, Upload, RotateCcw, Languages, Keyboard, PanelLeft } from 'lucide-react';
+import { DatabaseBackup, Settings2, Download, Upload, RotateCcw, Languages, Keyboard, PanelLeft, FileSpreadsheet } from 'lucide-react';
 import storage from '../services/storageService.js';
 import { ENTITY_NAMES, SCHEMA_VERSION } from '../data/schema.js';
 import { useI18n, LANGS } from '../i18n/index.jsx';
@@ -9,14 +9,17 @@ import { PageHeader, Card, Button, cx } from '../components/ui.jsx';
 import { StorageSyncCard } from '../components/storage/StorageSync.jsx';
 // Paket data modul (Coverage, Checklist, Listing, Ledger, Trend, tinjauan) — dimuat saat panel Backup dibuka.
 const WorkspaceSyncCard = lazy(() => import('../components/WorkspaceSync.jsx'));
+// Import / Export CSV terstruktur (semua peran; dataset Ledger khusus admin).
+const CsvDataPanel = lazy(() => import('../components/csv/CsvDataPanel.jsx'));
 
 /**
- * Modul 7 — Sistem: Pengaturan (bahasa ID / EN), Backup & Data JSON, dan Pintasan.
+ * Modul 7 — Sistem: Pengaturan (bahasa ID / EN), Backup & Data JSON, Import / Export CSV, dan Pintasan.
  * Hanya memakai API publik storageService (list, getPref/setPref, backup).
  */
 const TABS = [
   { id: 'settings', icon: Settings2 },
   { id: 'backup', icon: DatabaseBackup },
+  { id: 'csv', icon: FileSpreadsheet },
   { id: 'shortcuts', icon: Keyboard },
 ];
 
@@ -40,7 +43,17 @@ export default function SystemSettings({ view, navigate }) {
             </button>
           ))}
         </div>
-        {active === 'backup' ? <BackupPanel /> : active === 'settings' ? <SettingsPanel /> : <ShortcutsPanel />}
+        {active === 'backup' ? (
+          <BackupPanel />
+        ) : active === 'settings' ? (
+          <SettingsPanel />
+        ) : active === 'csv' ? (
+          <Suspense fallback={null}>
+            <CsvDataPanel />
+          </Suspense>
+        ) : (
+          <ShortcutsPanel />
+        )}
       </div>
     </div>
   );

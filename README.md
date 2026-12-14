@@ -52,6 +52,8 @@ yang cocok, bukan dipilih bebas:
 | Sistem › Pengaturan bahasa & Pintasan (preferensi pribadi) | ✅ | ✅ |
 | **Ledger Lisensi & Royalti** (`#/ledger`) | ✅ | ⛔ |
 | **Sistem › Backup & Data** (`#/system`, `#/system/-/backup`) | ✅ | ⛔ |
+| Sistem › Import / Export CSV — Katalog, Style, Kanal, Listing, Rilis (tambah/update, tanpa hapus) | ✅ | ✅ |
+| Import / Export CSV Lisensi & Royalti (Ledger) | ✅ | ⛔ |
 | Reset data, export/import backup JSON, export/import paket modul | ✅ | ⛔ |
 
 - Rute khusus admin yang dibuka akun Tim (sidebar, tautan, atau hash langsung) menampilkan layar
@@ -133,6 +135,42 @@ tidak bisa dihapus). Pemisahan peran yang kuat di server memerlukan Supabase Aut
   override Coverage, Checklist, Listing, Ledger, Trend Radar dan tinjauan kanibalisasi dalam satu berkas
   (`kind: workspace-modules`). Impor divalidasi, dipratinjau per bagian, digabung (bukan ditimpa) dan melewati
   entri duplikat (`src/services/workspaceService.js`).
+
+## Import / Export CSV terstruktur
+
+**Sistem › Import / Export CSV** (`#/system/-/csv`, juga di sidebar board Sistem). Pilih tipe data, lalu
+**Export CSV**, **Download Template CSV** (header saja), atau **Import** dengan pratinjau.
+Logika di `src/services/csvService.js` (definisi kolom: `src/services/csvDefs.js`, parser/penulis: `src/lib/csv.js`).
+
+| Tipe data | Satu baris = | Kunci pencocokan | Akses |
+| --- | --- | --- | --- |
+| Katalog Font | satu family | `font_id` → `tracking_code` | Admin & Tim |
+| Style Family | satu style | font + `style_id` → `style_name` | Admin & Tim |
+| Kanal Marketplace | satu kanal per font | font + `channel_id` → `preset_key` → `channel_name` | Admin & Tim |
+| Metadata & Listing | master copy listing per font | font | Admin & Tim |
+| Rilis & QC Log | satu entri log | `release_id` (baru: font + `version`) | Admin & Tim |
+| Lisensi Khusus | satu lisensi | `license_id` → `contract_ref` | Admin saja (hak Ledger) |
+| Royalti | satu royalti | `royalty_id` → `period` + `channel` | Admin saja (hak Ledger) |
+
+- **Format ekspor:** UTF-8 dengan BOM (`\uFEFF`), pemisah koma, CRLF, escaping RFC 4180 (kutip ganda digandakan;
+  sel berisi koma/kutip/baris baru dikutip). Nilai ganda (tag, mood, bullet, cakupan lisensi) dipisah ` | `;
+  `|` literal ditulis `\|`. Sel teks yang diawali `= + - @` diberi awalan `'` (anti formula injection) dan
+  dibuang lagi saat impor. Font ditaut lewat `font_id` dan/atau `tracking_code`.
+- **Impor:** parser mendukung sel ber-kutip & multiline, BOM, CRLF/LF, dan pemisah `,` / `;` / TAB (deteksi otomatis
+  — Excel lokal Indonesia menyimpan `;`). Header tidak peka huruf besar; kolom tak dikenal & baca-saja diabaikan
+  (ditampilkan di pratinjau); header yang lebih cocok ke tipe data lain memunculkan saran *Ganti tipe data*.
+  Batas 5 MB / 5.000 baris.
+- **Pratinjau:** jumlah baris, valid, baru, update, dilewati/sama, error + alasan per baris (nomor baris fisik) dan
+  field yang berubah. Tidak ada yang disimpan sebelum *Terapkan*; baris error dilewati, baris lain tetap diterapkan.
+- **Mode aman:** *Tambah & update* (default), *Hanya tambah baru*, *Hanya update*. Impor **tidak pernah menghapus**
+  record; kolom yang tidak ada di file tidak diubah. Sel kosong: *Abaikan* (default, nilai lama tetap) atau
+  *Kosongkan field* (hanya field opsional). Perubahan style lewat CSV ditandai `source: MANUAL` (deteksi X-Ray tetap
+  di `detected`); ganti `tracking_code` ikut memperbarui log rilis; entri log rilis baru ber-`source: CSV`.
+- **Penyimpanan & sync:** impor dihitung ulang terhadap data terbaru lalu tiap entitas yang berubah ditulis sekali
+  lewat `storage.replaceAll` — UI langsung ter-update, **Auto-sync** mengirim snapshot ke Supabase Storage (admin),
+  atau jalankan **Sync Now**; tanpa Supabase data tersimpan di fallback lokal seperti biasa.
+- **Hak akses:** dicek di UI dan ulang di service (`canCsv`). Tim boleh ekspor/impor dataset kerja (setara edit manual
+  di modulnya, tanpa hapus); dataset Ledger terkunci untuk Tim.
 
 ## Tema UI — Dark Metal
 
