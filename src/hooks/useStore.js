@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import storage from '../services/storageService.js';
-import { ensureRuntime, getRuntime, subscribeRuntime } from '../services/fontRuntime.js';
+import { ensureRuntime, getPreview, getRuntime, requestPreview, subscribeRuntime } from '../services/fontRuntime.js';
 
 /** Re-render saat entitas berubah. Mengembalikan array record. */
 export function useEntity(entity) {
@@ -29,6 +29,37 @@ export function useStyleRuntime(style) {
     };
   }, [key]);
   return { runtime: entry, loading };
+}
+
+/**
+ * Face preview ringan untuk thumbnail (tanpa X-Ray). File baru diminta saat
+ * elemen `ref` mendekati viewport, sehingga grid besar tidak memuat semua file sekaligus.
+ * @returns {{ ref: (el: Element|null) => void, preview: { status: string, cssFamily: string|null } | null }}
+ */
+export function useFontPreview(binaryKey) {
+  const key = binaryKey ?? null;
+  const preview = useSyncExternalStore(subscribeRuntime, () => getPreview(key));
+  const [el, setEl] = useState(null);
+  useEffect(() => {
+    if (!key || getPreview(key)) return;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      if (!el) return;
+      requestPreview(key);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (items) => {
+        if (items.some((i) => i.isIntersecting)) {
+          requestPreview(key);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [key, el]);
+  return { ref: setEl, preview };
 }
 
 /**
