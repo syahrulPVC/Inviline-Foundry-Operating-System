@@ -97,7 +97,7 @@ function LoginScreen({ onSuccess }) {
   }, [t]);
 
   return (
-    <div className="min-h-full overflow-x-hidden bg-forge lg:grid lg:h-full lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
+    <div className="min-h-full overflow-x-hidden lg:grid lg:h-full lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
       <CoverPanel env={env} />
       <main className="flex min-w-0 items-center justify-center overflow-y-auto bg-canvas px-5 py-10 sm:px-10 lg:py-8">
         <LoginForm env={env} onSuccess={onSuccess} />
