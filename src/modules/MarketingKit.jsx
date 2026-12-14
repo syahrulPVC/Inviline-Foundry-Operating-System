@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Sparkles, ClipboardCopy, Link2, ScanLine, Check, Store } from 'lucide-react';
+import { ClipboardCopy, Link2, ScanLine, Check, Store } from 'lucide-react';
 import storage from '../services/storageService.js';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { buildFactBullets, coverageLabel } from '../utils/techFacts.js';
-import { PageHeader, Card, Empty, StageBadge, PhaseBadge, QcBadge, CHANNEL_STATUS_META, cx } from '../components/ui.jsx';
+import CopyGeneratorPanel from '../components/marketing/CopyGeneratorPanel.jsx';
+import { PageHeader, Card, Empty, StageBadge, QcBadge, CHANNEL_STATUS_META, cx } from '../components/ui.jsx';
 
 export default function MarketingKit({ fontId, navigate }) {
   const { t, fmtDate } = useI18n();
@@ -43,8 +44,6 @@ export default function MarketingKit({ fontId, navigate }) {
       /* clipboard tidak tersedia */
     }
   }
-
-  const templates = ['listing_title', 'description', 'caption', 'included', 'alt_text'];
 
   return (
     <div>
@@ -156,20 +155,7 @@ export default function MarketingKit({ fontId, navigate }) {
                 </button>
               </Card>
 
-              <Card title={t('marketing.ai_title')} icon={Sparkles} actions={<PhaseBadge phase={3} />} className="border-dashed">
-                <p className="text-xs text-ink-3">{t('marketing.ai_intro')}</p>
-                <div className="mt-4 space-y-2">
-                  {templates.map((k) => (
-                    <div key={k} className="flex items-center justify-between rounded-md border border-line bg-panel-2 px-3 py-2 text-xs text-ink-3">
-                      {t(`marketing.tpl_${k}`)}
-                      <span className="font-mono text-[10px] text-ink-4">template</span>
-                    </div>
-                  ))}
-                </div>
-                <button disabled className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-steel-2 py-2 text-sm font-medium text-ink-3">
-                  <Sparkles className="size-4" /> {t('marketing.ai_button')}
-                </button>
-              </Card>
+              <CopyGeneratorPanel font={font} kit={kit} />
             </div>
           </div>
         )}

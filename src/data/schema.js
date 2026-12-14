@@ -62,7 +62,7 @@ export const ENTITIES = {
       font_id: 'string → fonts.id',
       release_id: 'string|null → font_releases_and_xray.id',
       tech_facts: 'object — fakta teknis turunan dari X-Ray',
-      copy_drafts: 'array — draf copy (Fase 3: generator AI)',
+      copy_drafts: 'CopyDraft[] — { id, created_at, source claude|fallback, model, reason, created_by, created_by_role, fields { listing_title, description, caption, hashtags[], included[], alt_text } }, terbaru di depan (maks 10)',
       status: 'enum DRAFT|READY',
     },
   },
