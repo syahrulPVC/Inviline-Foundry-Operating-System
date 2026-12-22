@@ -7,6 +7,7 @@
  *  - Bundle checklist → field `release_checklist` pada record `fonts`.
  * Keduanya ikut Export/Import backup JSON dan terhapus bersama font.
  */
+import { openQcAlerts } from './qcAlerts.js';
 import storage from './storageService.js';
 
 // ---------------------------------------------------------------------------
@@ -171,7 +172,7 @@ export function bundleSignals(font, { releases = [], kit = null, notes = [] } = 
   const xrayFail = styles.filter((s) => s.xray_status === 'FAIL').length;
   const facts = kit?.tech_facts ?? null;
   const handovers = notes.filter((n) => n.font_id === font.id && n.type === 'HANDOVER').length;
-  const openAlerts = notes.filter((n) => n.font_id === font.id && n.type === 'QC_ALERT' && !n.resolved).length;
+  const openAlerts = openQcAlerts(notes.filter((n) => n.font_id === font.id), [font]).length;
   const progress = listingProgress(listing, font.channels ?? []);
 
   const sig = (tone, key, params = {}) => ({ tone, key, params });

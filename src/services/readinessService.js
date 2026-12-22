@@ -16,6 +16,7 @@ import { checklistProgress, listingProgress, readListing } from './releaseKitSer
 import { findOverlaps, reviewOf } from './cannibalService.js';
 import { analyzeTrends } from './trendService.js';
 import { readLedger, licenseValidity, todayIso } from './ledgerService.js';
+import { openQcAlerts } from './qcAlerts.js';
 import { SEVERITY, STEP_CODES } from './foundryDefs.js';
 
 export * from './foundryDefs.js';
@@ -104,7 +105,7 @@ function analyzeOne(font, ctx) {
     total: styles.length,
     pass: styles.filter((s) => s.xray_status === 'PASS').length,
     fail: styles.filter((s) => s.xray_status === 'FAIL').length,
-    alerts: notes.filter((n) => n.font_id === id && n.type === 'QC_ALERT' && !n.resolved).length,
+    alerts: openQcAlerts(notes.filter((n) => n.font_id === id), [font]).length,
     family: familyQc,
   };
   // Font lama tanpa style: pakai status release terakhir sebagai satu unit.

@@ -21,6 +21,7 @@ npm run check:security # matriks peran Admin vs Tim, RLS SQL ⇄ aplikasi, polic
 npm run check:realtime # uji mesin Real-Time Database dengan server Supabase tiruan
 npm run check:copy     # uji endpoint generator copy AI (konteks, fallback, otorisasi) tanpa memanggil API
 npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
+npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
 npm run check          # semua pemeriksaan di atas + build
 ```
 
@@ -311,6 +312,7 @@ src/
     authService.js         Login akun Admin & Tim terpisah (env + fallback), sesi localStorage, logout
     accessPolicy.js        Hak akses per peran (rute & aksi khusus admin)
   lib/
+    fontBinary.js          Key/URL file font, validasi isi, koreksi metrik usWin*, deteksi salinan usang
     supabase.js            Klien Supabase (lazy) dari env VITE_SUPABASE_*; tolak kunci service_role
     realtimeDefs.js        Nama tabel, status, kode error & cermin RLS (canDb) — konstanta murni
     realtimeSchema.js      Pemetaan record ⇄ baris tabel (pecah/susun font, merge 3 arah)

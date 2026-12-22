@@ -40,6 +40,14 @@ const open = openQcAlerts(
 );
 assert.deepEqual(open.map((x) => x.note.id), ['new']);
 
+// Readiness & Checklist Paket memakai hitungan yang sama.
+const { analyzeReadiness } = await import('../src/services/readinessService.js');
+const { bundleSignals } = await import('../src/services/releaseKitService.js');
+const font = { id: 'f1', tracking_code: 'INV-001', name: 'A', styles: [] };
+const many = [alert('1', 'Regular', '1.0', ['A'], at(1)), alert('2', 'Regular', '1.1', ['A'], at(2)), alert('3', 'Bold', '1.0', ['A'], at(1)), alert('4', 'Regular', '1.0', ['A'], { ...at(1), font_id: 'f2' })];
+assert.equal(analyzeReadiness({ fonts: [font], notes: many })[0].steps.find((s) => s.code === 'QC_ALERTS').params.n, 2);
+assert.equal(bundleSignals(font, { notes: many }).qc_passed.params.n, 2);
+
 const list = Array.from({ length: 10 }, (_, i) => `x (U+00C${i.toString(16).toUpperCase()})`).join(', ');
 const s = splitUnicodeDetail(`MISSING: ${list}`);
 assert.equal(s.hidden, 4);
