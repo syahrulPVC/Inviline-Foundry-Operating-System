@@ -1,6 +1,6 @@
 /** Uji deduplikasi alert QC & pemotongan detail Unicode (src/services/qcAlerts.js). Jalankan: npm run check:alerts */
 import assert from 'node:assert/strict';
-import { groupQcAlerts, splitUnicodeDetail } from '../src/services/qcAlerts.js';
+import { groupQcAlerts, openQcAlerts, splitUnicodeDetail } from '../src/services/qcAlerts.js';
 
 const alert = (id, style, version, codes, extra = {}) => ({
   id,
@@ -31,6 +31,14 @@ assert.equal(g[4].rules, null);
 
 // Font yang sudah dihapus (font_id null) memakai kode dari alert.
 assert.equal(groupQcAlerts([alert('a', 'R', '1', ['A']), alert('b', 'R', '1', ['A'], { font_id: null })], () => 'INV-001').length, 1);
+
+// Penghitung sidebar/Control Room: hanya alert terbuka, digabung, urutan masukan tidak berpengaruh.
+const at = (d) => ({ created_at: `2026-12-0${d}T00:00:00Z` });
+const open = openQcAlerts(
+  [alert('old', 'Regular', '1.0', ['A'], at(1)), alert('new', 'Regular', '1.1', ['A'], at(2)), alert('done', 'Bold', '1', ['A'], { ...at(3), resolved: true }), { id: 'h', type: 'HANDOVER', ...at(4) }],
+  [{ id: 'f1', tracking_code: 'INV-001' }],
+);
+assert.deepEqual(open.map((x) => x.note.id), ['new']);
 
 const list = Array.from({ length: 10 }, (_, i) => `x (U+00C${i.toString(16).toUpperCase()})`).join(', ');
 const s = splitUnicodeDetail(`MISSING: ${list}`);

@@ -38,6 +38,13 @@ export function groupQcAlerts(notes, codeOf = () => undefined) {
   return [...groups.values()];
 }
 
+/** Alert QC terbuka setelah deduplikasi, terbaru dulu — sama dengan kartu yang tampil di Shared Notes. */
+export function openQcAlerts(notes, fonts) {
+  const codes = new Map(fonts.map((f) => [f.id, f.tracking_code]));
+  const open = notes.filter((n) => n.type === 'QC_ALERT' && !n.resolved).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return groupQcAlerts(open, (id) => codes.get(id));
+}
+
 /**
  * Pecah teks berisi daftar Unicode panjang ("A (U+0041), B (U+0042), …") setelah `max` entri.
  * @returns {{ head: string, tail: string, hidden: number }}  hidden = jumlah entri di `tail`

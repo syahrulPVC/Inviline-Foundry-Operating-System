@@ -4,6 +4,7 @@ import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { STAGE_STATUS, ENTITIES } from '../data/schema.js';
 import { CHANNEL_PRESETS } from '../data/channelPresets.js';
+import { openQcAlerts } from '../services/qcAlerts.js';
 import { scheduleHealth, SCHEDULE_HEALTH } from '../utils/schedule.js';
 import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_META, PhaseBadge, QcBadge, cx } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
@@ -24,7 +25,7 @@ export default function ControlRoom({ navigate, view }) {
   const byStage = Object.fromEntries(STAGE_STATUS.map((s) => [s, fonts.filter((f) => f.stage_status === s)]));
   const xrayed = releases.filter((r) => r.source === 'UPLOAD');
   const passRate = xrayed.length ? Math.round((xrayed.filter((r) => r.xray_status === 'PASS').length / xrayed.length) * 100) : null;
-  const openAlerts = notes.filter((n) => n.type === 'QC_ALERT' && !n.resolved);
+  const openAlerts = openQcAlerts(notes, fonts);
   const recentJobs = [...jobs].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
   const totalStyles = fonts.reduce((a, f) => a + (f.styles?.length ?? 0), 0);
 
@@ -173,10 +174,10 @@ export default function ControlRoom({ navigate, view }) {
           >
             {openAlerts.length ? (
               <ul className="space-y-2">
-                {openAlerts.slice(0, 4).map((n) => {
+                {openAlerts.slice(0, 4).map(({ key, note: n }) => {
                   const f = fonts.find((x) => x.id === n.font_id);
                   return (
-                    <li key={n.id} className="rounded-md bg-rose-500/10 px-3 py-2 text-xs">
+                    <li key={key} className="rounded-md bg-rose-500/10 px-3 py-2 text-xs">
                       <p className="font-semibold text-rose-200">{f ? `${f.tracking_code} · ${f.name}` : t('notes.general')}</p>
                       <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-rose-300">
                         <NoteBodyText note={n} />
