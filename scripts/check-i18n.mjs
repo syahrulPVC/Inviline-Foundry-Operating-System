@@ -151,7 +151,7 @@ for (const [ns, keys] of Object.entries(dyn)) keys.forEach((k) => used.add(`${ns
 
 // Kode catatan worker → kunci xray.*
 const worker = readFileSync(join(root, 'workers/fontXrayWorker.js'), 'utf8');
-for (const m of worker.matchAll(/code:\s*'([A-Z0-9_]+)'/g)) {
+for (const m of worker.matchAll(/(?:code:\s*|note\(\s*'\w+',\s*)'([A-Z0-9_]+)'/g)) {
   const c = m[1];
   if (c.startsWith('CHARSET_')) used.add('xray.CHARSET');
   else if (/^FEATURE_.+_ABSENT$/.test(c)) used.add('xray.FEATURE_ABSENT');

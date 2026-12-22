@@ -26,6 +26,7 @@
   ],
   "zeroWidthAllowed": ["200B", "200C", "200D", "2060", "FEFF"],
   "upmRange": { "min": 16, "max": 16384 },
+  "winMetricMaxRatio": 2,
   "maxFileSizeBytes": 20971520,
   "trackedFeatures": {
     "liga": "Standard Ligatures",
