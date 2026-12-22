@@ -2,6 +2,8 @@
  * fontBinary — fungsi murni untuk key/URL file font, pemeriksaan isi file, dan koreksi metrik.
  * Tanpa DOM & tanpa storage agar bisa diuji di Node (npm run check:fonts).
  */
+import standards from '../data/glyphStandards.json' with { type: 'json' };
+
 const SCHEME = 'foundry-font:';
 
 /** Error pemuatan font: `reason` = kode registry, `info` = konteks tambahan (sumber, ukuran, …). */
@@ -48,14 +50,16 @@ export function checkFontBuffer(buffer) {
 export const THUMB_METRICS = { ascentOverride: '90%', descentOverride: '30%', lineGapOverride: '0%' };
 
 /**
- * Koreksi metrik untuk specimen Inspector, hanya bila usWin* tidak masuk akal (> 2× UPM).
+ * Koreksi metrik untuk specimen Inspector, hanya bila usWin* tidak masuk akal
+ * (batas `winMetricMaxRatio`, sama dengan error X-Ray METRIC_WIN_HUGE).
  * Windows memakai usWinAscent/Descent untuk tinggi baris; nilai seperti 59624 pada UPM 1000
  * mendorong teks puluhan baris ke bawah sehingga kotaknya terlihat kosong. Selain itu file apa adanya.
  */
 export function specimenMetrics(metrics) {
   const { upm, win_ascent: wa, win_descent: wd, ascender, descender } = metrics ?? {};
-  if (!upm || !(wa > 2 * upm || wd > 2 * upm)) return {};
-  if (!(ascender > 0 && ascender <= 2 * upm && descender <= 0 && descender >= -2 * upm)) return THUMB_METRICS;
+  const max = standards.winMetricMaxRatio * upm;
+  if (!upm || !(wa > max || wd > max)) return {};
+  if (!(ascender > 0 && ascender <= max && descender <= 0 && descender >= -max)) return THUMB_METRICS;
   return { ascentOverride: `${(ascender / upm) * 100}%`, descentOverride: `${(-descender / upm) * 100}%`, lineGapOverride: '0%' };
 }
 

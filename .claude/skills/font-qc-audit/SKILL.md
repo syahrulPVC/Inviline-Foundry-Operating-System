@@ -9,7 +9,7 @@ Skill ini adalah sumber kebenaran untuk logika X-Ray font di Inviline App.
 Kode yang menerapkannya:
 
 - `src/data/styleStandards.json` — nama weight (100–900), width (usWidthClass 1–9), kata kunci slope, dekorasi (Outline, Inline, Shadow, …), daftar style preset, dan ambang mismatch weight (data, bukan kode).
-- `src/data/glyphStandards.json` — karakter wajib, karakter informasional, daftar fitur OpenType yang dikenali, preset pasangan kerning, batas UPM & ukuran file (data, bukan kode).
+- `src/data/glyphStandards.json` — karakter wajib, karakter informasional, daftar fitur OpenType yang dikenali, preset pasangan kerning, batas UPM, rasio usWin* & ukuran file (data, bukan kode).
 - `src/workers/fontXrayWorker.js` — parsing (`opentype.js`), dekompresi WOFF2 (`woff2-encoder/decompress`), ekstraksi metadata/metrik/fitur, audit, dan status PASS/FAIL. Berjalan sebagai Web Worker di browser dan sebagai modul biasa di Node.
 - `src/services/fontPipeline.js` — mencocokkan file ke family & style (§9), menyimpan hasil ke `font_releases_and_xray`, membuat `QC_ALERT` saat FAIL, memperbarui `stage_status` dan `schedule.qc_pass_date`.
 - `src/services/catalogService.js` — operasi katalog (font, style, kanal, jadwal) beserta kode error validasi.
@@ -83,6 +83,8 @@ Aturan:
 - Cap height > ascender → warning `METRIC_CAP_GT_ASC`.
 - Nilai OS/2 berbeda > 2% UPM dari tinggi glyph terukur → warning `METRIC_CAP_DRIFT` / `METRIC_XH_DRIFT`.
 - `usWinAscent` < tinggi ascender glyph → warning `METRIC_WIN_CLIP` (risiko clipping di Windows).
+- `usWinAscent` atau `usWinDescent` > 2× UPM (`winMetricMaxRatio` di `glyphStandards.json`) → **error** `METRIC_WIN_HUGE`: Windows memakainya sebagai tinggi baris sehingga teks tidak terlihat.
+- `usWinAscent` = 0, atau `usWinDescent` = 0 padahal glyph `p`/`g` turun di bawah baseline → warning `METRIC_WIN_ZERO`.
 - Sumber nilai (OS/2 vs bbox glyph) dicatat di `metrics.sources`.
 
 ## 4. Karakter wajib

@@ -20,7 +20,7 @@ import styleStandards from '../data/styleStandards.json' with { type: 'json' };
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
 
-export const XRAY_ENGINE_VERSION = 'xray-1.1.0';
+export const XRAY_ENGINE_VERSION = 'xray-1.2.0';
 const MAX_GLYPHS_RETURNED = 1500;
 
 export class FontParseError extends Error {
@@ -201,7 +201,22 @@ function extractMetrics(font, notes) {
   if (xFromOs2 && xMeasured && Math.abs(xFromOs2 - xMeasured) > upm * 0.02) {
     notes.push(note('warn', 'METRIC_XH_DRIFT', `OS/2.sxHeight (${xFromOs2}) berbeda > 2% UPM dari tinggi glyph "x" (${xMeasured}).`, { os2: xFromOs2, measured: xMeasured }));
   }
-  if (metrics.win_ascent != null && metrics.measured.ascender_d != null && metrics.win_ascent < metrics.measured.ascender_d) {
+  // Windows memakai usWin* sebagai tinggi baris & batas gambar. Satu catatan untuk kedua field:
+  // alert QC dideduplikasi per kode.
+  const { win_ascent: winAsc, win_descent: winDesc } = metrics;
+  const winMax = upm * standards.winMetricMaxRatio;
+  if (winAsc > winMax || winDesc > winMax) {
+    notes.push(
+      note('error', 'METRIC_WIN_HUGE', `usWinAscent/usWinDescent tidak wajar (${winAsc}/${winDesc}, batas ${winMax}) — di Windows teks terdorong keluar area dan tidak terlihat. Isi sesuai tinggi glyph tertinggi dan terendah, lalu export ulang.`, {
+        win_ascent: winAsc,
+        win_descent: winDesc,
+        max: winMax,
+      }),
+    );
+  }
+  const winZero = [winAsc === 0 && 'usWinAscent', winDesc === 0 && metrics.measured.descender_p < 0 && 'usWinDescent'].filter(Boolean).join(', ');
+  if (winZero) notes.push(note('warn', 'METRIC_WIN_ZERO', `${winZero} bernilai 0 — bagian huruf bisa terpotong di Windows.`, { fields: winZero }));
+  if (winAsc > 0 && metrics.measured.ascender_d != null && metrics.win_ascent < metrics.measured.ascender_d) {
     notes.push(note('warn', 'METRIC_WIN_CLIP', `usWinAscent (${metrics.win_ascent}) < tinggi ascender glyph — risiko clipping di Windows.`, { win_ascent: metrics.win_ascent, measured: metrics.measured.ascender_d }));
   }
   metrics.summary = {

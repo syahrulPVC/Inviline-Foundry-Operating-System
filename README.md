@@ -22,6 +22,7 @@ npm run check:realtime # uji mesin Real-Time Database dengan server Supabase tir
 npm run check:copy     # uji endpoint generator copy AI (konteks, fallback, otorisasi) tanpa memanggil API
 npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
+npm run check:xray     # uji X-Ray usWinAscent/usWinDescent yang tidak wajar
 npm run check          # semua pemeriksaan di atas + build
 ```
 
