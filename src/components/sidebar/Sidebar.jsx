@@ -26,6 +26,7 @@ import { useBackupActions } from '../../hooks/useBackupActions.js';
 import { useAccess, useSession } from '../../hooks/useAuth.js';
 import { RoleBadge } from '../auth/AdminAccessRequired.jsx';
 import { StorageStatusBadge } from '../storage/StorageSync.jsx';
+import { openQcAlerts } from '../../services/qcAlerts.js';
 import { logout } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { NAV_PINNED, NAV_BOARDS, NAV_ITEMS } from './navConfig.js';
@@ -79,7 +80,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const { t, lang } = useI18n();
   const fonts = useEntity('fonts');
   const notes = useEntity('handover_notes');
-  const openAlerts = notes.filter((n) => n.type === 'QC_ALERT' && !n.resolved).length;
+  const openAlerts = useMemo(() => openQcAlerts(notes, fonts).length, [notes, fonts]);
   const backup = useBackupActions();
   const session = useSession();
   const access = useAccess();

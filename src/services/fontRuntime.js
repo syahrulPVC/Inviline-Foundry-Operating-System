@@ -33,9 +33,29 @@ async function registerFace(key, buffer) {
   }
 }
 
+/** File sebuah key diganti/dihapus (`key`) atau semuanya direset (`null`) — cache turunan harus dibuang. */
+const dropListeners = new Set();
+export const onBinaryDropped = (fn) => (dropListeners.add(fn), () => dropListeners.delete(fn));
+const notifyDropped = (key) => dropListeners.forEach((fn) => fn(key));
+
+/** File font dari IndexedDB; perangkat lain / cache lokal kosong → Supabase Storage. null bila tidak ada. */
+export async function loadFontBinary(key) {
+  let stored = await fontBinaryStore.get(key);
+  if (!stored?.buffer) {
+    stored = await fetchFontBinary(key);
+    if (!stored?.buffer) return null;
+    await fontBinaryStore.put(key, { ...stored, buffer: stored.buffer.slice(0) });
+  }
+  return stored;
+}
+
 /** Dipanggil pipeline setelah upload. */
-export async function attachRuntime(key, buffer, report, fileName) {
-  dropPreview(key); // file baru/ulang → face preview lama tidak berlaku lagi
+export function attachRuntime(key, buffer, report, fileName) {
+  notifyDropped(key);
+  return register(key, buffer, report, fileName);
+}
+
+async function register(key, buffer, report, fileName) {
   const cssFamily = await registerFace(key, buffer);
   entries.set(key, { cssFamily, summary: report.summary, glyphs: report.glyphs, fileName });
   emit();
@@ -48,15 +68,10 @@ export function ensureRuntime(key) {
   if (entries.has(key)) return Promise.resolve(entries.get(key));
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
-    let stored = await fontBinaryStore.get(key);
-    if (!stored?.buffer) {
-      // Perangkat lain / cache lokal kosong → ambil dari Supabase Storage bila tersedia.
-      stored = await fetchFontBinary(key);
-      if (!stored?.buffer) return null;
-      await fontBinaryStore.put(key, { ...stored, buffer: stored.buffer.slice(0) });
-    }
+    const stored = await loadFontBinary(key);
+    if (!stored) return null;
     const report = await xrayBuffer(stored.buffer, stored.fileName);
-    return attachRuntime(key, stored.buffer, report, stored.fileName);
+    return register(key, stored.buffer, report, stored.fileName);
   })()
     .catch(() => null)
     .finally(() => inflight.delete(key));
@@ -66,101 +81,12 @@ export function ensureRuntime(key) {
 
 export function dropRuntime(key) {
   entries.delete(key);
-  dropPreview(key);
+  notifyDropped(key);
   emit();
 }
 
 export function clearRuntime() {
   entries.clear();
-  for (const key of [...previews.keys()]) dropPreview(key);
+  notifyDropped(null);
   emit();
-}
-
-// ---------------------------------------------------------------------------
-// Preview ringan (thumbnail katalog): hanya FontFace, TANPA X-Ray/glyph.
-// - satu face per binary_key, nama family unik `inv-pv-<key>` (tidak bentrok antar item),
-// - dedupe: file yang sama tidak pernah dimuat dua kali (cache + inflight),
-// - antrean dengan batas paralel agar grid besar tidak membanjiri IndexedDB/Storage,
-// - runtime penuh (Inspector) yang sudah ada dipakai ulang lebih dulu.
-// Status: 'loading' | 'ready' | 'error' | 'missing' (tidak ada file).
-// ---------------------------------------------------------------------------
-const previews = new Map(); // binaryKey -> { status, cssFamily, face }
-const PREVIEW_CONCURRENCY = 3;
-const queue = [];
-let active = 0;
-
-const previewFamily = (key) => `inv-pv-${String(key).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-
-function setPreview(key, value) {
-  previews.set(key, value);
-  emit();
-}
-
-function dropPreview(key) {
-  const p = previews.get(key);
-  if (!p) return;
-  previews.delete(key);
-  if (p.face && typeof document !== 'undefined') {
-    try {
-      document.fonts.delete(p.face);
-    } catch {
-      /* abaikan */
-    }
-  }
-}
-
-function pump() {
-  while (active < PREVIEW_CONCURRENCY && queue.length) {
-    const job = queue.shift();
-    active += 1;
-    job().finally(() => {
-      active -= 1;
-      pump();
-    });
-  }
-}
-
-async function loadPreview(key) {
-  // Inspector mungkin sudah memuat file ini sementara job menunggu antrean.
-  if (entries.get(key)?.cssFamily) return previews.delete(key), emit();
-  try {
-    let stored = await fontBinaryStore.get(key);
-    if (!stored?.buffer) {
-      stored = await fetchFontBinary(key);
-      if (stored?.buffer) await fontBinaryStore.put(key, { ...stored, buffer: stored.buffer.slice(0) });
-    }
-    if (!stored?.buffer) return setPreview(key, { status: 'missing', cssFamily: null, face: null });
-    if (typeof FontFace === 'undefined') return setPreview(key, { status: 'error', cssFamily: null, face: null });
-    const cssFamily = previewFamily(key);
-    const face = new FontFace(cssFamily, stored.buffer);
-    await face.load();
-    // Bisa saja di-drop (hapus/unggah ulang) selama load — jangan daftarkan face basi.
-    if (previews.get(key)?.status !== 'loading') return;
-    document.fonts.add(face);
-    setPreview(key, { status: 'ready', cssFamily, face });
-  } catch {
-    if (previews.get(key)?.status === 'loading') setPreview(key, { status: 'error', cssFamily: null, face: null });
-  }
-}
-
-/** Snapshot stabil untuk useSyncExternalStore. */
-const RUNTIME_READY = new Map(); // cssFamily -> objek snapshot stabil
-export function getPreview(key) {
-  if (!key) return null;
-  const rt = entries.get(key);
-  if (rt?.cssFamily) {
-    let snap = RUNTIME_READY.get(rt.cssFamily);
-    if (!snap) RUNTIME_READY.set(rt.cssFamily, (snap = { status: 'ready', cssFamily: rt.cssFamily }));
-    return snap;
-  }
-  return previews.get(key) ?? null;
-}
-
-/** Minta face preview untuk binary_key (idempoten; aman dipanggil berulang). */
-export function requestPreview(key) {
-  if (!key || entries.get(key)?.cssFamily || previews.has(key)) return;
-  previews.set(key, { status: 'loading', cssFamily: null, face: null });
-  queue.push(() => loadPreview(key));
-  emit();
-  pump();
 }
