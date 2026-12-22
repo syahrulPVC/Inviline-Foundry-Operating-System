@@ -16,7 +16,7 @@
  *   }
  */
 import storage from './storageService.js';
-import standards from '../data/glyphStandards.json';
+import standards from '../data/glyphStandards.json' with { type: 'json' };
 
 import {
   COVERAGE_BLOCKS,

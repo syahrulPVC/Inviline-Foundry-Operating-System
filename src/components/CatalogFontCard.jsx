@@ -1,7 +1,8 @@
 import { TriangleAlert } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { categoryLabel } from '../data/categories.js';
-import { CATALOG_FALLBACK, catalogFontUrl, useCatalogFontFace } from '../hooks/useCatalogFontFace.js';
+import { UI_FALLBACK_FONT, useCatalogFontFace } from '../hooks/useCatalogFontFace.js';
+import { catalogFontUrl } from '../lib/fontBinary.js';
 import { StageBadge, cx } from './ui.jsx';
 import QuickJump from './QuickJump.jsx';
 
@@ -13,6 +14,26 @@ function previewStyle(font) {
   return withFile.reduce((best, s) => (score(s) < score(best) ? s : best));
 }
 
+/** Label badge & penjelasan per alasan kegagalan (kode sama dengan registry). */
+function failureCopy(reason, t) {
+  switch (reason) {
+    case 'OTS':
+      return { label: t('catalog.thumb_fallback'), text: t('catalog.thumb_fail_ots') };
+    case 'MISSING':
+    case 'INVALID_KEY':
+      return { label: t('catalog.thumb_missing'), text: t('catalog.thumb_fail_missing') };
+    case 'EMPTY_FILE':
+    case 'NOT_A_FONT':
+      return { label: t('catalog.thumb_corrupt'), text: t('catalog.thumb_fail_corrupt') };
+    case 'BLANK_GLYPHS':
+      return { label: t('catalog.thumb_blank'), text: t('catalog.thumb_fail_blank') };
+    case 'TIMEOUT':
+      return { label: t('catalog.thumb_system'), text: t('catalog.thumb_fail_timeout') };
+    default:
+      return { label: t('catalog.thumb_system'), text: t('catalog.thumb_fail_other') };
+  }
+}
+
 /** Kartu katalog: nama font dirender dengan file aslinya, atau font sistem bila file gagal dimuat. */
 export default function CatalogFontCard({ font: f, onSelect, navigate }) {
   const { t } = useI18n();
@@ -22,11 +43,11 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
     url: catalogFontUrl(style),
     code: f.tracking_code,
     fontId: f.id,
+    text: f.name,
   });
   const loading = status === 'idle' || status === 'loading';
-  // File yang memang tidak ada di perangkat/cloud bukan kegagalan render: tercatat di registry, tanpa badge.
-  const failed = status === 'error' && reason !== 'MISSING';
-  const failText = reason === 'OTS' ? t('catalog.thumb_fail_ots') : reason === 'TIMEOUT' ? t('catalog.thumb_fail_timeout') : t('catalog.thumb_fail_other');
+  const failed = status === 'error';
+  const { label, text: failText } = failureCopy(reason, t);
 
   return (
     <div className="group min-w-0 overflow-hidden rounded-xl border border-line bg-panel shadow-sm transition-[border-color,box-shadow] duration-180 hover:border-line-bright hover:shadow-md">
@@ -39,9 +60,10 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
           data-preview={status}
           title={status === 'ready' ? style.file_name ?? style.name : undefined}
         >
-          <span className={cx('truncate transition-opacity duration-180', loading && 'opacity-40')}>{f.name}</span>
+          {/* py-10: `truncate` memotong secara vertikal juga — beri ruang untuk huruf tinggi & swash. */}
+          <span className={cx('truncate py-10 transition-opacity duration-180', loading && 'opacity-70')}>{f.name}</span>
           {loading && (
-            <span className="absolute top-2 right-3 text-[10px] font-medium tracking-wide text-ink-4 uppercase" style={{ fontFamily: CATALOG_FALLBACK }}>
+            <span className="absolute top-2 right-3 text-[10px] font-medium tracking-wide text-ink-4 uppercase" style={{ fontFamily: UI_FALLBACK_FONT }}>
               {t('catalog.thumb_loading')}
             </span>
           )}
@@ -50,7 +72,7 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
               className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] leading-normal font-medium text-amber-200 ring-1 ring-amber-500/30 ring-inset"
               title={failText}
             >
-              <TriangleAlert className="size-3" aria-hidden="true" /> {t('catalog.thumb_fallback')}
+              <TriangleAlert className="size-3" aria-hidden="true" /> {label}
               <span className="sr-only">: {failText}</span>
             </span>
           )}

@@ -6,11 +6,13 @@
  * dipersist; setelah reload, file diambil dari IndexedDB lalu di-X-Ray
  * ulang (deterministik).
  */
+import storage from './storageService.js';
 import { fontBinaryStore } from './fontBinaryStore.js';
 import { xrayBuffer } from './xrayClient.js';
 import { fetchFontBinary } from '../lib/foundryStorage.js';
+import { checkFontBuffer, fontError, isStaleCopy, specimenMetrics, splitBinaryKey } from '../lib/fontBinary.js';
 
-const entries = new Map(); // binaryKey -> { cssFamily, summary, glyphs, fileName }
+const entries = new Map(); // binaryKey -> { cssFamily, faceError, summary, glyphs, fileName }
 const inflight = new Map();
 const listeners = new Set();
 
@@ -19,17 +21,17 @@ export const subscribeRuntime = (fn) => (listeners.add(fn), () => listeners.dele
 export const getRuntime = (key) => (key ? entries.get(key) ?? null : null);
 
 let faceSeq = 0;
-async function registerFace(key, buffer) {
+async function registerFace(key, buffer, metrics) {
   faceSeq += 1;
   const cssFamily = `inv-${String(key).replace(/[^a-zA-Z0-9]/g, '')}-${faceSeq}`;
-  if (typeof FontFace === 'undefined') return null;
+  if (typeof FontFace === 'undefined') return { cssFamily: null, faceError: null };
   try {
-    const face = new FontFace(cssFamily, buffer.slice(0));
+    const face = new FontFace(cssFamily, buffer.slice(0), specimenMetrics(metrics));
     await face.load();
     document.fonts.add(face);
-    return cssFamily;
-  } catch {
-    return null; // browser menolak file — specimen pakai fallback, X-Ray tetap jalan
+    return { cssFamily, faceError: null };
+  } catch (e) {
+    return { cssFamily: null, faceError: e.message }; // browser menolak file — specimen pakai fallback, X-Ray tetap jalan
   }
 }
 
@@ -38,15 +40,50 @@ const dropListeners = new Set();
 export const onBinaryDropped = (fn) => (dropListeners.add(fn), () => dropListeners.delete(fn));
 const notifyDropped = (key) => dropListeners.forEach((fn) => fn(key));
 
-/** File font dari IndexedDB; perangkat lain / cache lokal kosong → Supabase Storage. null bila tidak ada. */
+/** Rilis hasil upload untuk style pemilik key, terbaru dulu. */
+function uploadsOf(key) {
+  const id = splitBinaryKey(key);
+  if (!id) return [];
+  return storage
+    .list('font_releases_and_xray', (r) => r.source === 'UPLOAD' && r.font_id === id.fontId && r.style_id === id.styleId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/**
+ * File font dari IndexedDB, atau Supabase Storage bila salinan lokal kosong, rusak, atau tertinggal.
+ * Salinan lokal hanya ditimpa oleh file cloud yang lolos pemeriksaan dan cocok dengan rilis terakhir.
+ * @returns {Promise<{ buffer: ArrayBuffer, fileName: string, source: 'local'|'cloud' }>}
+ * @throws error dengan `reason`: MISSING | STORAGE | EMPTY_FILE | NOT_A_FONT
+ */
 export async function loadFontBinary(key) {
-  let stored = await fontBinaryStore.get(key);
-  if (!stored?.buffer) {
-    stored = await fetchFontBinary(key);
-    if (!stored?.buffer) return null;
-    await fontBinaryStore.put(key, { ...stored, buffer: stored.buffer.slice(0) });
+  const local = await fontBinaryStore.get(key);
+  const localIssue = local ? checkFontBuffer(local.buffer) : null;
+  const usable = local && !localIssue ? { ...local, source: 'local' } : null;
+  const releases = uploadsOf(key);
+  if (usable && !isStaleCopy(usable, releases)) return usable;
+
+  let cloud = null;
+  let cloudError = null;
+  try {
+    cloud = await fetchFontBinary(key);
+  } catch (e) {
+    cloudError = e;
   }
-  return stored;
+  const cloudIssue = cloud ? checkFontBuffer(cloud.buffer) : null;
+  if (cloud && !cloudIssue) {
+    const [latest] = releases;
+    const current = !latest || latest.file_size == null || Number(latest.file_size) === cloud.buffer.byteLength;
+    if (current || !usable) {
+      await fontBinaryStore.put(key, { ...cloud, releaseId: current ? latest?.id : undefined, buffer: cloud.buffer.slice(0) });
+      return { ...cloud, source: 'cloud' };
+    }
+  }
+  if (usable) return usable; // cloud tidak tersedia / belum berisi rilis terakhir
+
+  if (cloudIssue) throw fontError(cloudIssue, `Invalid file in storage bucket: ${cloud.fileName}`, { source: 'cloud', file_name: cloud.fileName, bytes: cloud.buffer.byteLength });
+  if (cloudError) throw fontError('STORAGE', `Storage read failed: ${cloudError.code ?? cloudError.message}`, { source: 'cloud' });
+  if (localIssue) throw fontError(localIssue, 'Invalid file in IndexedDB and no copy in storage bucket', { source: 'local', file_name: local.fileName, bytes: local.buffer?.byteLength ?? 0 });
+  throw fontError('MISSING', 'Font file not found in IndexedDB or storage bucket');
 }
 
 /** Dipanggil pipeline setelah upload. */
@@ -56,8 +93,8 @@ export function attachRuntime(key, buffer, report, fileName) {
 }
 
 async function register(key, buffer, report, fileName) {
-  const cssFamily = await registerFace(key, buffer);
-  entries.set(key, { cssFamily, summary: report.summary, glyphs: report.glyphs, fileName });
+  const face = await registerFace(key, buffer, report.summary.metrics);
+  entries.set(key, { ...face, summary: report.summary, glyphs: report.glyphs, fileName });
   emit();
   return entries.get(key);
 }
@@ -69,7 +106,6 @@ export function ensureRuntime(key) {
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
     const stored = await loadFontBinary(key);
-    if (!stored) return null;
     const report = await xrayBuffer(stored.buffer, stored.fileName);
     return register(key, stored.buffer, report, stored.fileName);
   })()

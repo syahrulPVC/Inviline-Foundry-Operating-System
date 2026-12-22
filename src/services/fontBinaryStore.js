@@ -23,7 +23,7 @@ async function tx(mode, fn) {
   return new Promise((resolve, reject) => {
     const t = db.transaction(STORE, mode);
     const result = fn(t.objectStore(STORE));
-    t.oncomplete = () => resolve(result?.result ?? result);
+    t.oncomplete = () => resolve(result instanceof IDBRequest ? result.result : result);
     t.onerror = () => reject(t.error);
   });
 }

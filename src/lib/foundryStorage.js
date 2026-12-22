@@ -21,6 +21,7 @@
  */
 import storage from '../services/storageService.js';
 import { getSession } from '../services/authService.js';
+import { splitBinaryKey } from './fontBinary.js';
 import { getSupabase, isSupabaseConfigured, storageBackend, supabaseConfig, supabaseHost } from './supabase.js';
 
 // ---------------------------------------------------------------------------
@@ -258,11 +259,11 @@ export async function listAssets(folder) {
     }));
 }
 
-/** @returns {Promise<Blob>} */
-export async function downloadAsset(path) {
+/** `fresh` melewati cache HTTP browser (path yang sama bisa berisi file baru). @returns {Promise<Blob>} */
+export async function downloadAsset(path, { fresh = false } = {}) {
   guard('read', path);
   if (!isSupabaseConfigured()) return localAssets.get(path).catch((e) => Promise.reject(mapError(e)));
-  return run((b) => b.download(path));
+  return run((b) => b.download(path, {}, fresh ? { cache: 'no-store' } : undefined));
 }
 
 /** Unduh aset lalu picu "Save as" di browser. */
@@ -312,20 +313,16 @@ export function queueFontUpload(fontId, styleId, buffer, fileName) {
 
 /**
  * Ambil file font terbaru untuk binary_key `<fontId>:<styleId>` dari cloud
- * (fallback bila IndexedDB perangkat ini kosong). null bila tidak ada/tidak dikonfigurasi.
+ * (fallback bila IndexedDB perangkat ini kosong). null bila tidak ada/tidak dikonfigurasi;
+ * gagal membaca bucket (izin, jaringan) dilempar agar tidak disamakan dengan "file tidak ada".
  */
 export async function fetchFontBinary(binaryKey) {
-  if (!isSupabaseConfigured() || !binaryKey) return null;
-  const [fontId, styleId] = String(binaryKey).split(':');
-  if (!fontId || !styleId) return null;
-  try {
-    const [latest] = await listAssets(fontFolder(fontId, styleId));
-    if (!latest) return null;
-    const blob = await downloadAsset(latest.path);
-    return { buffer: await blob.arrayBuffer(), fileName: latest.name };
-  } catch {
-    return null;
-  }
+  const id = splitBinaryKey(binaryKey);
+  if (!isSupabaseConfigured() || !id) return null;
+  const [latest] = await listAssets(fontFolder(id.fontId, id.styleId));
+  if (!latest) return null;
+  const blob = await downloadAsset(latest.path, { fresh: true });
+  return { buffer: await blob.arrayBuffer(), fileName: latest.name };
 }
 
 /**

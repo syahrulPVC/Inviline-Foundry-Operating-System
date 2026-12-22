@@ -106,7 +106,7 @@ export async function uploadAndXray(file, { targetFontId = null, targetStyleId =
     });
 
     // 4. Simpan biner + daftarkan runtime
-    await fontBinaryStore.put(binaryKey, { buffer, fileName: file.name, format: summary.file.format });
+    await fontBinaryStore.put(binaryKey, { buffer, fileName: file.name, format: summary.file.format, releaseId: release.id });
     // Salinan cloud (Supabase Storage) bila dikonfigurasi — non-blocking; lokal tetap sumber utama.
     queueFontUpload(font.id, style.id, buffer.slice(0), file.name);
     await attachRuntime(binaryKey, buffer, report, file.name);
