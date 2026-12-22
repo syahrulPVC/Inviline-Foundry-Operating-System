@@ -20,6 +20,7 @@ npm run check:i18n     # pastikan semua kunci teks ada di Bahasa Indonesia & Eng
 npm run check:security # matriks peran Admin vs Tim, RLS SQL ⇄ aplikasi, policy storage, kebocoran kunci
 npm run check:realtime # uji mesin Real-Time Database dengan server Supabase tiruan
 npm run check:copy     # uji endpoint generator copy AI (konteks, fallback, otorisasi) tanpa memanggil API
+npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check          # semua pemeriksaan di atas + build
 ```
 
@@ -303,6 +304,7 @@ src/
     catalogService.js      Tambah/edit/hapus font, style, kanal, jadwal (dengan validasi & kode error)
     fontPipeline.js        Upload → job → X-Ray → cocokkan family/style → release log → stage → alert QC
     fontRuntime.js         FontFace + glyph hasil X-Ray per style untuk sesi UI
+    qcAlerts.js            Deduplikasi alert QC (font, style, rule) & pemotongan daftar Unicode
     readinessService.js    Skor & langkah kesiapan rilis lintas modul (hanya baca)
     workspaceService.js    Ekspor/impor paket JSON data modul (validasi + gabung tanpa duplikat)
     foundryDefs.js         Konstanta murni readiness/lompat cepat/paket (dipakai check-i18n)
@@ -323,9 +325,11 @@ src/
     techFacts.js           Fakta teknis marketing dari ringkasan X-Ray
     schedule.js            Status jadwal vs QC + event kalender
   hooks/useStore.js        useEntity(), useStyleRuntime()
+  hooks/useCatalogFontFace.js  FontFace kartu katalog: lazy, cache, timeout 6 dtk, fallback & registry gagal
   hooks/useAuth.js         useSession()
   components/
     ui.jsx, Toaster.jsx, Dialog.jsx, CategorySelect.jsx, UploadXrayButton.jsx, StyleForm.jsx, StyleReviewDialog.jsx, SmartCalendar.jsx
+    CatalogFontCard.jsx    Kartu /catalog dengan font asli + badge "OTS Fallback"
     storage/               StorageSync (badge status, panel Storage & Sync, kartu File rilis)
     auth/                  AdminLoginGate (Cover & Login + pengalihan rute), AdminAccessRequired
     catalog/               AddFontDialog, DeleteFontDialog

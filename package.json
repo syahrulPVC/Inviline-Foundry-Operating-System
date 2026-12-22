@@ -11,8 +11,9 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:security": "node scripts/check-security.mjs",
     "check:realtime": "node scripts/test-realtime.mjs",
-    "check": "npm run check:i18n && npm run check:security && npm run check:realtime && npm run check:copy && npm run build",
-    "check:copy": "node scripts/test-copy-api.mjs"
+    "check": "npm run check:i18n && npm run check:security && npm run check:realtime && npm run check:copy && npm run check:alerts && npm run build",
+    "check:copy": "node scripts/test-copy-api.mjs",
+    "check:alerts": "node scripts/test-qc-alerts.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

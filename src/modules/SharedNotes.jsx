@@ -5,7 +5,7 @@ import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { NOTE_TYPES } from '../data/schema.js';
 import { PageHeader, Card, Button, Empty, cx } from '../components/ui.jsx';
-import { NoteBodyText } from './ControlRoom.jsx';
+import { groupQcAlerts, splitUnicodeDetail } from '../services/qcAlerts.js';
 
 const TYPE_META = {
   NOTE: { icon: StickyNote, cls: 'bg-steel text-ink-2' },
@@ -25,6 +25,7 @@ export default function SharedNotes({ navigate }) {
   const list = notes
     .filter((n) => (typeFilter === 'ALL' || n.type === typeFilter) && (fontFilter === 'ALL' || (n.font_id ?? 'NONE') === fontFilter) && (showResolved || !n.resolved))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const groups = groupQcAlerts(list, (id) => fonts.find((f) => f.id === id)?.tracking_code);
 
   function submit(e) {
     e.preventDefault();
@@ -40,6 +41,14 @@ export default function SharedNotes({ navigate }) {
       system: null,
     });
     setDraft((d) => ({ ...d, body: '' }));
+  }
+
+  const setResolved = (group, resolved) => group.notes.forEach((n) => storage.update('handover_notes', n.id, { resolved }));
+
+  function removeGroup(group) {
+    const n = group.notes.length;
+    if (!window.confirm(n > 1 ? t('notes.delete_group_confirm', { n }) : t('notes.delete_confirm'))) return;
+    group.notes.forEach((x) => storage.remove('handover_notes', x.id));
   }
 
   const fontLabel = (id) => {
@@ -81,11 +90,12 @@ export default function SharedNotes({ navigate }) {
               {t('notes.empty_hint')}
             </Empty>
           )}
-          {list.map((n) => {
+          {groups.map((group) => {
+            const n = group.note;
             const meta = TYPE_META[n.type] ?? TYPE_META.NOTE;
             const Icon = meta.icon;
             return (
-              <article key={n.id} className={cx('rounded-xl border bg-panel p-4 shadow-sm', n.resolved ? 'border-line opacity-60' : n.type === 'QC_ALERT' ? 'border-rose-500/30' : 'border-line')}>
+              <article key={group.key} className={cx('rounded-xl border bg-panel p-4 shadow-sm', n.resolved ? 'border-line opacity-60' : n.type === 'QC_ALERT' ? 'border-rose-500/30' : 'border-line')}>
                 <header className="flex flex-wrap items-center gap-2 text-xs">
                   <span className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 font-medium', meta.cls)}>
                     <Icon className="size-3" /> {t(`note_type.${n.type}`)}
@@ -98,16 +108,21 @@ export default function SharedNotes({ navigate }) {
                   <span className="text-ink-4">
                     {n.author} · {fmtDateTime(n.created_at)}
                   </span>
+                  {group.notes.length > 1 && (
+                    <span className="rounded-full bg-steel px-2 py-0.5 text-[11px] font-medium text-ink-2" title={t('notes.merged_hint')}>
+                      {t('notes.merged', { n: group.notes.length })}
+                    </span>
+                  )}
                   <div className="ml-auto flex items-center gap-1">
                     <button
-                      onClick={() => storage.update('handover_notes', n.id, { resolved: !n.resolved })}
+                      onClick={() => setResolved(group, !n.resolved)}
                       className="flex items-center gap-1 rounded px-2 py-1 text-ink-3 hover:bg-steel hover:text-ink"
                     >
                       {n.resolved ? <CheckCircle2 className="size-3.5 text-emerald-400" /> : <Circle className="size-3.5" />}
                       {n.resolved ? t('notes.resolved') : t('notes.mark_resolved')}
                     </button>
                     <button
-                      onClick={() => window.confirm(t('notes.delete_confirm')) && storage.remove('handover_notes', n.id)}
+                      onClick={() => removeGroup(group)}
                       className="rounded p-1 text-ink-4 hover:bg-rose-500/10 hover:text-rose-400"
                       aria-label={t('common.delete')}
                     >
@@ -115,9 +130,7 @@ export default function SharedNotes({ navigate }) {
                     </button>
                   </div>
                 </header>
-                <p className="mt-2 whitespace-pre-line text-sm text-ink">
-                  <NoteBodyText note={n} />
-                </p>
+                {group.rules ? <QcRules group={group} /> : <NoteLines body={n.body} />}
               </article>
             );
           })}
@@ -163,6 +176,65 @@ export default function SharedNotes({ navigate }) {
           </form>
         </Card>
       </div>
+    </div>
+  );
+}
+
+/** Teks dengan daftar Unicode panjang diciutkan; tombol membuka sisanya. */
+function CollapsibleDetail({ text }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { head, tail, hidden } = splitUnicodeDetail(text);
+  if (!hidden) return text;
+  return (
+    <>
+      {head}
+      {open ? tail : ' … '}{' '}
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="cursor-pointer rounded bg-steel px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-2 hover:bg-steel-2 hover:text-ink"
+      >
+        {open ? t('notes.unicode_less') : t('notes.unicode_more', { n: hidden })}
+      </button>
+    </>
+  );
+}
+
+/** Alert X-Ray yang sudah dideduplikasi: satu baris per rule. */
+function QcRules({ group }) {
+  const { t, tNote } = useI18n();
+  const sys = group.note.system;
+  return (
+    <div className="mt-2 text-sm text-ink">
+      <p>{t('notes.xray_fail_head', { code: sys.tracking_code, name: sys.font_name, style: sys.style_name ?? '', version: sys.version })}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        {group.rules.map((r) => (
+          <li key={r.rule} className="break-words">
+            <CollapsibleDetail text={tNote({ level: 'error', ...r.error })} />
+            {r.version !== sys.version && <span className="ml-1.5 font-mono text-[11px] text-ink-4">v{r.version}</span>}
+            {r.count > 1 && (
+              <span className="ml-1.5 font-mono text-[11px] text-ink-3" title={t('notes.rule_repeat', { n: r.count })}>
+                ×{r.count}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Catatan manual / alert lama tanpa data terstruktur: apa adanya, per baris. */
+function NoteLines({ body }) {
+  return (
+    <div className="mt-2 text-sm break-words whitespace-pre-wrap text-ink">
+      {String(body ?? '').split('\n').map((line, i) => (
+        <p key={i} className="min-h-[1lh]">
+          <CollapsibleDetail text={line} />
+        </p>
+      ))}
     </div>
   );
 }
