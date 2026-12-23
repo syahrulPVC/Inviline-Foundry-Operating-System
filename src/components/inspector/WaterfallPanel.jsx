@@ -13,9 +13,9 @@ export default function WaterfallPanel({ fontFamily, cssStyle = {} }) {
     <Card
       title={t('waterfall.title')}
       actions={
-        <div className="flex items-center gap-2">
-          <input value={text} onChange={(e) => setText(e.target.value)} className="h-8 w-80 rounded-md border border-line-strong px-2 text-xs" aria-label={t('waterfall.text')} />
-          <button onClick={() => setDark((d) => !d)} className="rounded-md p-1.5 text-ink-3 hover:bg-steel" title={t('waterfall.toggle')}>
+        <div className="flex min-w-0 items-center gap-2">
+          <input value={text} onChange={(e) => setText(e.target.value)} className="h-8 w-80 min-w-0 rounded-md border border-line-strong px-2 text-xs" aria-label={t('waterfall.text')} />
+          <button onClick={() => setDark((d) => !d)} className="shrink-0 rounded-md p-1.5 text-ink-3 hover:bg-steel" title={t('waterfall.toggle')}>
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>
         </div>
