@@ -65,6 +65,7 @@ const ACCENT = {
   general: { dot: 'bg-chrome', icon: 'text-chrome', bar: 'bg-chrome', tint: 'from-white/[0.03]' },
   lime: { dot: 'bg-lime-400', icon: 'text-lime-400', bar: 'bg-lime-400', tint: 'from-lime-400/[0.07]' },
   violet: { dot: 'bg-violet-400', icon: 'text-violet-300', bar: 'bg-violet-400', tint: 'from-violet-400/[0.08]' },
+  sky: { dot: 'bg-sky-400', icon: 'text-sky-300', bar: 'bg-sky-400', tint: 'from-sky-400/[0.08]' },
   steel: { dot: 'bg-ink-4', icon: 'text-ink-3', bar: 'bg-steel-4', tint: 'from-white/[0.03]' },
 };
 const BOARD_ACCENT = Object.fromEntries([['general', 'general'], ...NAV_BOARDS.map((b) => [b.id, b.accent])]);
@@ -126,22 +127,26 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
     const [mod, , view = null] = item.to({ fontId: ctxFontId });
     return !access.canRoute({ mod, view });
   };
+  // font_designer hanya melihat modulnya sendiri; item `scoped` hilang untuk peran yang tidak berhak.
+  const isVisible = (item) => !(access.isDesigner || item.scoped) || !isLocked(item);
+  const pinned = NAV_PINNED.filter(isVisible);
+  const boards = NAV_BOARDS.map((b) => ({ ...b, items: b.items.filter(isVisible) })).filter((b) => b.items.length);
   const lockIcon = <LockKeyhole className="size-3 shrink-0 text-amber-300/80" aria-hidden="true" />;
 
   // ---- Quick Find
   const term = query.trim().toLowerCase();
   const results = useMemo(() => {
     if (!term) return [];
-    const menu = NAV_ITEMS.filter((it) =>
+    const menu = NAV_ITEMS.filter(isVisible).filter((it) =>
       [label(it.id), t(`sidebar.board_${it.board}`), ...(it.keywords ?? []).map((k) => t(k))].some((s) => s.toLowerCase().includes(term)),
     ).map((it) => ({ kind: 'menu', key: `m-${it.id}`, item: it }));
-    const fontHits = sortedFonts
+    const fontHits = (access.isDesigner ? [] : sortedFonts)
       .filter((f) => [f.name, f.tracking_code, f.family_name, f.designer].some((v) => String(v ?? '').toLowerCase().includes(term)))
       .slice(0, MAX_FONT_RESULTS)
       .map((f) => ({ kind: 'font', key: `f-${f.id}`, font: f }));
     return [...menu, ...fontHits];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term, sortedFonts, lang]);
+  }, [term, sortedFonts, lang, session]);
 
   useEffect(() => setCursor(0), [term]);
 
@@ -361,8 +366,8 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
           </div>
         ) : (
           <div className={cx(rail ? 'space-y-2' : 'space-y-2.5')}>
-            <ul className="space-y-px">{NAV_PINNED.map((item) => renderItem(item, 'before:-left-2'))}</ul>
-            {NAV_BOARDS.map((board) => {
+            <ul className="space-y-px">{pinned.map((item) => renderItem(item, 'before:-left-2'))}</ul>
+            {boards.map((board) => {
               const accent = ACCENT[board.accent];
               const BoardIcon = board.icon;
               const boardName = t(`sidebar.board_${board.id}`);
@@ -413,15 +418,17 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
       </nav>
 
       {/* ---- Status Storage & Sync (Supabase / fallback lokal) → Sistem › Pengaturan */}
-      <div className={cx('border-t border-line px-2 pt-2', rail && 'flex justify-center')}>
-        <StorageStatusBadge
-          compact={rail}
-          onClick={() => {
-            navigate('system', null, 'settings');
-            onClose?.();
-          }}
-        />
-      </div>
+      {!access.isDesigner && (
+        <div className={cx('border-t border-line px-2 pt-2', rail && 'flex justify-center')}>
+          <StorageStatusBadge
+            compact={rail}
+            onClick={() => {
+              navigate('system', null, 'settings');
+              onClose?.();
+            }}
+          />
+        </div>
+      )}
 
       {/* ---- Profil & aksi bawah */}
       <div className={cx('relative p-2', rail ? 'flex flex-col items-center gap-1' : 'flex flex-wrap items-center gap-1')} ref={menuRef}>
@@ -449,6 +456,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             </span>
           </div>
         )}
+        {!access.isDesigner && (<>
         <button
           onClick={() => {
             navigate('notes');
@@ -473,7 +481,8 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         >
           <MoreHorizontal className="size-4" />
         </button>
-        {menuOpen && (
+        </>)}
+        {menuOpen && !access.isDesigner && (
           <div role="menu" className={cx('metal-panel absolute bottom-full z-50 mb-1 w-56 rounded-lg bg-panel p-1 ring-1 ring-line-strong', rail ? 'left-2' : 'right-2')}>
             <p className="px-2 pt-1.5 pb-1 font-mono text-[10px] tracking-[0.16em] text-ink-4 uppercase">{t('backup.section')}</p>
             {access.can('data_backup') ? (

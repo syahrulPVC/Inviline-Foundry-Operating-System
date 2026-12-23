@@ -8,6 +8,8 @@ import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
 import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
 import AdminAccessRequired from './components/auth/AdminAccessRequired.jsx';
 import { useAccess } from './hooks/useAuth.js';
+import { homeFor, isScopedModule } from './services/accessPolicy.js';
+import { startRoleResolver } from './services/roleService.js';
 import { startRealtime } from './lib/realtimeSync.js';
 import { HoloProvider, useHolo } from './components/holo/HoloProvider.jsx';
 import HoloBackdrop from './components/holo/HoloBackdrop.jsx';
@@ -32,6 +34,14 @@ const TrendRadar = lazy(() => import('./modules/TrendRadar.jsx'));
 // Foundry Readiness & Command Overview (lintas modul) juga dimuat saat dibuka.
 const ReadinessOverview = lazy(() => import('./modules/ReadinessOverview.jsx'));
 
+// Setoran font designer: guidelines, upload + Sketch Detector, hasil deteksi, antrean review.
+const GuidelinesBoard = lazy(() => import('./modules/GuidelinesBoard.jsx'));
+const DesignerSubmissions = lazy(() => import('./modules/DesignerSubmissions.jsx'));
+const DetectionResults = lazy(() => import('./modules/DetectionResults.jsx'));
+const SubmissionReview = lazy(() => import('./modules/SubmissionReview.jsx'));
+
+startRoleResolver();
+
 // Data lokal lama (skema v1) dinaikkan dulu. Tidak ada data contoh/seed:
 // workspace baru selalu dimulai kosong (0 font, 0 alert, 0 tren, 0 ledger).
 storage.migrateIfNeeded();
@@ -51,6 +61,10 @@ const MODULES = [
   { id: 'ledger', Component: RoyaltyLedger },
   { id: 'cannibal', Component: CannibalCheck },
   { id: 'trends', Component: TrendRadar },
+  { id: 'guidelines', Component: GuidelinesBoard },
+  { id: 'submissions', Component: DesignerSubmissions },
+  { id: 'detections', Component: DetectionResults },
+  { id: 'review', Component: SubmissionReview },
   { id: 'system', Component: SystemSettings },
 ];
 
@@ -83,6 +97,8 @@ function Shell() {
   const access = useAccess();
   // Role guard: rute khusus admin untuk sesi `team` → layar Admin Access Required.
   const blocked = !access.canRoute({ mod, view });
+  // font_designer (semua rute di luar modulnya) & modul setoran yang bukan haknya → dialihkan.
+  const redirectTo = blocked && (access.isDesigner || isScopedModule(mod)) ? homeFor(access.role) : null;
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [rail, setRail] = useState(() => storage.getPref('sidebar_collapsed', false) === true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -97,7 +113,14 @@ function Shell() {
 
   // Real-Time Database (Supabase Postgres + Realtime): auto-save & update langsung dari perangkat lain.
   // Tanpa Supabase → status OFF, data tetap di fallback lokal.
-  useEffect(() => startRealtime(), []);
+  // font_designer tidak punya akses ke data workspace, jadi mesin sync tidak dijalankan.
+  useEffect(() => (access.isDesigner ? undefined : startRealtime()), [access.isDesigner]);
+
+  useEffect(() => {
+    if (!redirectTo) return;
+    history.replaceState(null, '', `#/${redirectTo}`);
+    setRoute(readHash());
+  }, [redirectTo, mod]);
 
   useEffect(() => {
     const onHash = () => setRoute(readHash());
@@ -186,7 +209,7 @@ function Shell() {
       </aside>
       <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Suspense fallback={<div className="p-8 font-mono text-xs text-ink-4">…</div>}>
-          {blocked ? (
+          {redirectTo ? null : blocked ? (
             <AdminAccessRequired moduleLabel={t(`nav.${mod}`)} navigate={navigate} />
           ) : (
             <Active fontId={fontId} view={view} navigate={navigate} />

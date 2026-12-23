@@ -51,7 +51,7 @@ const CLEAR = Symbol('clear');
 /** Boleh ekspor/impor dataset ini? Semua peran yang login untuk dataset kerja; Ledger khusus admin. */
 export function canCsv(role, datasetId) {
   const ds = csvDataset(datasetId);
-  if (!ds || !role) return false;
+  if (!ds || !role || role === 'font_designer') return false;
   return ds.admin ? canDo(role, 'ledger') : true;
 }
 

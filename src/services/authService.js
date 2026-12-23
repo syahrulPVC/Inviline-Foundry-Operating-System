@@ -16,16 +16,24 @@
  *   storageService: tidak ikut backup JSON dan tidak terhapus oleh "Reset data". Sesi hanya
  *   sah bila email-nya masih milik akun untuk peran tersebut (sesi lama/rusak → login ulang).
  *
+ * - Akun foundry lain (mis. `font_designer`) masuk lewat Supabase Auth (`loginSupabase`). Untuk semua
+ *   sesi, peran foundry dibaca dari `public.user_roles` oleh roleService; peran hasil server hanya
+ *   disimpan di memori (`verified`), tidak pernah dipercaya dari localStorage.
+ *
  * Catatan keamanan: variabel `VITE_*` ikut ter-bundle ke JavaScript klien, jadi gerbang
  * ini adalah pemisah akses ringan untuk tim, bukan pengganti autentikasi server.
  * Saat migrasi ke backend, ganti `login()` dengan panggilan API — kontrak fungsinya sama.
  */
 
+import { getSupabase, isSupabaseConfigured } from '../lib/supabase.js';
+
 export const SESSION_KEY = 'inviline.auth.session';
 /** Peran sesi — urutan = urutan tab di form login. */
 export const ROLES = ['admin', 'team'];
+/** Tab login: akun env (ROLES) + akun Supabase Auth untuk font designer. */
+export const LOGIN_TABS = [...ROLES, 'font_designer'];
 /** Kode error login → kunci i18n `auth.err_<CODE>`. */
-export const AUTH_ERRORS = ['ID_REQUIRED', 'PASSWORD_REQUIRED', 'ROLE_REQUIRED', 'INVALID_CREDENTIALS', 'WRONG_ACCOUNT', 'ACCOUNT_DISABLED', 'LOCKED'];
+export const AUTH_ERRORS = ['ID_REQUIRED', 'PASSWORD_REQUIRED', 'ROLE_REQUIRED', 'INVALID_CREDENTIALS', 'WRONG_ACCOUNT', 'ACCOUNT_DISABLED', 'LOCKED', 'NOT_CONFIGURED', 'NETWORK'];
 
 /** Kredensial lokal per peran — aman dipublikasikan, dipakai hanya bila env tidak diisi. */
 export const FALLBACK_ACCOUNTS = Object.freeze({
@@ -121,6 +129,7 @@ function store() {
 }
 
 function isValidSession(s) {
+  if (s?.source === 'SUPABASE') return typeof s.email === 'string' && typeof s.userId === 'string' && typeof s.signedInAt === 'string';
   if (!s || typeof s !== 'object' || !ROLES.includes(s.role) || typeof s.email !== 'string' || typeof s.signedInAt !== 'string') return false;
   const acc = ACCOUNTS[s.role];
   // Sesi harus milik akun peran tersebut (env berubah / role diubah manual → tidak sah).
@@ -132,7 +141,9 @@ function readSession() {
     const raw = store()?.getItem(SESSION_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    return isValidSession(s) ? s : null;
+    if (!isValidSession(s)) return null;
+    // Peran foundry selalu dibaca ulang dari server; sebelum itu sesi Supabase = hak terendah.
+    return { ...s, role: s.source === 'SUPABASE' ? 'font_designer' : s.role, foundryRole: null, verified: false };
   } catch {
     return null;
   }
@@ -216,11 +227,8 @@ export function login({ id, password, role }) {
   failures = 0;
   lockedUntil = 0;
   current = { email: account.email, role, signedInAt: new Date().toISOString() };
-  try {
-    store()?.setItem(SESSION_KEY, JSON.stringify(current));
-  } catch {
-    /* penyimpanan penuh/diblokir: sesi tetap aktif di memori untuk tab ini */
-  }
+  persist(current);
+  current = { ...current, foundryRole: null, verified: false };
   for (const fn of loginHooks) {
     try {
       fn({ email: account.email, password, role });
@@ -230,6 +238,38 @@ export function login({ id, password, role }) {
   }
   emit();
   return current;
+}
+
+function persist(session) {
+  try {
+    store()?.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    /* penyimpanan penuh/diblokir: sesi tetap aktif di memori untuk tab ini */
+  }
+}
+
+/** Login akun Supabase Auth. Peran ditentukan roleService dari `user_roles` setelah sesi dibuat. */
+export async function loginSupabase({ id, password }) {
+  const email = String(id ?? '').trim();
+  if (!email) throw new AuthError('ID_REQUIRED');
+  if (!String(password ?? '')) throw new AuthError('PASSWORD_REQUIRED');
+  if (!isSupabaseConfigured()) throw new AuthError('NOT_CONFIGURED');
+  const client = await getSupabase();
+  if (!client) throw new AuthError('NETWORK');
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data?.user) throw new AuthError(error && (!error.status || error.status >= 500) ? 'NETWORK' : 'INVALID_CREDENTIALS');
+  const session = { source: 'SUPABASE', email: data.user.email ?? email, userId: data.user.id, signedInAt: new Date().toISOString() };
+  persist(session);
+  current = { ...session, role: 'font_designer', foundryRole: null, verified: false };
+  emit();
+  return current;
+}
+
+/** Terapkan peran hasil server ke sesi yang sama (memori saja; dipanggil roleService). */
+export function applyServerRole(session, { role, foundryRole, userId = null }) {
+  if (current !== session) return;
+  current = { ...session, role, foundryRole, userId, verified: true };
+  emit();
 }
 
 export function logout() {

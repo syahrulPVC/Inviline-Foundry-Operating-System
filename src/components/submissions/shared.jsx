@@ -1,0 +1,174 @@
+import { Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useI18n } from '../../i18n/index.jsx';
+import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
+import { Button, cx, Empty } from '../ui.jsx';
+
+export const fieldCls =
+  'w-full min-w-0 rounded-lg border border-line-strong bg-field px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
+
+const STATUS_CLS = {
+  draft: 'bg-steel text-ink-2',
+  pending_approval: 'bg-amber-500/15 text-amber-200',
+  needs_revision: 'bg-rose-500/15 text-rose-200',
+  approved: 'bg-emerald-500/15 text-emerald-200',
+  promoted: 'bg-sky-500/15 text-sky-200',
+  hold_internal: 'bg-violet-500/15 text-violet-200',
+};
+const SET_CLS = { OK: 'text-emerald-300', PARTIAL: 'text-amber-300', MISSING: 'text-rose-300', MANUAL: 'text-ink-3' };
+const pill = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap';
+
+export function StatusBadge({ status }) {
+  const { t } = useI18n();
+  return <span className={cx(pill, STATUS_CLS[status] ?? STATUS_CLS.draft)}>{t(`submissions.status_${status}`)}</span>;
+}
+
+export function TierBadge({ tier }) {
+  const { t } = useI18n();
+  return <span className={cx(pill, 'ring-1 ring-inset', tier ? 'bg-sky-500/10 text-sky-200 ring-sky-500/30' : 'bg-steel text-ink-3 ring-line-strong')}>{tier ? t(`guidelines.tier_${tier}`) : t('submissions.no_tier')}</span>;
+}
+
+export function FlagList({ flags }) {
+  const { t } = useI18n();
+  if (!flags?.length) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {flags.map((f) => (
+        <li key={f} title={t(`submissions.flag_${f}`)} className="rounded bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10.5px] text-amber-200 ring-1 ring-amber-500/30">
+          {f}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function useSubmissionError() {
+  const { t } = useI18n();
+  return (e) => t(`submissions.err_${SUBMISSION_ERRORS.includes(e?.code) ? e.code : 'UNKNOWN'}`, e?.params);
+}
+
+/** Status muat / gagal / kosong; `children` dirender hanya bila ada data. */
+export function AsyncBody({ state, empty, children }) {
+  const { t } = useI18n();
+  const errorText = useSubmissionError();
+  const { data, error, loading, reload } = state;
+  if (error)
+    return (
+      <Empty icon={TriangleAlert} title={errorText(error)} action={<Button size="sm" onClick={reload} disabled={loading}><RefreshCw className="size-3.5" aria-hidden="true" /> {t('submissions.retry')}</Button>} />
+    );
+  if (!data)
+    return (
+      <p role="status" className="flex items-center gap-2 py-8 text-sm text-ink-3">
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t('submissions.loading')}
+      </p>
+    );
+  return data.length ? children : empty;
+}
+
+const MAX_CHARS = 60;
+
+/** Ringkasan deteksi — dipakai sebelum kirim, di Hasil Deteksi, dan di panel review. */
+export function DetectionReport({ report, targetTier }) {
+  const { t } = useI18n();
+  const facts = [
+    [t('submissions.target_tier'), <TierBadge key="t" tier={targetTier} />],
+    [t('submissions.detected_tier'), <TierBadge key="d" tier={report.detected_tier} />],
+    [t('submissions.valid_glyphs'), report.glyphs],
+    [t('submissions.empty_artboards'), report.empty],
+  ];
+  return (
+    <div className="space-y-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {facts.map(([label, value]) => (
+          <div key={label} className="rounded-lg bg-field px-3 py-2 ring-1 ring-line">
+            <dt className="text-[11px] text-ink-3">{label}</dt>
+            <dd className="mt-1 font-display text-lg font-semibold text-ink tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {report.override && <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">{t('submissions.override_active')} <TierBadge tier={report.override.tier} /></p>}
+      {report.flags.map((f) => (
+        <p key={f} className="flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[13px] text-amber-100 ring-1 ring-amber-500/30">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-400" aria-hidden="true" />
+          <span>
+            <span className="font-mono text-[11px]">{f}</span>
+            <br />
+            {f === 'BELOW_MIN'
+              ? t('submissions.flag_detail_BELOW_MIN', { count: report.glyphs, min: report.min_lite })
+              : t('submissions.flag_detail_TIER_UPGRADE_BLOCKED_MISSING_SET', { tier: t(`guidelines.tier_${report.blocked.tier}`), sets: report.blocked.sets.map(labelOf).join(', ') })}
+          </span>
+        </p>
+      ))}
+      {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
+      {report.glyphs > 0 && report.recognized === 0 && <p className="text-[13px] text-amber-200">{t('submissions.note_no_names')}</p>}
+      {report.unreadable.length > 0 && <p className="text-[13px] break-words text-amber-200">{t('submissions.note_unreadable', { names: report.unreadable.slice(0, 10).join(', '), count: report.unreadable.length })}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[460px] text-left text-[13px]">
+          <caption className="sr-only">{t('submissions.sets_title')}</caption>
+          <thead className="text-[11px] text-ink-3">
+            <tr className="border-b border-line">
+              <th className="py-1.5 pr-3 font-medium">{t('guidelines.required')}</th>
+              <th className="py-1.5 pr-3 font-medium">{t('submissions.col_status')}</th>
+              <th className="py-1.5 font-medium">{t('submissions.col_missing')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.sets.map((s) => (
+              <tr key={s.id} className="border-b border-line-soft align-top">
+                <td className="py-1.5 pr-3 text-ink">{labelOf(s.id)}</td>
+                <td className={cx('py-1.5 pr-3 whitespace-nowrap', SET_CLS[s.status])}>
+                  {t(`submissions.set_${s.status}`)}
+                  {s.total > 0 && <span className="ml-1.5 font-mono text-[11px] text-ink-4 tabular-nums">{s.found}/{s.total}</span>}
+                </td>
+                <td className="py-1.5 font-mono text-xs break-words text-ink-2">
+                  {s.missing.slice(0, MAX_CHARS).join(' ')}
+                  {s.missing.length > MAX_CHARS && ` +${s.missing.length - MAX_CHARS}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function ReviewHistory({ reviews }) {
+  const { t, fmtDateTime } = useI18n();
+  if (!reviews.length) return <p className="text-[13px] text-ink-3">{t('submissions.no_reviews')}</p>;
+  return (
+    <ul className="space-y-2">
+      {reviews.map((r) => (
+        <li key={r.id} className="rounded-lg bg-field px-3 py-2 text-[13px] ring-1 ring-line">
+          <p className="flex flex-wrap items-center gap-2 text-ink">
+            <span className="font-medium">{t(`submissions.decision_${r.decision}`)}</span>
+            {r.override_tier && <TierBadge tier={r.override_tier} />}
+            <span className="text-[11px] text-ink-4">{fmtDateTime(r.created_at)}</span>
+          </p>
+          {r.notes && <p className="mt-1 break-words whitespace-pre-line text-ink-2">{r.notes}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Baris daftar setoran yang bisa dipilih. */
+export function SubmissionRow({ submission: s, active, onSelect }) {
+  const { fmtDateTime } = useI18n();
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={active}
+        className={cx('w-full cursor-pointer space-y-1.5 rounded-lg px-3 py-2.5 text-left ring-1 transition-colors duration-180', active ? 'bg-steel-2 ring-line-bright' : 'bg-field ring-line hover:bg-panel-2')}
+      >
+        <span className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-sm font-semibold text-ink">{s.font_name}</span>
+          <StatusBadge status={s.status} />
+        </span>
+        <span className="block font-mono text-[11px] text-ink-3">{s.submission_code} · v{s.version_no} · {labelOf(s.category)} · {fmtDateTime(s.updated_at)}</span>
+        <FlagList flags={s.flags} />
+      </button>
+    </li>
+  );
+}

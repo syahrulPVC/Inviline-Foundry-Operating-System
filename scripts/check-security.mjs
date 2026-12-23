@@ -8,7 +8,7 @@
 //  5. Preferensi pribadi tidak pernah disinkronkan sebagai data workspace.
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { canDo, canAccessRoute, ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
+import { canDo, canAccessRoute, appRoleOf, lowerRole, ADMIN_ACTIONS, DESIGNER_MODULES } from '../src/services/accessPolicy.js';
 import { canStorage } from '../src/lib/foundryStorage.js';
 import { isSecretKey } from '../src/lib/supabase.js';
 import { ALL_DB_TABLES, ADMIN_ONLY_TABLES, CONFIG_TABLE, DB_TABLES, SHARED_PREF_KEYS, MIGRATION_KEY, canDb } from '../src/lib/realtimeDefs.js';
@@ -43,6 +43,24 @@ check(!canStorage('team', 'upload', 'backups'), 'tim tidak boleh menulis backups
 check(!canStorage('team', 'upload', 'workspace/state.json'), 'tim tidak boleh menulis workspace/');
 for (const a of ['delete', 'pull_replace', 'backup_write']) check(!canStorage('team', a, 'fonts/x'), `tim tidak boleh ${a}`);
 check(!canStorage(null, 'read', 'fonts'), 'tanpa sesi tidak boleh membaca storage');
+
+// font_designer: hanya tiga modul; tanpa data workspace, storage umum, CSV, maupun aksi admin.
+const ALL_MODULES = [...readFileSync(`${root}src/App.jsx`, 'utf8').matchAll(/\{ id: '([a-z]+)', Component/g)].map((m) => m[1]);
+check(ALL_MODULES.length >= 18, 'daftar modul terbaca dari App.jsx');
+for (const mod of ALL_MODULES) check(canAccessRoute('font_designer', { mod }, 'font_designer') === DESIGNER_MODULES.includes(mod), `font_designer: akses rute ${mod}`);
+check(!canAccessRoute('font_designer', { mod: 'system', view: 'csv' }), 'font_designer tidak boleh membuka CSV');
+for (const a of ADMIN_ACTIONS) check(!canDo('font_designer', a), `font_designer TIDAK boleh ${a}`);
+for (const p of ['fonts/a/b', 'quarantine-hold/x', 'releases/a', 'backups']) for (const a of ['read', 'upload', 'overwrite', 'delete']) check(!canStorage('font_designer', a, p), `font_designer tidak boleh ${a} ${p}`);
+for (const t of ALL_DB_TABLES) check(!canDb('font_designer', t, 'select'), `font_designer tidak membaca ${t}`);
+for (const r of ['reviewer', 'creative_director', 'admin']) check(canAccessRoute('team', { mod: 'review' }, r), `${r} boleh membuka antrean review`);
+for (const r of [null, 'font_designer']) check(!canAccessRoute('admin', { mod: 'review' }, r), 'review butuh peran Lead/Admin dari user_roles');
+check(appRoleOf(undefined) === 'font_designer' && appRoleOf('superuser') === 'font_designer', 'peran kosong/tak dikenal → font_designer');
+check(lowerRole('team', appRoleOf('admin')) === 'team' && lowerRole('admin', appRoleOf(null)) === 'font_designer', 'user_roles hanya bisa menurunkan hak akun env');
+const subSvc = readFileSync(`${root}src/services/submissionService.js`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+check(!/fonts\/|quarantine|foundry_fonts|promoted/.test(subSvc), 'setoran tidak menyentuh fonts/, quarantine-hold/, atau katalog');
+const subSql = readFileSync(`${root}supabase/designer-submissions-grants.sql`, 'utf8').replace(/--[^\n]*/g, '');
+check(!/grant [^;]*\bto [^;]*\banon\b/i.test(subSql), 'tabel setoran tidak dibuka untuk anon');
+check(!/grant [^;]*(insert|update|delete)[^;]*(user_roles|font_guidelines_rules)/i.test(subSql), 'klien tidak menulis user_roles / guidelines');
 
 // ---------------------------------------------------------------------------
 // 2. RLS database ⇄ canDb

@@ -901,6 +901,9 @@ function effectiveRole(serverRole) {
   return 'admin';
 }
 
+/** Selesai saat login Supabase Auth milik akun env (bila ada) tuntas. */
+export const authReady = () => Promise.resolve(authLink);
+
 async function alignAuth() {
   try {
     await authLink;
@@ -950,6 +953,11 @@ async function boot(my, injected) {
     if (!who.role && who.source !== 'ANON') {
       // Login Supabase Auth tanpa app_metadata.role → keluar & pakai anon key.
       issue = 'AUTH_NO_ROLE';
+      // Akun yang login lewat Supabase (mis. reviewer) tetap butuh sesi Auth untuk modul setoran.
+      if (getSession()?.source === 'SUPABASE') {
+        setStatus({ state: 'ERROR', issue, serverRole: null, roleSource: who.source ?? null, role: null });
+        return;
+      }
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       who = await whoami();
       if (my !== gen) return;
