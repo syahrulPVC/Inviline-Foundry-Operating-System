@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  BadgeCheck,
   Check,
   Copy,
   ExternalLink,
@@ -15,7 +14,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  PenTool,
   MessageSquare,
   Rocket,
   ShieldCheck,
@@ -23,11 +21,10 @@ import {
   TriangleAlert,
   UserCog,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { LANGS, useI18n } from '../../i18n/index.jsx';
 import { useSession } from '../../hooks/useAuth.js';
-import { AuthError, LOGIN_TABS, getAdminContact, getAuthEnvironment, login, loginSupabase } from '../../services/authService.js';
+import { AuthError, getAdminContact, getAuthEnvironment, login } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { APP_VERSION } from '../sidebar/Sidebar.jsx';
 
@@ -40,7 +37,6 @@ const FLOW = [
   { id: 'distribution', icon: Store },
   { id: 'readiness', icon: Rocket },
 ];
-const ROLE_ICON = { admin: ShieldCheck, team: Users, font_designer: PenTool };
 
 /** Hash rute internal yang layak dipulihkan setelah login (bukan #/login / kosong). */
 function internalHash(hash) {
@@ -77,7 +73,7 @@ export default function AdminLoginGate({ children }) {
     return () => window.removeEventListener('hashchange', lock);
   }, [session]);
 
-  if (session?.source === 'SUPABASE' && !session.verified) return <VerifyingRole />;
+  if (session && !session.verified) return <VerifyingRole />;
   if (session) return children;
   return (
     <LoginScreen
@@ -112,7 +108,7 @@ function LoginScreen({ onSuccess }) {
     <div className="min-h-full overflow-x-hidden lg:grid lg:h-full lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
       <CoverPanel env={env} />
       <main className="flex min-w-0 items-center justify-center overflow-y-auto bg-canvas px-5 py-10 sm:px-10 lg:py-8">
-        <LoginForm env={env} onSuccess={onSuccess} />
+        <LoginForm onSuccess={onSuccess} />
       </main>
     </div>
   );
@@ -222,14 +218,13 @@ function LanguageToggle() {
 const inputBase =
   'h-10 w-full min-w-0 rounded-lg bg-field pr-3 pl-9 text-sm text-ink ring-1 ring-inset placeholder:text-ink-4 transition-[box-shadow,background-color] duration-180 focus:outline-none focus-visible:ring-2';
 
-function LoginForm({ env, onSuccess }) {
+function LoginForm({ onSuccess }) {
   const { t } = useI18n();
   const uid = useId();
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState(LOGIN_TABS[0]);
   const [showPw, setShowPw] = useState(false);
-  const [error, setError] = useState(null); // { code, params }
+  const [error, setError] = useState(null); // kode AUTH_ERRORS
   const [busy, setBusy] = useState(false);
   const idRef = useRef(null);
   const pwRef = useRef(null);
@@ -239,15 +234,7 @@ function LoginForm({ env, onSuccess }) {
   }, []);
 
   const fieldErr = (field) =>
-    error && ((field === 'id' && error.code === 'ID_REQUIRED') || (field === 'password' && (error.code === 'PASSWORD_REQUIRED' || error.code === 'INVALID_CREDENTIALS')));
-
-  // Ganti jenis akun: bersihkan password & pesan error agar tidak tercampur antar-akun.
-  const pickRole = (next) => {
-    if (next === role) return;
-    setRole(next);
-    setPassword('');
-    setError(null);
-  };
+    (field === 'id' && error === 'ID_REQUIRED') || (field === 'password' && (error === 'PASSWORD_REQUIRED' || error === 'INVALID_CREDENTIALS'));
 
   const submit = (e) => {
     e.preventDefault();
@@ -256,100 +243,45 @@ function LoginForm({ env, onSuccess }) {
     // Jeda singkat agar status "memeriksa" terbaca dan percobaan beruntun melambat.
     window.setTimeout(async () => {
       try {
-        if (role === 'font_designer') await loginSupabase({ id, password });
-        else login({ id, password, role });
+        await login({ id, password });
         onSuccess();
       } catch (err) {
-        const next = err instanceof AuthError ? { code: err.code, params: err.params } : { code: 'NETWORK', params: {} };
-        setError(next);
+        const code = err instanceof AuthError ? err.code : 'NETWORK';
+        setError(code);
         setBusy(false);
-        if (next.code === 'ID_REQUIRED') idRef.current?.focus();
-        else if (next.code !== 'LOCKED') {
-          if (next.code === 'INVALID_CREDENTIALS') setPassword('');
+        if (code === 'ID_REQUIRED') idRef.current?.focus();
+        else {
+          if (code === 'INVALID_CREDENTIALS') setPassword('');
           pwRef.current?.focus();
         }
       }
     }, 280);
   };
 
-  const errText = !error
-    ? null
-    : error.code === 'INVALID_CREDENTIALS'
-      ? [t('auth.err_INVALID_CREDENTIALS', { account: t(`auth.account_${role}`) }), error.params?.left != null && t('auth.attempts_left', { count: error.params.left })].filter(Boolean).join(' ')
-      : error.code === 'WRONG_ACCOUNT'
-        ? t('auth.err_WRONG_ACCOUNT', { account: t(`auth.account_${error.params.other}`) })
-        : error.code === 'ACCOUNT_DISABLED'
-          ? t('auth.err_ACCOUNT_DISABLED', { account: t(`auth.account_${role}`) })
-          : t(`auth.err_${error.code}`, error.params);
-
   return (
     <div className="w-full max-w-[420px] min-w-0">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 rounded-md bg-steel px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink-3 uppercase ring-1 ring-line-strong">
           <Lock className="size-3" aria-hidden="true" />
-          {t(`auth.badge_${role}`)}
+          {t('auth.badge_secure')}
         </span>
         <LanguageToggle />
       </div>
 
       <h2 className="mt-6 text-2xl font-semibold tracking-tight text-ink">{t('auth.form_title')}</h2>
-      <p className="mt-1.5 text-sm text-ink-3">{t(`auth.form_lead_${role}`)}</p>
+      <p className="mt-1.5 text-sm text-ink-3">{t('auth.form_lead')}</p>
 
       <form onSubmit={submit} noValidate className="metal-panel mt-6 space-y-4 rounded-xl border border-line bg-panel p-5">
-        {errText && (
+        {error && (
           <div role="alert" className="flex gap-2 rounded-lg bg-rose-500/10 px-3 py-2.5 text-[13px] leading-snug text-rose-200 ring-1 ring-rose-500/30">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-rose-400" aria-hidden="true" />
-            <span className="min-w-0">
-              {errText}
-              {error.code === 'WRONG_ACCOUNT' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole(error.params.other);
-                    setError(null);
-                    window.setTimeout(() => pwRef.current?.focus(), 0);
-                  }}
-                  className="mt-1.5 flex cursor-pointer items-center gap-1 font-semibold text-rose-100 underline decoration-rose-400/50 underline-offset-2 transition-colors duration-180 hover:text-white"
-                >
-                  {t('auth.switch_to', { account: t(`auth.account_${error.params.other}`) })}
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </span>
+            <span className="min-w-0">{t(`auth.err_${error}`)}</span>
           </div>
         )}
 
-        <fieldset>
-          <legend className="mb-1.5 text-xs font-medium text-ink-2">{t('auth.account_label')}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {LOGIN_TABS.map((r) => {
-              const Icon = ROLE_ICON[r];
-              const active = role === r;
-              return (
-                <label
-                  key={r}
-                  className={cx(
-                    'relative flex min-w-0 cursor-pointer gap-2.5 rounded-lg p-2.5 ring-1 transition-[background-color,box-shadow] duration-180 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-lime-400',
-                    active ? 'bg-steel-2 ring-line-bright shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'bg-field ring-line hover:bg-panel-2',
-                    r === 'font_designer' && 'sm:col-span-2',
-                  )}
-                >
-                  <input type="radio" name="role" value={r} checked={active} onChange={() => pickRole(r)} className="sr-only" />
-                  <Icon className={cx('mt-0.5 size-4 shrink-0', active ? 'text-lime-300' : 'text-ink-4')} aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block text-[12.5px] leading-tight font-semibold text-ink">{t(`auth.role_${r}`)}</span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">{t(`auth.role_${r}_hint`)}</span>
-                  </span>
-                  {active && <BadgeCheck className="absolute top-2 right-2 size-3.5 text-lime-400" aria-hidden="true" />}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-
         <div>
           <label htmlFor={`${uid}-id`} className="mb-1.5 block text-xs font-medium text-ink-2">
-            {t(`auth.id_label_${role}`)}
+            {t('auth.id_label')}
           </label>
           <div className="relative">
             <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
@@ -364,7 +296,7 @@ function LoginForm({ env, onSuccess }) {
               spellCheck={false}
               value={id}
               onChange={(e) => setId(e.target.value)}
-              placeholder={t(`auth.id_placeholder_${role}`)}
+              placeholder={t('auth.id_placeholder')}
               aria-invalid={fieldErr('id') || undefined}
               className={cx(inputBase, fieldErr('id') ? 'ring-rose-500/60 focus-visible:ring-rose-400' : 'ring-line-strong focus-visible:ring-lime-400')}
             />
@@ -373,7 +305,7 @@ function LoginForm({ env, onSuccess }) {
 
         <div>
           <label htmlFor={`${uid}-pw`} className="mb-1.5 block text-xs font-medium text-ink-2">
-            {t(`auth.password_label_${role}`)}
+            {t('auth.password_label')}
           </label>
           <div className="relative">
             <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
@@ -409,12 +341,12 @@ function LoginForm({ env, onSuccess }) {
           className="group inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-lime-400 text-sm font-semibold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.2)] transition-colors duration-180 hover:bg-lime-300 disabled:cursor-wait disabled:opacity-70"
         >
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <UserCog className="size-4" aria-hidden="true" />}
-          {busy ? t('auth.submitting') : t(`auth.submit_${role}`)}
+          {busy ? t('auth.submitting') : t('auth.submit')}
           {!busy && <ArrowRight className="size-4 transition-transform duration-180 group-hover:translate-x-0.5" aria-hidden="true" />}
         </button>
       </form>
 
-      <AdminContactHelp env={env} role={role} />
+      <AdminContactHelp />
     </div>
   );
 }
@@ -454,7 +386,7 @@ async function copyText(text) {
  * Panel "Bantuan login → Hubungi admin". Tidak pernah menampilkan kredensial akun mana pun:
  * hanya panduan, topik permintaan, dan kontak admin (opsional dari env, default teks netral).
  */
-function AdminContactHelp({ env, role }) {
+function AdminContactHelp() {
   const { t } = useI18n();
   const uid = useId();
   const contact = useMemo(() => getAdminContact(), []);
@@ -464,10 +396,9 @@ function AdminContactHelp({ env, role }) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const contactName = contact.name || t('auth.help_contact_default_name');
-  const account = t(`auth.account_${role}`);
-  const subject = t('auth.help_mail_subject', { topic: t(`auth.help_topic_${topic}`), account });
+  const subject = t('auth.help_mail_subject', { topic: t(`auth.help_topic_${topic}`) });
   // Template permintaan — sengaja tanpa email/username/password.
-  const body = t('auth.help_mail_body', { topic: t(`auth.help_topic_${topic}`), account, url: window.location.origin });
+  const body = t('auth.help_mail_body', { topic: t(`auth.help_topic_${topic}`), url: window.location.origin });
   const mailto = contact.email ? `mailto:${contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : null;
 
   const copy = async () => {
@@ -495,13 +426,6 @@ function AdminContactHelp({ env, role }) {
 
       <div className="space-y-3 border-t border-line-soft px-3 py-3 leading-relaxed">
         <p>{t('auth.help_intro')}</p>
-
-        {env.unavailable.length > 0 && (
-          <p role="note" className="flex gap-2 rounded-md bg-amber-500/10 px-2.5 py-2 text-amber-200 ring-1 ring-amber-500/30">
-            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-            <span>{t('auth.help_unavailable', { account: env.unavailable.map((r) => t(`auth.account_${r}`)).join(', ') })}</span>
-          </p>
-        )}
 
         <fieldset>
           <legend className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink-4 uppercase">{t('auth.help_topic_label')}</legend>

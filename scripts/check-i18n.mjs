@@ -7,7 +7,7 @@ import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
 import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LANGUAGE_EFFECTIVE, READINESS, PRIORITY_LEVELS } from '../src/services/coverageDefs.js';
 import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS } from '../src/services/insightDefs.js';
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
-import { LOGIN_TABS, AUTH_ERRORS } from '../src/services/authService.js';
+import { ROLES, AUTH_ERRORS, AUTH_SOURCES } from '../src/services/authService.js';
 import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
 import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
@@ -112,13 +112,12 @@ const dyn = {
     .concat(['fb_sample_poster', 'fb_sample_paper', 'fb_sample_small', 'tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
   // Gerbang login admin (src/services/authService.js, src/components/auth/AdminLoginGate.jsx)
   // Peran sesi admin/team: tab login, label form per akun, badge sidebar.
-  auth: LOGIN_TABS.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`, `account_${r}`, `badge_${r}`, `badge_role_${r}`, `badge_short_${r}`, `form_lead_${r}`, `id_label_${r}`, `id_placeholder_${r}`, `password_label_${r}`, `submit_${r}`])
+  auth: ROLES.flatMap((r) => [`role_${r}`, `role_short_${r}`, `badge_role_${r}`, `badge_short_${r}`])
     .concat(['access', 'login', 'account'].flatMap((h) => [`help_topic_${h}`, `help_topic_${h}_hint`]))
-    .concat(['env_source_MIXED'])
     .concat(AUTH_ERRORS.map((c) => `err_${c}`))
     .concat(['production', 'coverage', 'distribution', 'readiness'].flatMap((f) => [`flow_${f}`, `flow_${f}_hint`]))
     .concat(['DEVELOPMENT', 'PRODUCTION'].map((m) => `env_mode_${m}`))
-    .concat(['ENV', 'FALLBACK'].map((s) => `env_source_${s}`))
+    .concat(AUTH_SOURCES.map((s) => `env_source_${s}`))
     .concat(['password_show', 'password_hide']),
   // Pembatasan akses peran (src/services/accessPolicy.js, src/components/auth/AdminAccessRequired.jsx)
   access: ADMIN_ACTIONS.map((a) => `action_${a}`)

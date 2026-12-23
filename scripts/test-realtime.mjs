@@ -4,7 +4,7 @@
 // serta round-trip pemetaan tabel. Jalankan: npm run check:realtime
 import assert from 'node:assert/strict';
 import storage from '../src/services/storageService.js';
-import { login } from '../src/services/authService.js';
+import { loginLocal } from '../src/services/authService.js';
 import { startRealtime, stopRealtime, getRealtimeStatus, flushNow, CLIENT_ID } from '../src/lib/realtimeSync.js';
 import { DB_TABLES as T, ADMIN_ONLY_TABLES } from '../src/lib/realtimeDefs.js';
 import { decomposeFont, composeFont, canonRow, same } from '../src/lib/realtimeSchema.js';
@@ -191,7 +191,7 @@ function makeServer() {
 // 1. Migrasi data localStorage lama + hidrasi dari server
 // ---------------------------------------------------------------------------
 const srv = makeServer();
-login({ id: 'admin@inviline.local', password: 'inviline-foundry', role: 'admin' });
+loginLocal({ id: 'admin@inviline.local', password: 'inviline-foundry' });
 storage.initIfNeeded();
 const local = storage.create('fonts', {
   id: 'font_local',
@@ -314,7 +314,7 @@ console.log('✓ import backup JSON (ganti) → database sama dengan backup (hap
 await flushNow();
 stopRealtime();
 srv.role = 'team';
-login({ id: 'team@inviline.local', password: 'inviline-team', role: 'team' });
+loginLocal({ id: 'team@inviline.local', password: 'inviline-team' });
 startRealtime({ client: srv.client });
 await until(() => getRealtimeStatus().state === 'LIVE' && getRealtimeStatus().role === 'team', 'boot tim');
 await sleep(3000);

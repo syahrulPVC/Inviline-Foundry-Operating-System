@@ -3,13 +3,13 @@ import { Menu } from 'lucide-react';
 import storage from './services/storageService.js';
 import { ToastProvider } from './components/Toaster.jsx';
 import { I18nProvider, useI18n } from './i18n/index.jsx';
-import { cx } from './components/ui.jsx';
+import { Button, cx } from './components/ui.jsx';
 import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
 import AdminLoginGate from './components/auth/AdminLoginGate.jsx';
 import AdminAccessRequired from './components/auth/AdminAccessRequired.jsx';
-import { useAccess } from './hooks/useAuth.js';
+import { useAccess, useSession } from './hooks/useAuth.js';
 import { homeFor, isScopedModule } from './services/accessPolicy.js';
-import { startRoleResolver } from './services/roleService.js';
+import { retryRole, startRoleResolver } from './services/roleService.js';
 import { startRealtime } from './lib/realtimeSync.js';
 import { HoloProvider, useHolo } from './components/holo/HoloProvider.jsx';
 import HoloBackdrop from './components/holo/HoloBackdrop.jsx';
@@ -95,6 +95,7 @@ function Shell() {
   const { mod, fontId, view } = route;
   const { t } = useI18n();
   const access = useAccess();
+  const roleError = useSession()?.roleError === true;
   // Role guard: rute khusus admin untuk sesi `team` → layar Admin Access Required.
   const blocked = !access.canRoute({ mod, view });
   // font_designer (semua rute di luar modulnya) & modul setoran yang bukan haknya → dialihkan.
@@ -208,6 +209,12 @@ function Shell() {
         />
       </aside>
       <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        {roleError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-100 sm:px-8">
+            <span className="min-w-0 flex-1 basis-64">{t('auth.role_error')}</span>
+            <Button size="sm" onClick={retryRole}>{t('submissions.retry')}</Button>
+          </div>
+        )}
         <Suspense fallback={<div className="p-8 font-mono text-xs text-ink-4">…</div>}>
           {redirectTo ? null : blocked ? (
             <AdminAccessRequired moduleLabel={t(`nav.${mod}`)} navigate={navigate} />

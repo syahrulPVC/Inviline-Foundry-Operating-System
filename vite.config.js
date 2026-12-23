@@ -34,11 +34,30 @@ function copyApiPlugin(env) {
   };
 }
 
+/**
+ * Vite membundel SEMUA `VITE_*`, termasuk yang tidak dipakai kode. Password login lama
+ * (`VITE_ADMIN_PASSWORD`, `VITE_TEAM_PASSWORD`) yang masih terpasang di Vercel / .env.local
+ * dibuang di sini agar tidak pernah sampai ke browser. Diuji oleh `npm run check:bundle`.
+ */
+const SECRET_ENV = /^VITE_\w*(PASSWORD|PASSWD|SECRET)/i;
+function stripSecretEnvPlugin() {
+  return {
+    name: 'inviline-strip-secret-env',
+    enforce: 'pre',
+    configResolved(config) {
+      for (const key of Object.keys(config.env).filter((k) => SECRET_ENV.test(k))) {
+        delete config.env[key];
+        config.logger.warn(`[env] ${key} diabaikan: login memakai Supabase Auth. Hapus variabel ini.`);
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Prefix '' = semua variabel; hanya dipakai di sisi server (middleware), bukan `define`.
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react(), tailwindcss(), copyApiPlugin(env)],
+    plugins: [stripSecretEnvPlugin(), react(), tailwindcss(), copyApiPlugin(env)],
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['woff2-encoder'] },
     server: { port: 5173, open: false },
