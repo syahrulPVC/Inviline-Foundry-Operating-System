@@ -45,7 +45,7 @@ export function SubmissionOptions({ submission: s, onChanged, onDeleted = onChan
   const redetect = () =>
     run('redetect', async () => {
       await editSubmission(s, { category: s.category, target_tier: s.target_tier }, { redetect: true });
-      toast(t('submissions.redetected'), 'success');
+      toast(t('submissions.redetected', { name: s.font_name }), 'success');
       onChanged();
     });
   const remove = () =>
