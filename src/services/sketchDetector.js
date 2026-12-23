@@ -225,6 +225,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
     source = 'export';
   }
   const sections = boards.flatMap((b) => b.sheet?.sections ?? []);
+  const cut = boards.reduce((n, b) => n + (b.sheet?.cut ?? 0), 0);
   const artboards = boards.length;
   boards = expandSheets(boards);
   if (boards.length > MAX_ARTBOARDS) throw submissionError('TOO_MANY', { max: MAX_ARTBOARDS });
@@ -245,6 +246,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
       ai_failed: aiFailed,
       artboards,
       sections,
+      cut,
       unnamed: valid.filter((b) => !b.name).length,
       auto_named: listed.some((n) => n.trim()) ? 0 : sections.reduce((n, s) => n + (s.read ?? []).filter(Boolean).length, 0),
       glyphs: valid.length,

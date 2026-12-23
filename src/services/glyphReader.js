@@ -16,7 +16,7 @@ export const MAX_COST = 0.62;
 
 export const PUNCT_CHARS = [...'.,:;…!¡?¿·•*#/\\-–—_()[]{}‚„“”‘’«»‹›"\'@&¶§©®™°|¦†‡+−×÷=≠<>≤≥±≈~¬^∞∫∑∏√∂%‰$¢€£¥ƒ₩₹₽₺₿`´¨¯¸˛ˆˇ˘˙˚˜˝'];
 /** Bentuknya sering kembar dengan tanda umum (^ vs ˆ, - vs −) atau jarang ada di lembar → butuh kecocokan lebih kuat. */
-const handicap = (c) => ('´¨¯¸˛ˆˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.12 : 0);
+const handicap = (c) => ('´¨¯¸˛ˆˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.25 : 0);
 const STROKED = { Ø: 'O', ø: 'o', Ð: 'D', Đ: 'D', đ: 'd', Ħ: 'H', ħ: 'h', Ŧ: 'T', ŧ: 't', Ł: 'L', ł: 'l' };
 const JOINED = { Æ: 'AE', æ: 'ae', Œ: 'OE', œ: 'oe' };
 const WHOLE = [...'ÆæŒœßẞÞþðŊŋ'];
@@ -139,14 +139,17 @@ function toMask(g, baseline, h) {
   const on = new Uint8Array(acc.length);
   let area = 0;
   for (let i = 0; i < acc.length; i += 1) if (acc[i] > 0.5) { on[i] = 1; area += 1; }
-  return { on, w, h: rows, up, area };
+  return { on, w, h: rows, up, area, cut: g.cut ?? 0 };
 }
 
-/** Letakkan huruf dasar `L` di dalam `g` → { miss, dx, dy } posisi terbaik. Baseline boleh meleset sedikit. */
+/**
+ * Letakkan huruf dasar `L` di dalam `g` → { miss, dx, dy } posisi terbaik. Baseline boleh meleset sedikit.
+ * `g.cut` (-1 kiri, 1 kanan): glyph terpotong tepi lembar, jadi bagian `L` di luar tepi itu tidak dinilai.
+ */
 function fitBase(g, L) {
   const slack = g.w - L.w;
   let best = { miss: 1, dx: 0, dy: 0 };
-  if (slack < -4 || L.area > g.area * 1.15) return best;
+  if (g.cut ? slack < -0.4 * L.w : slack < -4 || L.area > g.area * 1.15) return best;
   L.points ??= Array.from(L.on.keys()).filter((i) => L.on[i]);
   const tryAt = (dx, dy, step) => {
     let hit = 0;
@@ -154,10 +157,11 @@ function fitBase(g, L) {
     for (let i = 0; i < L.points.length; i += step) {
       const x = (L.points[i] % L.w) + dx;
       const y = Math.floor(L.points[i] / L.w) - L.up + g.up + dy;
+      if ((g.cut > 0 && x >= g.w - PAD - 1) || (g.cut < 0 && x <= PAD)) continue;
       n += 1;
       if (x >= 0 && x < g.w && y >= 0 && y < g.h && g.on[y * g.w + x]) hit += 1;
     }
-    return 1 - hit / n;
+    return n * step < 0.6 * L.points.length ? 1 : 1 - hit / n;
   };
   for (let dy = -SHIFT; dy <= SHIFT; dy += 1)
     for (let dx = Math.min(0, slack) - 2; dx <= Math.max(0, slack) + 2; dx += 1) {
@@ -437,7 +441,7 @@ export function readAlternates(rows, h, own, suffix) {
     return row.map((g) => {
       const f = features(g, h);
       const cols = columnsOf(toMask(g, baseline, h));
-      const one = letters.map((l) => stretchCost(cols, l.cols) + 0.5 * (1 - dot(f.v, l.f.v)) + (f.parts === l.f.parts ? 0 : 0.05) + (/\d/.test(l.c) ? 0.05 : 0));
+      const one = letters.map((l) => stretchCost(cols, l.cols) + 0.5 * (1 - dot(f.v, l.f.v)) + (f.parts === l.f.parts ? 0 : 0.05) + (/\d/.test(l.c) ? 0.08 : 0));
       return Array.from({ length: VARIANTS }, (_, k) => one.map((x) => x + k * VARIANT_COST)).flat();
     });
   });
