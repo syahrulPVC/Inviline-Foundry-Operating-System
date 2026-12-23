@@ -1,6 +1,6 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
-import { assign } from '../src/services/glyphReader.js';
+import { assign, readAlternates, readLigatures } from '../src/services/glyphReader.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
 const char = (n, o) => parseGlyphName(n, o)?.char ?? null;
@@ -77,7 +77,7 @@ const sheet = readSheet([box(0, 95, 2100, 3), ...line(26, 100), ...lower, ...pun
 assert.deepEqual(sheet.sections.map((s) => [s.label, s.count]), [['UPPERCASE', 26], ['LOWERCASE', 26], ['PUNCTUATION', 5], ['INTERNATIONAL', 3]]);
 assert.deepEqual(sheet.names.slice(0, 52), SET_DEFS.ascii_core.chars.slice(0, 52));
 assert.ok(sheet.names.slice(52).every((n) => n === ''), 'glyph di luar A–Z a–z 0–9 tidak ditebak');
-// Label garis bantu bukan judul bagian; garis bantu bukan glyph; reader hanya untuk tanda baca & multilingual.
+// Label garis bantu bukan judul bagian; garis bantu bukan glyph; reader dipilih dari label bagian.
 const guides = [{ text: 'Ascender750', y: 725 }, { text: '-250', y: 745 }];
 const read = { punct: (rows) => rows.flat().map(() => ({ name: '.' })), multi: (rows, h, own) => rows.flat().map(() => ({ name: own.size === 52 && h === 100 ? 'Á' : '' })) };
 const auto = readSheet([box(900, 730, 500, 2), ...line(26, 100), ...lower, ...punct, ...accented], { width: 2100, height: 1000, labels: [...labels, ...guides], reader: read });
@@ -87,6 +87,23 @@ const dotsRow = [box(0, 715, 20, 20), box(45, 715, 20, 20), box(25, 740, 15, 100
 assert.deepEqual(readSheet(dotsRow, { width: 2100, height: 1000 }).sections.map((s) => s.count), [3]);
 // Penugasan: satu karakter dipakai sekali; biaya di atas batas → tidak dikenali.
 assert.deepEqual(assign([[0.1, 0.2], [0.1, 0.9], [0.8, 0.8]], 0.6), [1, 0, -1]);
+// Alternates & ligatur: dibaca dari huruf lembar itu sendiri, walau garis datarnya dipanjangkan.
+const draw = (rows, x0 = 0) => {
+  const runs = [];
+  rows.forEach((r, y) => { for (const m of r.matchAll(/#+/g)) for (let k = 0; k < 8; k += 1) runs.push({ x0: x0 + m.index * 8, x1: x0 + (m.index + m[0].length) * 8, y0: y * 8 + k }); });
+  return { x0, x1: x0 + rows[0].length * 8, y0: 0, y1: rows.length * 8, runs, parts: 1 };
+};
+const SHAPES = { H: ['#...#', '#...#', '#####', '#...#', '#...#'], L: ['#....', '#....', '#....', '#....', '#####'], T: ['#####', '..#..', '..#..', '..#..', '..#..'] };
+const own = new Map(Object.entries(SHAPES).map(([c, r]) => [c, { glyph: draw(r), baseline: 40 }]));
+const wideH = ['#.........#', '#.........#', '###########', '#.........#', '#.........#'];
+const blob = ['#.#.#.#', '.#.#.#.', '#.#.#.#', '.#.#.#.', '#.#.#.#'];
+assert.deepEqual(readAlternates([[draw(wideH), draw(SHAPES.L, 200), draw(wideH, 400), draw(blob, 600)]], 40, own, '.alt').map((x) => x.name), ['H.alt', 'L.alt', 'H.alt2', '']);
+assert.deepEqual(readLigatures([[draw(SHAPES.T.map((r, y) => r + SHAPES.H[y])), draw(SHAPES.T.map((r, y) => r + wideH[y]), 200), draw(blob, 400)]], 40, own).map((x) => x.name), ['T_H', 'T_H', '']);
+assert.deepEqual(readAlternates([[draw(wideH)]], 40, new Map(), '.alt'), [{ name: '' }], 'tanpa A–Z lembar → tidak ditebak');
+const suffixes = [];
+const capture = { alt: (rows, h, o, sfx) => { suffixes.push(sfx); return rows.flat().map(() => ({ name: '' })); } };
+for (const text of ['ALTERNATE UPPERCASE', 'STYLISTIC SET 2', 'ss03', 'SWASHES', 'CONTEXTUAL ALTERNATES']) readSheet(line(26, 100), { width: 2100, height: 300, labels: [{ text, y: 90 }], reader: capture });
+assert.deepEqual(suffixes, ['.alt', '.ss02', '.ss03', '.swsh', '.calt'], 'label bagian → sufiks; alternates tidak dianggap A–Z utama');
 const short = readSheet(line(25, 100), { width: 2100, height: 300, labels: [{ text: 'UPPERCASE', y: 90 }] });
 assert.deepEqual([short.names.length, short.names.some(Boolean)], [25, false], 'jumlah tidak pas → tidak diberi nama');
 assert.deepEqual(readSheet([], { width: 1, height: 1 }).names, []);

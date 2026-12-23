@@ -351,3 +351,197 @@ export function readMultilingual(rows, h, ref, own) {
   return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : MULTI_CHARS[j], cost: j < 0 ? null : cost[i][j] }));
 }
 const ACCENTED_BY = new Map(ACCENTED.map((a) => [a.char, a]));
+
+// ---------------------------------------------------------------------------
+// Alternates & ligatur — hanya dibandingkan dengan huruf milik lembar yang sama
+// ---------------------------------------------------------------------------
+/** Biaya tertinggi agar alternate / ligatur diberi nama. */
+const ALT_COST = 0.24;
+const LIGA_COST = 0.17;
+/** Ligatur yang lazim; rangkaian lain terbaca bila huruf-hurufnya bisa ditemukan di dalam bentuknya. */
+const COMMON_LIGA = new Set('ff fi fl ffi ffl fj ffj fb fh fk ft fft ti tt tti tf ty st ct ch ck sp sh th Th TH THE THI TT LL LA EA AR AS AT NT NN FF OFF OO CO OC CA oo ee ll ss gg ry rt ts'.split(' '));
+
+/** Kolom-kolom mask sebagai bit (96 baris, baseline di baris 72) agar bisa dibandingkan cepat. */
+const WORDS = 3;
+const BASE_ROW = 72;
+function columnsOf(m) {
+  const cols = [];
+  for (let x = PAD; x < m.w - PAD; x += 1) {
+    const on = new Uint32Array(WORDS);
+    const wide = new Uint32Array(WORDS); // ditebalkan 1 piksel ke atas & bawah: toleransi pembulatan
+    let ink = 0;
+    for (let y = 0; y < m.h; y += 1) {
+      if (!m.on[y * m.w + x]) continue;
+      const r = y - m.up + BASE_ROW;
+      if (r < 1 || r > WORDS * 32 - 2) continue;
+      on[r >> 5] |= 1 << (r & 31);
+      for (const q of [r - 1, r, r + 1]) wide[q >> 5] |= 1 << (q & 31);
+      ink += 1;
+    }
+    cols.push({ on, wide, ink });
+  }
+  return cols;
+}
+function bits(n) {
+  let v = n - ((n >>> 1) & 0x55555555);
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+}
+/**
+ * Beda dua bentuk bila tiap kolom boleh diregangkan sendiri (dynamic time warping), 0 = sama.
+ * Alternate lebar memanjangkan garis datarnya, bukan melebarkan seluruh huruf secara merata.
+ */
+function stretchCost(a, b) {
+  let prev = null;
+  for (const p of a) {
+    const cur = [];
+    for (let j = 0; j < b.length; j += 1) {
+      const q = b[j];
+      let d = 0;
+      for (let k = 0; k < WORDS; k += 1) d += bits(p.on[k] & ~q.wide[k]) + bits(q.on[k] & ~p.wide[k]);
+      const n = p.ink + q.ink;
+      const from = [];
+      if (prev && j) from.push([prev[j - 1], 1]);
+      if (prev) from.push([prev[j], 0.5]);
+      if (j) from.push([cur[j - 1], 0.5]);
+      if (!from.length) { cur.push({ d, n }); continue; }
+      let best = null;
+      for (const [c, w] of from) {
+        const next = { d: c.d + w * d, n: c.n + w * n };
+        if (!best || next.d / (next.n || 1) < best.d / (best.n || 1)) best = next;
+      }
+      cur.push(best);
+    }
+    prev = cur;
+  }
+  const end = prev?.at(-1);
+  return end?.n ? end.d / end.n : 1;
+}
+/** Baseline baris = tepi bawah yang paling umum. */
+function commonBaseline(row, h) {
+  const near = (y) => row.filter((g) => Math.abs(g.y1 - y) < 0.03 * h).length;
+  return row.map((g) => g.y1).reduce((best, y) => (near(y) > near(best) ? y : best));
+}
+const lettersOf = (own, h, re) => new Map([...own].filter(([c]) => re.test(c)).map(([c, { glyph, baseline }]) => [c, toMask(glyph, baseline, h)]));
+
+/** Satu huruf boleh punya beberapa alternate, tetapi varian berikutnya harus sedikit lebih mirip. */
+const VARIANTS = 3;
+const VARIANT_COST = 0.04;
+
+/** Tebak karakter dasar tiap alternate. Hasil: nama dengan sufiks (`a.alt`, varian berikutnya `a.alt2`). */
+export function readAlternates(rows, h, own, suffix) {
+  const letters = [...lettersOf(own, h, /./)].map(([c, m]) => ({ c, cols: columnsOf(m), f: features(own.get(c).glyph, h) }));
+  if (!letters.length) return rows.flat().map(() => ({ name: '' }));
+  const cost = rows.flatMap((row) => {
+    const baseline = commonBaseline(row, h);
+    return row.map((g) => {
+      const f = features(g, h);
+      const cols = columnsOf(toMask(g, baseline, h));
+      const one = letters.map((l) => stretchCost(cols, l.cols) + 0.5 * (1 - dot(f.v, l.f.v)) + (f.parts === l.f.parts ? 0 : 0.05) + (/\d/.test(l.c) ? 0.05 : 0));
+      return Array.from({ length: VARIANTS }, (_, k) => one.map((x) => x + k * VARIANT_COST)).flat();
+    });
+  });
+  const used = new Map();
+  return assign(cost, ALT_COST).map((k, i) => {
+    if (k < 0) return { name: '', cost: Math.min(...cost[i]) };
+    const { c } = letters[k % letters.length];
+    const n = (used.get(c) ?? 0) + 1;
+    used.set(c, n);
+    return { name: `${c}${suffix}${n > 1 ? `${/\d$/.test(suffix) ? '.' : ''}${n}` : ''}`, cost: cost[i][k] };
+  });
+}
+
+/** Semua posisi mendatar yang masuk akal untuk huruf `L` di dalam ligatur `g`. */
+function placements(g, L, c) {
+  L.points ??= Array.from(L.on.keys()).filter((i) => L.on[i]);
+  const score = (dx, dy, step) => {
+    let hit = 0;
+    let n = 0;
+    for (let i = 0; i < L.points.length; i += step) {
+      const x = (L.points[i] % L.w) + dx;
+      const y = Math.floor(L.points[i] / L.w) - L.up + g.up + dy;
+      n += 1;
+      if (x >= 0 && x < g.w && y >= 0 && y < g.h && g.on[y * g.w + x]) hit += 1;
+    }
+    return 1 - hit / n;
+  };
+  const found = [];
+  for (let dx = -3; dx <= g.w - L.w + 3; dx += 1) {
+    let best = { miss: 1, dy: 0 };
+    for (let dy = -2; dy <= 2; dy += 1) {
+      const miss = score(dx, dy, 5);
+      if (miss < best.miss) best = { miss, dy };
+    }
+    found.push({ c, L, dx, dy: best.dy, miss: best.miss, x0: dx + PAD, x1: dx + L.w - PAD });
+  }
+  return found.filter((p, i) => p.miss < 0.4 && p.miss <= (found[i - 1]?.miss ?? 1) && p.miss < (found[i + 1]?.miss ?? 1)).map((p) => ({ ...p, miss: score(p.dx, p.dy, 1) }));
+}
+
+/** Bagian `g` yang tidak tertutup huruf-huruf `chain` (toleransi 2 piksel). */
+function uncovered(g, chain) {
+  const cover = new Uint8Array(g.on.length);
+  for (const { L, dx, dy } of chain)
+    for (const i of L.points) {
+      const x = (i % L.w) + dx;
+      const y = Math.floor(i / L.w) - L.up + g.up + dy;
+      for (let j = Math.max(0, y - 2); j <= Math.min(g.h - 1, y + 2); j += 1) for (let k = Math.max(0, x - 2); k <= Math.min(g.w - 1, x + 2); k += 1) cover[j * g.w + k] = 1;
+    }
+  let left = 0;
+  for (let i = 0; i < g.on.length; i += 1) if (g.on[i] && !cover[i]) left += 1;
+  return left / g.area;
+}
+
+const isUpper = (c) => c >= 'A' && c <= 'Z';
+function spell(g, letters) {
+  const all = [...letters].flatMap(([c, L]) => placements(g, L, c)).sort((a, b) => a.miss - b.miss).slice(0, 80);
+  const start = PAD;
+  const end = g.w - PAD;
+  const chains = [];
+  const grow = (chain, sum) => {
+    const last = chain.at(-1);
+    if (end - last.x1 <= 6) chains.push({ chain, sum });
+    if (chain.length === 4) return;
+    for (const p of all) {
+      const overlap = last.x1 - p.x0;
+      if (p.x0 <= last.x0 + 2 || overlap > 0.4 * Math.min(p.x1 - p.x0, last.x1 - last.x0) + 3 || -overlap > 0.5 * CAP) continue;
+      if (isUpper(p.c) && !isUpper(last.c)) continue;
+      grow([...chain, p], sum + p.miss);
+    }
+  };
+  for (const p of all) if (Math.abs(p.x0 - start) <= 6) grow([p], p.miss);
+  let best = { cost: Infinity, text: '' };
+  const rough = chains.map((x) => {
+    const text = x.chain.map((p) => p.c).join('');
+    return { ...x, text, prior: (COMMON_LIGA.has(text) || text.length === 1 ? 0 : 0.12) + 0.02 * text.length };
+  });
+  rough.sort((a, b) => a.sum / a.chain.length + a.prior - b.sum / b.chain.length - b.prior);
+  for (const x of rough.slice(0, 150)) {
+    const cost = (1.5 * x.sum) / x.chain.length + 1.2 * uncovered(g, x.chain) + x.prior;
+    if (cost < best.cost) best = { cost, text: x.text };
+  }
+  return best;
+}
+
+/** Ligatur → `f_i`; satu huruf saja → `O.liga`. */
+export function readLigatures(rows, h, own) {
+  const letters = lettersOf(own, h, /[A-Za-z]/);
+  const cols = new Map([...letters].map(([c, m]) => [c, columnsOf(m)]));
+  const common = [...COMMON_LIGA].filter((t) => [...t].every((c) => cols.has(c))).map((text) => ({ text, cols: [...text].flatMap((c) => cols.get(c)) }));
+  return rows.flatMap((row) => {
+    const baseline = commonBaseline(row, h);
+    return row.map((g) => {
+      const m = toMask(g, baseline, h);
+      const target = columnsOf(m);
+      const { text: spelled } = spell(m, letters);
+      let best = { cost: Infinity, text: '' };
+      const consider = (text, parts, extra) => {
+        const cost = stretchCost(target, parts) + extra;
+        if (cost < best.cost) best = { cost, text };
+      };
+      for (const x of common) consider(x.text, x.cols, x.text === spelled ? 0 : 0.04);
+      if (spelled && !COMMON_LIGA.has(spelled)) consider(spelled, [...spelled].flatMap((c) => cols.get(c)), spelled.length > 1 ? 0.05 : 0);
+      if (best.cost > LIGA_COST) return { name: '', cost: best.cost };
+      return { name: best.text.length > 1 ? [...best.text].join('_') : `${best.text}.liga`, cost: best.cost };
+    });
+  });
+}

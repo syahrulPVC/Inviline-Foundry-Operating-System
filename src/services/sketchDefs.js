@@ -300,10 +300,19 @@ const SECTION_CHARS = [
 /** Bagian yang glyph-nya dibaca dari bentuk (glyphReader). */
 const SECTION_READ = [
   ['punct', /punct|symbol|currency|tanda baca|simbol|mata uang/i],
+  ['liga', /ligatur/i],
+  ['alt', /alternat|stylistic|swash|contextual|\bss\s*\d+|\bcalt\b/i],
   ['multi', /inter\s*national|multi\s*lingual|accent|diacritic|latin|aksen/i],
 ];
+/** Label bagian alternates → sufiks nama glyph. */
+function suffixOf(label) {
+  const set = label.match(/(?:\bss|set)\s*0*(\d{1,2})/i);
+  if (set) return `.ss${set[1].padStart(2, '0')}`;
+  if (/swash/i.test(label)) return '.swsh';
+  return /contextual|\bcalt\b/i.test(label) ? '.calt' : '.alt';
+}
 /** Label garis bantu ("Ascender 750", "X-Height") dan angka bukan judul bagian. */
-const isHeading = (text) => /\p{L}{3}/u.test(text) && !/ascender|descender|x[\s-]*height|caps?[\s-]*height|base\s*line/i.test(text);
+const isHeading = (text) => /\p{L}{3}|^\s*ss\s*\d{1,2}\b/iu.test(text) && !/ascender|descender|x[\s-]*height|caps?[\s-]*height|base\s*line/i.test(text);
 
 /**
  * Bagian-bagian satu glyph (titik i, aksen, `=`, `%`, `…`, `“`)? `h` = tinggi huruf besar lembar ini,
@@ -324,7 +333,7 @@ function sameGlyph(a, b, h, near) {
  * bagian huruf besar / huruf kecil / angka yang jumlahnya tepat 26 / 26 / 10. Bagian tanda baca & multilingual dibaca
  * oleh `reader` bila diberikan; selain itu kosong.
  * @param labels teks label bagian [{ text, y }] (y = garis dasar teks, satuan sama dengan `shapes`)
- * @param reader { punct(rows, h), multi(rows, h, own) } → [{ name }] sejajar dengan rows.flat()
+ * @param reader { punct, multi, liga, alt }(rows, h, own, suffix) → [{ name }] sejajar dengan rows.flat()
  * @returns {{ names: string[], sections: { label: string, count: number, read?: string[] }[] }}
  */
 export function readSheet(shapes, { width, height, labels = [], reader = null }) {
@@ -365,7 +374,9 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
       gaps.push(...line.slice(1).map((g, i) => ({ line, i, gap: g.x0 - line[i].x1 })));
     }
     const label = heads[at]?.text ?? '';
-    const known = SECTION_CHARS.find(([re]) => re.test(label))?.[1];
+    // "Alternate Uppercase" / "Stylistic Set 1" adalah varian, bukan A–Z yang utama.
+    const read = SECTION_READ.find(([, re]) => re.test(label))?.[0];
+    const known = read === 'alt' || read === 'liga' ? undefined : SECTION_CHARS.find(([re]) => re.test(label))?.[1];
     // Huruf yang digambar terpisah (mis. batang & lengan k): celahnya jauh lebih sempit dari jarak antar huruf.
     const extra = known ? count - known.length : 0;
     const split = extra > 0 && extra <= 3 ? gaps.sort((a, b) => a.gap - b.gap).slice(0, extra) : [];
@@ -375,12 +386,12 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
     }
     const named = known?.length === count ? known : null;
     if (named) lines.flatMap((l) => l.map((glyph) => ({ glyph, baseline: baselineOf(l) }))).forEach((g, i) => own.set(named[i], g));
-    found.push({ label, count, lines, names: named ?? Array(count).fill(''), read: named ? null : SECTION_READ.find(([, re]) => re.test(label))?.[0] });
+    found.push({ label, count, lines, names: named ?? Array(count).fill(''), read: named ? null : read });
   }
   if (own.has('H')) h = own.get('H').glyph.y1 - own.get('H').glyph.y0;
   for (const s of found) {
     if (!reader || !s.read) continue;
-    s.names = reader[s.read](s.lines, h, own).map((x) => x.name);
+    s.names = reader[s.read](s.lines, h, own, suffixOf(s.label)).map((x) => x.name);
     s.auto = true;
   }
   return { names: found.flatMap((s) => s.names), sections: found.map(({ label, count, auto, names }) => ({ label, count, ...(auto && { read: names }) })) };

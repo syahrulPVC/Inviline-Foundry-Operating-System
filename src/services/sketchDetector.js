@@ -3,7 +3,7 @@
  * artboard), buang yang kosong/transparan, lalu nilai tier lewat sketchDefs. Satu SVG / halaman .ai
  * yang berisi banyak glyph dibaca sebagai lembar glyph.
  */
-import { buildReference, readMultilingual, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
+import { buildReference, readAlternates, readLigatures, readMultilingual, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
 import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
 
 export const DETECTOR_VERSION = 'sketch-v1';
@@ -61,7 +61,7 @@ export async function sheetFrom({ canvas, ctx }, labels, textBoxes = []) {
     reference = null;
     return null;
   });
-  const reader = ref && { punct: (rows, h) => readPunctuation(rows, h, ref), multi: (rows, h, own) => readMultilingual(rows, h, ref, own) };
+  const reader = ref && { punct: (rows, h) => readPunctuation(rows, h, ref), multi: (rows, h, own) => readMultilingual(rows, h, ref, own), liga: readLigatures, alt: readAlternates };
   const { width, height } = canvas;
   const inText = (s) => textBoxes.some((t) => (s.x0 + s.x1) / 2 > t.x0 && (s.x0 + s.x1) / 2 < t.x1 && (s.y0 + s.y1) / 2 > t.y0 && (s.y0 + s.y1) / 2 < t.y1);
   const shapes = findShapes(ctx.getImageData(0, 0, width, height).data, width, height).filter((s) => !inText(s));
