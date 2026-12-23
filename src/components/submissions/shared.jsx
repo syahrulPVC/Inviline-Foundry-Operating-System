@@ -107,6 +107,16 @@ export function DetectionReport({ report, targetTier }) {
               <li key={i}>{s.label || t('submissions.sheet_unlabeled')} <span className="font-mono text-ink tabular-nums">{s.count}</span></li>
             ))}
           </ul>
+          {report.auto_named > 0 && (
+            <>
+              <p className="text-ink-2">{t('submissions.sheet_read')}</p>
+              {report.sections.filter((s) => s.read).map((s, i) => (
+                <p key={i} className="font-mono text-[13px] leading-6 break-words text-ink">
+                  {s.read.map((c, j) => <span key={j} className={cx('mr-2 inline-block', !c && 'text-amber-300')} title={c ? undefined : t('submissions.sheet_unread')}>{c || '□'}</span>)}
+                </p>
+              ))}
+            </>
+          )}
           {report.unnamed > 0 && <p className="text-amber-200">{t('submissions.sheet_unnamed', { count: report.unnamed })}</p>}
         </div>
       )}

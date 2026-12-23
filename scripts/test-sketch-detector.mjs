@@ -1,5 +1,6 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
+import { assign } from '../src/services/glyphReader.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
 const char = (n, o) => parseGlyphName(n, o)?.char ?? null;
@@ -76,6 +77,16 @@ const sheet = readSheet([box(0, 95, 2100, 3), ...line(26, 100), ...lower, ...pun
 assert.deepEqual(sheet.sections.map((s) => [s.label, s.count]), [['UPPERCASE', 26], ['LOWERCASE', 26], ['PUNCTUATION', 5], ['INTERNATIONAL', 3]]);
 assert.deepEqual(sheet.names.slice(0, 52), SET_DEFS.ascii_core.chars.slice(0, 52));
 assert.ok(sheet.names.slice(52).every((n) => n === ''), 'glyph di luar A–Z a–z 0–9 tidak ditebak');
+// Label garis bantu bukan judul bagian; garis bantu bukan glyph; reader hanya untuk tanda baca & multilingual.
+const guides = [{ text: 'Ascender750', y: 725 }, { text: '-250', y: 745 }];
+const read = { punct: (rows) => rows.flat().map(() => ({ name: '.' })), multi: (rows, h, own) => rows.flat().map(() => ({ name: own.size === 52 && h === 100 ? 'Á' : '' })) };
+const auto = readSheet([box(900, 730, 500, 2), ...line(26, 100), ...lower, ...punct, ...accented], { width: 2100, height: 1000, labels: [...labels, ...guides], reader: read });
+assert.deepEqual(auto.sections.map((s) => [s.count, s.read?.join('')]), [[26, undefined], [26, undefined], [5, '.....'], [3, 'ÁÁÁ']]);
+// Titik-titik ï yang mengapit batang, dan `…` berjarak lebar.
+const dotsRow = [box(0, 715, 20, 20), box(45, 715, 20, 20), box(25, 740, 15, 100), box(200, 820, 20, 20), box(250, 820, 20, 20), box(300, 820, 20, 20), box(500, 740, 60, 100)];
+assert.deepEqual(readSheet(dotsRow, { width: 2100, height: 1000 }).sections.map((s) => s.count), [3]);
+// Penugasan: satu karakter dipakai sekali; biaya di atas batas → tidak dikenali.
+assert.deepEqual(assign([[0.1, 0.2], [0.1, 0.9], [0.8, 0.8]], 0.6), [1, 0, -1]);
 const short = readSheet(line(25, 100), { width: 2100, height: 300, labels: [{ text: 'UPPERCASE', y: 90 }] });
 assert.deepEqual([short.names.length, short.names.some(Boolean)], [25, false], 'jumlah tidak pas → tidak diberi nama');
 assert.deepEqual(readSheet([], { width: 1, height: 1 }).names, []);
