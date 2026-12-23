@@ -84,10 +84,14 @@ Board**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `
 mendapat **Review Setoran**.
 
 - **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali. Tanpa GRANT ini semua request ke tabel setoran ditolak.
-- **File:** satu artboard = satu glyph. Satu `.ai` (kompatibel PDF) atau SVG/PNG per artboard; SVG/PNG wajib bila `.ai`
-  gagal dibaca. File font (`.otf`/`.ttf`/`.woff*`) ditolak — font final & revisinya tetap lewat Inspector.
+- **File:** satu `.ai` (kompatibel PDF) atau SVG, berisi satu glyph per artboard **atau** satu lembar berisi semua glyph;
+  PNG hanya satu glyph per file. SVG/PNG wajib bila `.ai` gagal dibaca. File font (`.otf`/`.ttf`/`.woff*`) ditolak —
+  font final & revisinya tetap lewat Inspector.
+- **Lembar glyph:** satu SVG / halaman `.ai` dengan ≥ 20 glyph terpisah. Glyph dihitung per bagian berlabel (`UPPERCASE`,
+  `LOWERCASE`, `NUMERIC`, …). Nama terisi otomatis hanya bila bagian huruf besar / kecil / angka berisi tepat 26 / 26 / 10;
+  glyph lain butuh `.txt` (kiri ke kanan, lalu ke bawah). Label harus berupa teks, bukan outline.
 - **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per
-  baris sesuai urutan artboard. Nama tidak dikenali → set dianggap kurang.
+  baris sesuai urutan artboard / urutan baca lembar. Nama tidak dikenali → set dianggap kurang.
 - **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk
   `pending_approval`). `latin1_supplement` / `latin_extended` / `calt_or_ss` kurang → tier ditahan +
   `TIER_UPGRADE_BLOCKED_MISSING_SET`. Set wajib lain hanya dilaporkan. Isi set: `src/services/sketchDefs.js`.

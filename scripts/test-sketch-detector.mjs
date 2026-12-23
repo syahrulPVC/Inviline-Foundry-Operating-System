@@ -1,6 +1,6 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
-import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, hasInk, indexNames, parseGlyphName, planUploads, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
+import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
 const char = (n, o) => parseGlyphName(n, o)?.char ?? null;
 assert.equal(char('A'), 'A');
@@ -59,6 +59,30 @@ assert.equal(hasInk(px(100, [0, 0, 0, 0])), false, 'transparan');
 assert.equal(hasInk(px(100, [255, 255, 255, 255])), false, 'putih rata');
 assert.equal(hasInk(px(100, [255, 255, 255, 255], 10)), true);
 assert.equal(hasInk(px(100, [0, 0, 0, 0], 10, [255, 255, 255, 255])), true, 'glyph putih di atas transparan');
+
+// Lembar glyph: kotak bentuk → glyph per bagian. Tinggi huruf 100, lebar 60, jarak 20.
+const box = (x, y, w, h) => ({ x0: x, y0: y, x1: x + w, y1: y + h, area: w * h });
+const line = (n, y) => Array.from({ length: n }, (_, i) => box(i * 80, y, 60, 100));
+const labels = [{ text: 'LOWERCASE', y: 290 }, { text: 'UPPERCASE', y: 90 }, { text: 'PUNCTUATION', y: 490 }, { text: 'INTERNATIONAL', y: 690 }];
+const lower = line(26, 300);
+lower.splice(10, 1, box(800, 300, 20, 100), box(822, 300, 38, 100)); // k dua bagian
+const punct = [
+  box(0, 580, 20, 20), box(60, 580, 20, 20), box(88, 580, 20, 20), box(116, 580, 20, 20), // . …
+  box(200, 540, 60, 15), box(200, 565, 60, 15), // =
+  box(300, 500, 30, 100), box(350, 500, 30, 100), // ( )
+];
+const accented = [box(0, 740, 60, 100), box(20, 715, 20, 15), box(80, 740, 60, 100), box(80, 880, 60, 100)]; // Á A + baris kedua
+const sheet = readSheet([box(0, 95, 2100, 3), ...line(26, 100), ...lower, ...punct, ...accented], { width: 2100, height: 1000, labels });
+assert.deepEqual(sheet.sections.map((s) => [s.label, s.count]), [['UPPERCASE', 26], ['LOWERCASE', 26], ['PUNCTUATION', 5], ['INTERNATIONAL', 3]]);
+assert.deepEqual(sheet.names.slice(0, 52), SET_DEFS.ascii_core.chars.slice(0, 52));
+assert.ok(sheet.names.slice(52).every((n) => n === ''), 'glyph di luar A–Z a–z 0–9 tidak ditebak');
+const short = readSheet(line(25, 100), { width: 2100, height: 300, labels: [{ text: 'UPPERCASE', y: 90 }] });
+assert.deepEqual([short.names.length, short.names.some(Boolean)], [25, false], 'jumlah tidak pas → tidak diberi nama');
+assert.deepEqual(readSheet([], { width: 1, height: 1 }).names, []);
+// 5×3: bentuk U (dua kaki tersambung di bawah) + satu bentuk terpisah
+const grid = ['#.#.#', '#.#.#', '###.#'].join('');
+const rgba = Uint8ClampedArray.from([...grid].flatMap((c) => [0, 0, 0, c === '#' ? 255 : 0]));
+assert.deepEqual(findShapes(rgba, 5, 3).map((b) => [b.x0, b.x1, b.area]).sort(), [[0, 3, 7]], 'bentuk < 4 piksel diabaikan');
 
 // File & path
 const f = (name, size = 1) => ({ name, size });
