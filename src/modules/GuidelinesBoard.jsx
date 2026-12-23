@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { BookOpenCheck, Eye } from 'lucide-react';
+import { BookOpenCheck, Eye, Pencil } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { useAsync } from '../hooks/useAsync.js';
+import { useAccess } from '../hooks/useAuth.js';
 import { listGuidelines } from '../services/submissionService.js';
 import { labelOf, rulesFor } from '../services/sketchDefs.js';
 import { AsyncBody } from '../components/submissions/shared.jsx';
-import { cx, Empty, PageHeader } from '../components/ui.jsx';
+import RuleDialog from '../components/submissions/RuleDialog.jsx';
+import { Button, cx, Empty, PageHeader } from '../components/ui.jsx';
 
-/** Board Guidelines — ruleset `public.font_guidelines_rules` per kategori & tier (hanya baca). */
+/** Board Guidelines — ruleset `public.font_guidelines_rules` per kategori & tier; Lead/Admin bisa mengubahnya. */
 export default function GuidelinesBoard() {
   const { t } = useI18n();
   const state = useAsync(listGuidelines);
+  const { canReview } = useAccess();
   const [picked, setPicked] = useState(null);
+  const [editing, setEditing] = useState(null);
   const rules = state.data ?? [];
   const categories = [...new Set(rules.map((r) => r.category))];
   const category = picked ?? categories[0];
@@ -36,16 +40,27 @@ export default function GuidelinesBoard() {
           </div>
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
             {rulesFor(rules, category).map((r) => (
-              <TierCard key={r.tier} rule={r} />
+              <TierCard key={r.tier} rule={r} onEdit={canReview ? () => setEditing(r) : null} />
             ))}
           </div>
         </AsyncBody>
+        {editing && (
+          <RuleDialog
+            rule={editing}
+            rules={rules}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              state.reload();
+            }}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-function TierCard({ rule }) {
+function TierCard({ rule, onEdit }) {
   const { t } = useI18n();
   const { markets = [], ...spec } = rule.preview_spec ?? {};
   return (
@@ -53,7 +68,10 @@ function TierCard({ rule }) {
       <header>
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold text-ink">{t(`guidelines.tier_${rule.tier}`)}</h2>
-          {rule.is_default_target && <span className="rounded bg-lime-400/10 px-1.5 py-0.5 text-[11px] font-medium text-lime-300 ring-1 ring-lime-400/30">{t('guidelines.default_target')}</span>}
+          <span className="flex items-center gap-1.5">
+            {rule.is_default_target && <span className="rounded bg-lime-400/10 px-1.5 py-0.5 text-[11px] font-medium text-lime-300 ring-1 ring-lime-400/30">{t('guidelines.default_target')}</span>}
+            {onEdit && <Button size="sm" variant="ghost" aria-label={t('guidelines.edit', { tier: t(`guidelines.tier_${rule.tier}`) })} onClick={onEdit}><Pencil className="size-3.5" aria-hidden="true" /></Button>}
+          </span>
         </div>
         <p className="mt-2 text-sm text-ink-3">
           <span className="font-display text-3xl font-semibold text-ink tabular-nums">{rule.min_glyphs}</span> {t('guidelines.min_glyphs')}

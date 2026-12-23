@@ -6,6 +6,7 @@
 //  3. Policy bucket Storage: hapus khusus admin, tim tidak menulis backups/ & workspace/.
 //  4. Kunci rahasia: deteksi service_role/sb_secret, dan tidak ada kunci/JWT ter-commit.
 //  5. Preferensi pribadi tidak pernah disinkronkan sebagai data workspace.
+import { canEditSubmission } from '../src/services/sketchDefs.js';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { canDo, canAccessRoute, appRoleOf, ADMIN_ACTIONS, DESIGNER_MODULES } from '../src/services/accessPolicy.js';
@@ -61,7 +62,12 @@ const subSvc = readFileSync(`${root}src/services/submissionService.js`, 'utf8').
 check(!/fonts\/|quarantine|foundry_fonts|promoted/.test(subSvc), 'setoran tidak menyentuh fonts/, quarantine-hold/, atau katalog');
 const subSql = readFileSync(`${root}supabase/designer-submissions-grants.sql`, 'utf8').replace(/--[^\n]*/g, '');
 check(!/grant [^;]*\bto [^;]*\banon\b/i.test(subSql), 'tabel setoran tidak dibuka untuk anon');
-check(!/grant [^;]*(insert|update|delete)[^;]*(user_roles|font_guidelines_rules)/i.test(subSql), 'klien tidak menulis user_roles / guidelines');
+check(!/grant [^;]*(insert|update|delete)[^;]*user_roles/i.test(subSql), 'klien tidak menulis user_roles');
+check(!/grant [^;]*(insert|delete)[^;]*font_guidelines_rules/i.test(subSql) && /update \([^)]*\) on table public\.font_guidelines_rules/.test(subSql) && !/update \([^)]*(category|tier)\b[^)]*\) on table public\.font_guidelines_rules/.test(subSql), 'guidelines: hanya isi aturan yang bisa diubah');
+check(/insert, update \(notes\) on table public\.submission_reviews/.test(subSql) && !/grant [^;]*delete[^;]*submission_reviews/i.test(subSql), 'keputusan review tidak bisa diubah / dihapus');
+check(/for delete to authenticated[\s\S]*?status <> 'promoted'/.test(subSql) && /not exists \(select 1 from public\.designer_submissions/.test(subSql), 'hapus setoran: bukan yang sudah jadi font; file menunggu barisnya terhapus');
+for (const s of ['approved', 'hold_internal', 'promoted']) check(!canEditSubmission(s, false), `designer tidak mengubah setoran ${s}`);
+check(canEditSubmission('approved', true) && !canEditSubmission('promoted', true), 'Lead mengubah semua kecuali promoted');
 
 // ---------------------------------------------------------------------------
 // 2. RLS database ⇄ canDb

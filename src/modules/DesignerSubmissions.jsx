@@ -6,10 +6,9 @@ import { listGuidelines, listSubmissions, submitSketch } from '../services/submi
 import { labelOf } from '../services/sketchDefs.js';
 import { AsyncBody, DetectionReport, fieldCls, FlagList, StatusBadge, useSubmissionError } from '../components/submissions/shared.jsx';
 import { SketchFields, useSketchDetection } from '../components/submissions/SketchPicker.jsx';
+import { SubmissionOptions } from '../components/submissions/SubmissionOptions.jsx';
 import { useToast } from '../components/Toaster.jsx';
 import { Button, Card, Empty, PageHeader } from '../components/ui.jsx';
-
-const EDITABLE = ['draft', 'needs_revision', 'pending_approval'];
 
 /** Setoran Saya — upload sketch, jalankan Sketch Detector, kirim ke antrean approval. */
 export default function DesignerSubmissions({ navigate }) {
@@ -59,7 +58,15 @@ export default function DesignerSubmissions({ navigate }) {
                   {s.status === 'needs_revision' && s.submission_reviews[0]?.notes && <p className="text-[13px] break-words whitespace-pre-line text-ink-2">{s.submission_reviews[0].notes}</p>}
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => navigate('detections', s.id)}><ScanLine className="size-3.5" aria-hidden="true" /> {t('submissions.view_result')}</Button>
-                    {EDITABLE.includes(s.status) && <Button size="sm" onClick={() => openForm(s)}><Upload className="size-3.5" aria-hidden="true" /> {t('submissions.new_version')}</Button>}
+                    <SubmissionOptions
+                      submission={s}
+                      onChanged={mine.reload}
+                      onDeleted={() => {
+                        if (revising?.id === s.id) openForm(null);
+                        mine.reload();
+                      }}
+                      onNewVersion={() => openForm(s)}
+                    />
                   </div>
                 </li>
               ))}

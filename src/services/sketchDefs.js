@@ -7,7 +7,11 @@
 export const TIERS = ['lite', 'standard', 'pro', 'extended'];
 export const SUBMISSION_FLAGS = ['BELOW_MIN', 'TIER_UPGRADE_BLOCKED_MISSING_SET'];
 export const SUBMISSION_STATUS = ['draft', 'pending_approval', 'needs_revision', 'approved', 'promoted', 'hold_internal'];
-export const REVIEW_DECISIONS = ['approve', 'request_revision', 'override_tier', 'hold'];
+export const REVIEW_DECISIONS = ['approve', 'request_revision', 'override_tier', 'hold', 'reopen'];
+/** Status yang masih boleh diubah / dihapus designer pemiliknya. */
+export const DESIGNER_EDITABLE = ['draft', 'needs_revision', 'pending_approval'];
+/** Edit & hapus: designer selama belum diputuskan, Lead/Admin sampai setoran jadi font. */
+export const canEditSubmission = (status, lead) => (lead ? status !== 'promoted' : DESIGNER_EDITABLE.includes(status));
 /** OK = lengkap, PARTIAL = sebagian, MISSING = tidak ada, MANUAL = tak bisa dideteksi dari nama → dicek Lead. */
 export const SET_STATUS = ['OK', 'PARTIAL', 'MISSING', 'MANUAL'];
 /** Set yang menahan kenaikan tier bila kurang. Set wajib lain hanya dilaporkan ke reviewer. */
@@ -23,7 +27,7 @@ export const MAX_ARTBOARDS = 1500;
 /** Kode error detector/setoran → kunci i18n `submissions.err_<code>`. */
 export const SUBMISSION_ERRORS = [
   'AI_PARSE_FAILED', 'NO_ARTBOARDS', 'FONT_FILE', 'FILE_TYPE', 'FILE_TOO_LARGE', 'TOO_MANY', 'MULTIPLE_AI', 'NO_RULES',
-  'NOT_CONFIGURED', 'NO_SESSION', 'POLICY', 'CONFLICT', 'NETWORK', 'UNKNOWN',
+  'REDETECT_NAMES', 'RULE_ORDER', 'NOT_CONFIGURED', 'NO_SESSION', 'POLICY', 'CONFLICT', 'NETWORK', 'UNKNOWN',
 ];
 export const submissionError = (code, params, cause) => Object.assign(new Error(code), { code, params, cause });
 
