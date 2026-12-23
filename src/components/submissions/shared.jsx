@@ -99,7 +99,18 @@ export function DetectionReport({ report, targetTier }) {
         </p>
       ))}
       {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
-      {report.glyphs > 0 && report.recognized === 0 && <p className="text-[13px] text-amber-200">{t('submissions.note_no_names')}</p>}
+      {report.sections?.length > 0 && (
+        <div className="space-y-2 rounded-lg bg-field px-3 py-2.5 text-[13px] ring-1 ring-line">
+          <p className="text-ink-2">{t('submissions.sheet_found')}</p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-ink-3">
+            {report.sections.map((s, i) => (
+              <li key={i}>{s.label || t('submissions.sheet_unlabeled')} <span className="font-mono text-ink tabular-nums">{s.count}</span></li>
+            ))}
+          </ul>
+          {report.unnamed > 0 && <p className="text-amber-200">{t('submissions.sheet_unnamed', { count: report.unnamed })}</p>}
+        </div>
+      )}
+      {!report.sections?.length && report.glyphs > 0 && report.recognized === 0 && <p className="text-[13px] text-amber-200">{t('submissions.note_no_names')}</p>}
       {report.unreadable.length > 0 && <p className="text-[13px] break-words text-amber-200">{t('submissions.note_unreadable', { names: report.unreadable.slice(0, 10).join(', '), count: report.unreadable.length })}</p>}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[460px] text-left text-[13px]">
