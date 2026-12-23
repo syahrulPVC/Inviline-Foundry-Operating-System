@@ -24,6 +24,7 @@ npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
 npm run check:xray     # uji X-Ray usWinAscent/usWinDescent yang tidak wajar
 npm run check:sketch   # uji Sketch Detector (nama glyph, set, tier/flag, artboard kosong)
+npm run check:bundle   # pastikan password tidak pernah masuk ke build produksi
 npm run check          # semua pemeriksaan di atas + build
 ```
 
@@ -31,26 +32,30 @@ npm run check          # semua pemeriksaan di atas + build
 
 Tanpa sesi aktif, aplikasi menampilkan layar **Cover & Login** dan semua rute internal
 (`#/catalog`, `#/system`, …) dialihkan ke `#/login`; rute yang dibuka langsung dipulihkan setelah login.
-Form login punya dua jenis akun dengan **kredensial terpisah** — peran sesi ditentukan oleh akun
-yang cocok, bukan dipilih bebas:
+Semua akun masuk lewat **Supabase Auth** (email + password). Password diperiksa di server dan tidak pernah ada di
+kode, `VITE_*`, atau bundle. Peran tidak dipilih di form:
 
-| Akun | Variabel | Fallback lokal (bila pasangan kosong) |
+| Peran di `public.user_roles` | Peran aplikasi | `app_metadata.role` (akses data workspace) |
 | --- | --- | --- |
-| **Khusus Admin** (`role: "admin"`) | `VITE_ADMIN_EMAIL`, `VITE_ADMIN_PASSWORD` | `admin@inviline.local` / `inviline-foundry` |
-| **Khusus Tim** (`role: "team"`) | `VITE_TEAM_EMAIL`, `VITE_TEAM_PASSWORD` | `team@inviline.local` / `inviline-team` |
+| `admin` | Admin | `admin` |
+| `creative_director`, `reviewer` | Tim + Review Setoran | `team` |
+| `font_designer` / tidak ada baris | Font Designer | kosong |
 
-- Username = bagian sebelum `@` (tidak peka huruf besar). Kredensial dicocokkan **hanya** dengan
-  akun pada tab yang dipilih; bila kredensial ternyata milik akun lain, form menawarkan pindah tab.
-- Email admin & tim wajib berbeda — bila sama, akun tim dinonaktifkan (tidak bisa masuk dengan hak admin).
-- **Lokal:** salin `.env.example` ke `.env.local`, isi, lalu jalankan ulang `npm run dev`.
-- **Vercel:** Project → Settings → Environment Variables, isi variabelnya, lalu redeploy.
-- Kredensial (env maupun fallback lokal) **tidak pernah** ditampilkan di layar login, panel bantuan,
-  maupun pesan error. Fallback lokal hanya untuk pengembangan — isi variabel env di deployment.
-- Panel **Bantuan login · Hubungi admin** memandu pengguna menghubungi admin (permintaan akses,
-  kendala login, buat/perbarui akun tim) dan menyiapkan pesan permintaan tanpa password.
-  Kontak opsional: `VITE_ADMIN_CONTACT_NAME`, `VITE_ADMIN_CONTACT_EMAIL` (tombol `mailto:`),
-  `VITE_ADMIN_CONTACT_URL` (tautan https kanal internal). Kosong → teks default netral.
-  Email kontak yang sama dengan email login akun mana pun diabaikan.
+- **Menambah akun:** buat user di Supabase → Authentication, lalu:
+  ```sql
+  insert into public.user_roles (user_id, role) select id, 'creative_director' from auth.users where email = '<email>'
+    on conflict (user_id) do update set role = excluded.role;
+  update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"team"}' where email = '<email>'; -- Admin/Tim saja
+  ```
+- **Peran gagal dibaca** (jaringan/izin): dicoba ulang, lalu hanya modul designer yang terbuka dengan pemberitahuan
+  dan tombol *Coba lagi*. Sesi yang sudah terbuka tetap bisa dipakai saat koneksi putus.
+- **Pengembangan lokal:** tanpa Supabase, `npm run dev` menerima akun demo di `.env.example`. Build produksi tanpa
+  Supabase tidak bisa dimasuki.
+- **Variabel lama** `VITE_ADMIN_EMAIL`, `VITE_ADMIN_PASSWORD`, `VITE_TEAM_EMAIL`, `VITE_TEAM_PASSWORD` tidak dipakai lagi. Hapus dari Vercel;
+  build juga membuang setiap `VITE_*PASSWORD*` (diuji `npm run check:bundle`).
+- Panel **Bantuan login · Hubungi admin** menyiapkan pesan permintaan tanpa password. Kontak opsional:
+  `VITE_ADMIN_CONTACT_NAME`, `VITE_ADMIN_CONTACT_EMAIL`, `VITE_ADMIN_CONTACT_URL`. Kontak ini tampil ke publik,
+  jadi jangan isi dengan email login.
 
 **Hak akses** (`src/services/accessPolicy.js`):
 
@@ -69,19 +74,14 @@ yang cocok, bukan dipilih bebas:
 - Item sidebar khusus admin tampil bergembok; menu `…` dan tombol paket modul di Kesiapan Rilis
   disembunyikan/dinonaktifkan untuk Tim, dan aksi data dicek ulang terhadap peran saat dipanggil.
 - Badge peran (`Admin` / `Tim`) dan tombol **Keluar / Ganti Akun** ada di bagian bawah sidebar.
-- Sesi (`{ email, role, signedInAt }`) disimpan di `localStorage` key `inviline.auth.session` oleh
-  `src/services/authService.js` — terpisah dari data `inviline.v1.*`, tidak ikut backup JSON, bertahan
-  saat reload, dan hanya sah bila email-nya masih milik akun peran tersebut. 5 kali gagal → dikunci 30 detik.
-- Ini gerbang sisi klien untuk Fase 1: variabel `VITE_*` ikut ter-bundle ke JavaScript, jadi
-  bukan pengganti autentikasi server saat data pindah ke backend tim.
+- Sesi (`{ source, email, userId, signedInAt }`, tanpa peran) disimpan di `localStorage` key `inviline.auth.session` —
+  terpisah dari data `inviline.v1.*` dan tidak ikut backup JSON. Pembatasan percobaan login ditangani Supabase Auth.
 
 ## Setoran font designer & Sketch Detector v1
 
-Akun `font_designer` masuk lewat tab **Font Designer** (Supabase Auth, email + password). Peran dibaca dari
-`public.user_roles` (tidak ada baris / gagal dibaca → `font_designer`) dan hanya membuka tiga modul: **Guidelines
+Akun `font_designer` hanya membuka tiga modul: **Guidelines
 Board**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
-mendapat **Review Setoran**. Untuk akun env Admin/Tim, `user_roles` hanya bisa menurunkan hak; bila tabel tidak
-bisa dibaca, hak lama tetap berlaku tanpa panel review.
+mendapat **Review Setoran**.
 
 - **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali. Tanpa GRANT ini semua request ke tabel setoran ditolak.
 - **File:** satu artboard = satu glyph. Satu `.ai` (kompatibel PDF) atau SVG/PNG per artboard; SVG/PNG wajib bila `.ai`
@@ -114,16 +114,10 @@ Opsional. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` dan (opsional) `VITE
    `supabase_realtime` untuk semua tabel). Aman dijalankan ulang.
 2. Buat bucket **privat** `inviline-foundry`, lalu jalankan **`supabase/storage-policies.sql`** (memakai
    `public.foundry_role()` dari langkah 1).
-3. **Penegakan peran di server (disarankan):** buat dua user di Supabase → Authentication dengan email & password
-   yang **sama** dengan `VITE_ADMIN_*` / `VITE_TEAM_*`, lalu set `app_metadata.role`:
+3. **Peran di server:** set `app_metadata.role` akun Admin/Tim seperti di *Login & peran akses*, lalu tutup akses tanpa login:
    ```sql
-   update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"admin"}' where email = '<email admin>';
-   update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"team"}'  where email = '<email tim>';
-   update public.foundry_config set anon_role = 'none';  -- tutup akses anon key setelah Auth tertaut
+   update public.foundry_config set anon_role = 'none';
    ```
-   Saat login Admin/Tim berhasil, aplikasi ikut login ke Supabase Auth sehingga RLS memakai peran dari JWT.
-   Tanpa langkah ini, request memakai anon key dengan peran `foundry_config.anon_role` (default `team`) — panel
-   menampilkan peringatan bila sesi Admin diperlakukan sebagai Tim oleh server.
 
 ### Cara kerja (`src/lib/realtimeSync.js`)
 

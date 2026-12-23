@@ -2,7 +2,7 @@
  * realtimeSync — Real-Time Database Inviline Foundry OS (Supabase PostgreSQL + Realtime).
  *
  * Alur:
- *  1. Boot      : (opsional) tautkan sesi Supabase Auth → `foundry_whoami()` (peran efektif server)
+ *  1. Boot      : sesi Supabase Auth dari login → `foundry_whoami()` (peran efektif server)
  *                 → langganan Postgres Changes semua tabel → hidrasi (ambil semua baris).
  *  2. Rekonsiliasi: cache lokal (storageService) disamakan dengan database. Record lokal yang belum
  *                 pernah tersinkron (data localStorage lama) atau diubah saat offline dikirim
@@ -21,7 +21,7 @@
  */
 import storage, { setChangeHook } from '../services/storageService.js';
 import { ENTITY_NAMES } from '../data/schema.js';
-import { getSession, subscribe as subscribeSession, onCredentialLogin } from '../services/authService.js';
+import { getSession, subscribe as subscribeSession } from '../services/authService.js';
 import { getSupabase, isSupabaseConfigured, supabaseHost } from './supabase.js';
 import { readLegacySnapshot } from './foundryStorage.js';
 import { DB_TABLES, SHARED_PREF_KEYS, MIGRATION_KEY, canDb } from './realtimeDefs.js';
@@ -278,7 +278,6 @@ let applyTimer = null;
 let deferTimer = null;
 const pendingApply = new Set();
 const bases = new Map(); // `${entity}\0${id}` → keadaan server saat perubahan lokal dimulai
-let authLink = Promise.resolve();
 let hookInstalled = false;
 let migrationPending = null; // info migrasi untuk ditulis setelah flush pertama
 
@@ -901,12 +900,8 @@ function effectiveRole(serverRole) {
   return 'admin';
 }
 
-/** Selesai saat login Supabase Auth milik akun env (bila ada) tuntas. */
-export const authReady = () => Promise.resolve(authLink);
-
 async function alignAuth() {
   try {
-    await authLink;
     const email = getSession()?.email?.toLowerCase() ?? null;
     const { data } = await client.auth.getSession();
     const sbEmail = data?.session?.user?.email?.toLowerCase() ?? null;
@@ -947,24 +942,16 @@ async function boot(my, injected) {
     if (!client) throw Object.assign(new Error('NETWORK'), { code: 'NETWORK' });
     setStatus({ state: 'CONNECTING', issue: null });
     await alignAuth();
-    let who = await whoami();
+    const who = await whoami();
     if (my !== gen) return;
-    let issue = null;
     if (!who.role && who.source !== 'ANON') {
-      // Login Supabase Auth tanpa app_metadata.role → keluar & pakai anon key.
-      issue = 'AUTH_NO_ROLE';
-      // Akun yang login lewat Supabase (mis. reviewer) tetap butuh sesi Auth untuk modul setoran.
-      if (getSession()?.source === 'SUPABASE') {
-        setStatus({ state: 'ERROR', issue, serverRole: null, roleSource: who.source ?? null, role: null });
-        return;
-      }
-      await client.auth.signOut({ scope: 'local' }).catch(() => {});
-      who = await whoami();
-      if (my !== gen) return;
+      // Akun tanpa app_metadata.role (mis. reviewer): data workspace tertutup, tetapi sesi Auth tetap dipakai modul setoran.
+      setStatus({ state: 'ERROR', issue: 'AUTH_NO_ROLE', serverRole: null, roleSource: who.source ?? null, role: null });
+      return;
     }
     const role = effectiveRole(who.role);
     const appRole = getSession()?.role ?? null;
-    setStatus({ serverRole: who.role ?? null, roleSource: who.source ?? null, role, roleMismatch: Boolean(appRole && who.role && appRole === 'admin' && who.role !== 'admin'), issue });
+    setStatus({ serverRole: who.role ?? null, roleSource: who.source ?? null, role, roleMismatch: Boolean(appRole && who.role && appRole === 'admin' && who.role !== 'admin'), issue: null });
     if (!role) {
       setStatus({ state: 'ERROR', issue: 'NO_ACCESS' });
       return;
@@ -1081,21 +1068,6 @@ export async function runLegacyMigration() {
 // ---------------------------------------------------------------------------
 if (isSupabaseConfigured()) {
   installHook();
-  // Login Admin/Tim berhasil → ikut login Supabase Auth (bila user Auth dengan email yang sama ada).
-  onCredentialLogin(({ email, password }) => {
-    authLink = (async () => {
-      const c = await getSupabase();
-      if (!c) return;
-      try {
-        const { data } = await c.auth.getSession();
-        if (data?.session?.user?.email?.toLowerCase() === String(email).toLowerCase()) return;
-        if (data?.session) await c.auth.signOut({ scope: 'local' });
-        await c.auth.signInWithPassword({ email, password });
-      } catch {
-        /* tidak ada user Auth → anon key (foundry_config.anon_role) */
-      }
-    })();
-  });
   // Logout → putuskan database & keluar dari Supabase Auth.
   subscribeSession((s) => {
     if (s) return;

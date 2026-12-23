@@ -20,14 +20,13 @@
 --           cannibal_reviews, dan penanda migrasi.
 --
 -- Dari mana peran berasal (public.foundry_role()):
---   1. Supabase Auth (DIREKOMENDASIKAN): buat user Auth dengan email+password yang SAMA dengan
---      VITE_ADMIN_* / VITE_TEAM_*, lalu set app_metadata.role (hanya bisa diubah server/service role):
+--   1. Supabase Auth: aplikasi login dengan akun ini. Set app_metadata.role (hanya bisa diubah
+--      server/service role):
 --        update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"admin"}'
 --          where email = 'admin@studio.com';
 --        update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"team"}'
 --          where email = 'team@studio.com';
---      Aplikasi otomatis login ke Supabase Auth saat login Admin/Tim berhasil, sehingga RLS
---      menegakkan peran di server. Setelah itu kunci anon: update public.foundry_config set anon_role = 'none';
+--      Setelah itu tutup anon key: update public.foundry_config set anon_role = 'none';
 --   2. Anon key tanpa Supabase Auth: memakai foundry_config.anon_role (default 'team').
 --      'admin' hanya untuk uji coba — siapa pun yang memegang anon key (ikut ter-bundle di JS) mendapat
 --      hak admin di database. 'none' = anon key tidak bisa membaca/menulis apa pun.

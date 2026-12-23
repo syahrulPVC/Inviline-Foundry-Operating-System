@@ -28,15 +28,12 @@ export const REVIEW_ROLES = ['reviewer', 'creative_director', 'admin'];
 /** Satu-satunya modul untuk font_designer. */
 export const DESIGNER_MODULES = ['guidelines', 'submissions', 'detections'];
 const DESIGNER_ONLY = ['submissions', 'detections'];
-const RANK = ['font_designer', 'team', 'admin'];
 
 export const canReview = (foundryRole) => REVIEW_ROLES.includes(foundryRole);
 export const homeFor = (role) => (role === 'font_designer' ? 'guidelines' : 'control');
 
 /** Peran foundry server → peran aplikasi. Peran tak dikenal / kosong → font_designer. */
 export const appRoleOf = (foundryRole) => (foundryRole === 'admin' ? 'admin' : canReview(foundryRole) ? 'team' : 'font_designer');
-/** Akun env tidak pernah naik hak lewat user_roles, hanya bisa turun. */
-export const lowerRole = (a, b) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 
 /** Rute setoran yang bukan untuk sesi ini dialihkan diam-diam (bukan layar "Perlu Akses Admin"). */
 export const isScopedModule = (mod) => mod === 'review' || DESIGNER_ONLY.includes(mod);

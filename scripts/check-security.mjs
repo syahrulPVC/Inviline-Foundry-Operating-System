@@ -8,7 +8,7 @@
 //  5. Preferensi pribadi tidak pernah disinkronkan sebagai data workspace.
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { canDo, canAccessRoute, appRoleOf, lowerRole, ADMIN_ACTIONS, DESIGNER_MODULES } from '../src/services/accessPolicy.js';
+import { canDo, canAccessRoute, appRoleOf, ADMIN_ACTIONS, DESIGNER_MODULES } from '../src/services/accessPolicy.js';
 import { canStorage } from '../src/lib/foundryStorage.js';
 import { isSecretKey } from '../src/lib/supabase.js';
 import { ALL_DB_TABLES, ADMIN_ONLY_TABLES, CONFIG_TABLE, DB_TABLES, SHARED_PREF_KEYS, MIGRATION_KEY, canDb } from '../src/lib/realtimeDefs.js';
@@ -55,7 +55,7 @@ for (const t of ALL_DB_TABLES) check(!canDb('font_designer', t, 'select'), `font
 for (const r of ['reviewer', 'creative_director', 'admin']) check(canAccessRoute('team', { mod: 'review' }, r), `${r} boleh membuka antrean review`);
 for (const r of [null, 'font_designer']) check(!canAccessRoute('admin', { mod: 'review' }, r), 'review butuh peran Lead/Admin dari user_roles');
 check(appRoleOf(undefined) === 'font_designer' && appRoleOf('superuser') === 'font_designer', 'peran kosong/tak dikenal → font_designer');
-check(lowerRole('team', appRoleOf('admin')) === 'team' && lowerRole('admin', appRoleOf(null)) === 'font_designer', 'user_roles hanya bisa menurunkan hak akun env');
+check(appRoleOf('admin') === 'admin' && appRoleOf('creative_director') === 'team' && appRoleOf('reviewer') === 'team', 'pemetaan user_roles → peran aplikasi');
 const subSvc = readFileSync(`${root}src/services/submissionService.js`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 check(!/fonts\/|quarantine|foundry_fonts|promoted/.test(subSvc), 'setoran tidak menyentuh fonts/, quarantine-hold/, atau katalog');
 const subSql = readFileSync(`${root}supabase/designer-submissions-grants.sql`, 'utf8').replace(/--[^\n]*/g, '');
@@ -157,9 +157,11 @@ for (const f of tracked.filter((x) => /\.(m?js|jsx|json|md|example|html|ya?ml)$/
 }
 check(!/VITE_ANTHROPIC/i.test(env), '.env.example tidak mengekspos kunci Anthropic lewat VITE_*');
 check(/^ANTHROPIC_API_KEY=\s*$/m.test(env), '.env.example mendokumentasikan ANTHROPIC_API_KEY (kosong)');
+check(!/^VITE_\w*(PASSWORD|PASSWD|SECRET)/m.test(env), '.env.example tidak punya password dengan prefix VITE_');
 for (const f of tracked.filter((x) => x.startsWith('src/') && /\.(m?js|jsx)$/.test(x))) {
   const text = readFileSync(`${root}${f}`, 'utf8');
   check(!/@anthropic-ai\/sdk|VITE_ANTHROPIC|(process\.env|import\.meta\.env)\??\.?\[?['"]?ANTHROPIC/.test(text), `${f}: kode browser tidak boleh memakai SDK/kunci Anthropic`);
+  check(!/\bVITE_\w*(PASSWORD|PASSWD|SECRET)/.test(text), `${f}: password tidak boleh dibaca dari VITE_* (ikut ter-bundle)`);
 }
 
 // ---------------------------------------------------------------------------
