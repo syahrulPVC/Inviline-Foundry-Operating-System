@@ -49,4 +49,4 @@ export function Field({ label, hint, error, children, className }) {
   );
 }
 
-export const inputCls = 'h-8 w-full rounded-md border border-line-strong bg-field px-2 text-sm focus:border-line-bright focus:outline-none';
+export const inputCls = 'h-8 w-full rounded-md border border-line-control bg-field px-2 text-sm';

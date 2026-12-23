@@ -349,7 +349,7 @@ function ChannelAssets({ font, listing, progress, navigate }) {
             const paused = c.status === 'PAUSED';
             const ready = channelReady(listing, c.id);
             return (
-              <li key={c.id} className={cx('px-4 py-3', paused && 'opacity-60')}>
+              <li key={c.id} className={cx('px-4 py-3', paused && 'opacity-80')}>
                 <div className="mb-2 flex items-center gap-2">
                   <span className={cx('size-1.5 shrink-0 rounded-full', ready ? 'bg-emerald-400' : 'bg-steel-4')} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">{c.name || '—'}</span>

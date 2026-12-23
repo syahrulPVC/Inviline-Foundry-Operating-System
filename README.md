@@ -17,6 +17,7 @@ npm run dev        # http://localhost:5173
 npm run build      # build produksi ke dist/
 npm run preview    # sajikan dist/ di http://localhost:4173
 npm run check:i18n     # pastikan semua kunci teks ada di Bahasa Indonesia & English
+npm run check:contrast # rasio kontras token warna (WCAG AA); panduan: docs/STYLE_GUIDE.md
 npm run check:security # matriks peran Admin vs Tim, RLS SQL ⇄ aplikasi, policy storage, kebocoran kunci
 npm run check:realtime # uji mesin Real-Time Database dengan server Supabase tiruan
 npm run check:copy     # uji endpoint generator copy AI (konteks, fallback, otorisasi) tanpa memanggil API

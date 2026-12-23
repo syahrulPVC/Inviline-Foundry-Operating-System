@@ -95,7 +95,7 @@ export default function SharedNotes({ navigate }) {
             const meta = TYPE_META[n.type] ?? TYPE_META.NOTE;
             const Icon = meta.icon;
             return (
-              <article key={group.key} className={cx('rounded-xl border bg-panel p-4 shadow-sm', n.resolved ? 'border-line opacity-60' : n.type === 'QC_ALERT' ? 'border-rose-500/30' : 'border-line')}>
+              <article key={group.key} className={cx('rounded-xl border bg-panel p-4 shadow-sm', n.resolved ? 'border-line opacity-80' : n.type === 'QC_ALERT' ? 'border-rose-500/30' : 'border-line')}>
                 <header className="flex flex-wrap items-center gap-2 text-xs">
                   <span className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 font-medium', meta.cls)}>
                     <Icon className="size-3" /> {t(`note_type.${n.type}`)}

@@ -112,8 +112,8 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
             const inMonth = d.getMonth() === cursor.m;
             return (
               <div key={iso} className={cx('min-h-28 border-r border-b border-line-soft p-1.5 [&:nth-child(7n)]:border-r-0', !inMonth && 'bg-panel-2/70')}>
-                <p className={cx('mb-1 text-right text-[11px]', iso === today ? 'font-bold text-lime-300' : inMonth ? 'text-ink-2' : 'text-steel-4')}>
-                  {iso === today ? <span className="rounded-full bg-lime-300 px-1.5 text-ink">{d.getDate()}</span> : d.getDate()}
+                <p className={cx('mb-1 text-right text-[11px]', iso === today ? 'font-bold text-lime-300' : inMonth ? 'text-ink-2' : 'text-ink-4')}>
+                  {iso === today ? <span className="rounded-full bg-lime-300 px-1.5 text-forge">{d.getDate()}</span> : d.getDate()}
                 </p>
                 <div className="space-y-0.5">
                   {evs.map((e) => {

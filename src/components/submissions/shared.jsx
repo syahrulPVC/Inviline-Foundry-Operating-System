@@ -9,7 +9,7 @@ import { useToast } from '../Toaster.jsx';
 import { BADGE, Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
 
 export const fieldCls =
-  'w-full min-w-0 rounded-lg border border-line-strong bg-field px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
+  'w-full min-w-0 rounded-lg border border-line-control bg-field px-3 py-2 text-sm text-ink placeholder:text-ink-4';
 
 const STATUS_CLS = {
   draft: BADGE.muted,

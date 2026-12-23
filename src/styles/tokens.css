@@ -1,0 +1,82 @@
+/*
+ * Tema Monochrome Dark Metal — Inviline Foundry OS
+ * Kanvas #050505/#0A0A0A, permukaan pekat #141414, hairline putih 12%, teks putih/abu.
+ * Nama token lama (panel, steel, line, ink, chrome, lime…) dipertahankan sehingga semua modul
+ * berganti material tanpa diubah. Karena hue tidak lagi membawa arti, status dibedakan lewat
+ * bentuk: isi putih = lolos, garis putus = kurang, bingkai tebal = tertahan/gagal (BADGE di ui.jsx).
+ */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /*
+   * Kanvas & permukaan, dari belakang ke depan:
+   * void/canvas (halaman) → field (kontrol & sel) → panel (kartu, dialog) → panel-2 (hover, footer)
+   * → steel (chip, tombol) → steel-2 (terpilih). forge juga dipakai sebagai teks di atas putih.
+   */
+  --color-void: #050505;
+  --color-forge: #050505;
+  --color-canvas: rgb(5 5 5 / 0.3);
+  --color-field: #0a0a0a;
+  --color-panel: #141414;
+  --color-panel-2: #1a1a1a;
+  --color-panel-solid: #0a0a0a;
+  --color-steel: #222222;
+  --color-steel-2: #2c2c2c;
+  --color-steel-3: #3f3f46;
+  --color-steel-4: #71717a;
+
+  /* Hairline */
+  --color-line-soft: rgb(255 255 255 / 0.08);
+  --color-line: rgb(255 255 255 / 0.12);
+  --color-line-strong: rgb(255 255 255 / 0.22);
+  --color-line-control: rgb(255 255 255 / 0.4); /* tepi input & select: ≥ 3:1 */
+  --color-line-bright: rgb(255 255 255 / 0.55);
+  --color-focus: #ffffff;
+  --color-neon: #ffffff;
+  --color-neon-dim: #71717a;
+
+  /* Teks: ink-3 ≥ 7:1 di atas panel, ink-4 ≥ 4.5:1 sampai steel-2 (diuji `npm run check:contrast`). */
+  --color-ink: #ffffff;
+  --color-ink-2: #d4d4d8;
+  --color-ink-3: #b8b8c0;
+  --color-ink-4: #a1a1aa;
+
+  --color-chrome: #e5e7eb;
+  --color-chrome-hover: #ffffff;
+  --color-paper: #eceef0;
+
+  /* Palet Tailwind yang dipakai modul → tangga abu-abu. */
+  --color-lime-100: #ffffff;
+  --color-lime-200: #f4f4f5;
+  --color-lime-300: #e4e4e7;
+  --color-lime-400: #ffffff;
+  --color-lime-500: #e4e4e7;
+  --color-emerald-100: #ffffff;
+  --color-emerald-200: #f4f4f5;
+  --color-emerald-300: #f4f4f5;
+  --color-emerald-400: #ffffff;
+  --color-emerald-500: #ffffff;
+  --color-emerald-600: #ffffff;
+  --color-sky-200: #d4d4d8;
+  --color-sky-300: #d4d4d8;
+  --color-sky-400: #a1a1aa;
+  --color-sky-500: #a1a1aa;
+  --color-violet-200: #c4c4cb;
+  --color-violet-300: #c4c4cb;
+  --color-violet-400: #8b8b94;
+  --color-violet-500: #8b8b94;
+  --color-amber-100: #f4f4f5;
+  --color-amber-200: #e4e4e7;
+  --color-amber-300: #e4e4e7;
+  --color-amber-400: #b4b4bc;
+  --color-amber-500: #b4b4bc;
+  --color-rose-100: #ffffff;
+  --color-rose-200: #ffffff;
+  --color-rose-300: #ffffff;
+  --color-rose-400: #ffffff;
+  --color-rose-500: #ffffff;
+  --color-rose-600: #ffffff;
+  --color-rose-700: #e4e4e7;
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useI18n } from '../../i18n/index.jsx';
 import { detectSketch } from '../../services/sketchDetector.js';
 import { labelOf, TIERS } from '../../services/sketchDefs.js';
+import FieldSelect from '../FieldSelect.jsx';
 import { fieldCls } from './shared.jsx';
 
 const ACCEPT = '.ai,.svg,.png,.txt';
@@ -52,29 +53,21 @@ export function SketchFields({ sketch, disabled }) {
   const { categories, category, tier } = sketch;
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-xs font-medium text-ink-2">
-          {t('guidelines.category')}
-          <select
-            className={`${fieldCls} mt-1.5 cursor-pointer`}
-            value={category}
-            disabled={disabled}
-            onChange={(e) => sketch.pickCategory(e.target.value)}
-          >
-            {categories.map((c) => <option key={c} value={c}>{labelOf(c)}</option>)}
-          </select>
-        </label>
-        <label className="block text-xs font-medium text-ink-2">
-          {t('submissions.target_tier')}
-          <select
-            className={`${fieldCls} mt-1.5 cursor-pointer`}
-            value={tier}
-            disabled={disabled}
-            onChange={(e) => sketch.pickTier(e.target.value)}
-          >
-            {TIERS.map((x) => <option key={x} value={x}>{t(`guidelines.tier_${x}`)}</option>)}
-          </select>
-        </label>
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <FieldSelect
+          label={t('guidelines.category')}
+          value={category}
+          disabled={disabled}
+          onChange={sketch.pickCategory}
+          options={categories.map((c) => ({ value: c, label: labelOf(c) }))}
+        />
+        <FieldSelect
+          label={t('submissions.target_tier')}
+          value={tier}
+          disabled={disabled}
+          onChange={sketch.pickTier}
+          options={TIERS.map((x) => ({ value: x, label: t(`guidelines.tier_${x}`) }))}
+        />
       </div>
       <label className="block text-xs font-medium text-ink-2">
         {t('submissions.files')}

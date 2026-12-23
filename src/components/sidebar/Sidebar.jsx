@@ -202,7 +202,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
           aria-current={active ? 'page' : undefined}
           title={locked ? t('access.locked_item', { item: label(item.id) }) : rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
           aria-label={rail || locked ? (locked ? t('access.locked_item', { item: label(item.id) }) : label(item.id)) : undefined}
-          className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? cx(itemActive, barPos) : itemIdle, disabled && 'opacity-60')}
+          className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? cx(itemActive, barPos) : itemIdle, disabled && 'opacity-75')}
         >
           <Icon className={cx('size-4 shrink-0', active ? 'text-chrome' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
           {!rail && (
