@@ -16,6 +16,7 @@ import {
   FileType2,
   CornerDownLeft,
   ChevronDown,
+  Leaf,
   LogOut,
   LockKeyhole,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import { useI18n } from '../../i18n/index.jsx';
 import { useEntity } from '../../hooks/useStore.js';
 import { useBackupActions } from '../../hooks/useBackupActions.js';
 import { useAccess, useSession } from '../../hooks/useAuth.js';
+import { useHolo } from '../holo/HoloProvider.jsx';
 import { RoleBadge } from '../auth/AdminAccessRequired.jsx';
 import { StorageStatusBadge } from '../storage/StorageSync.jsx';
 import { openQcAlerts } from '../../services/qcAlerts.js';
@@ -85,6 +87,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const backup = useBackupActions();
   const session = useSession();
   const access = useAccess();
+  const { eco, setEco } = useHolo();
   const initials = (session?.email ?? 'IF').replace(/@.*/, '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'IF';
 
   const [query, setQuery] = useState('');
@@ -180,7 +183,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
 
   const badgeFor = (item) => {
     if (item.badge === 'alerts' && openAlerts > 0)
-      return <span className="rounded-full bg-rose-500 px-1.5 font-mono text-[10px] leading-4 font-semibold text-white tabular-nums">{openAlerts}</span>;
+      return <span className="rounded-full bg-ink px-1.5 font-mono text-[10px] leading-4 font-semibold text-forge tabular-nums">{openAlerts}</span>;
     if (item.badge === 'lang') return <span className="rounded bg-forge px-1 font-mono text-[10px] leading-4 font-semibold text-ink-3 uppercase ring-1 ring-line">{lang}</span>;
     if (item.id === 'catalog') return <span className="font-mono text-[10px] text-ink-4 tabular-nums">{fonts.length}</span>;
     return null;
@@ -209,7 +212,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
               {item.sub && <ChevronRight className={cx('size-3.5 shrink-0', active ? 'text-ink-3' : 'text-ink-4')} aria-hidden="true" />}
             </>
           )}
-          {rail && item.badge === 'alerts' && openAlerts > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-rose-500" aria-hidden="true" />}
+          {rail && item.badge === 'alerts' && openAlerts > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-ink" aria-hidden="true" />}
           {rail && locked && <span className="absolute top-0.5 right-0.5">{lockIcon}</span>}
         </button>
       </li>
@@ -233,7 +236,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             title={rail ? t('sidebar.expand') : t('sidebar.switcher')}
             className={cx('flex w-full cursor-pointer items-center gap-2 rounded-lg p-1.5 text-left transition-colors duration-180 hover:bg-panel-2', switcherOpen && 'bg-panel-2')}
           >
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-lime-400 font-display text-[12px] font-bold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_0_0_1px_rgb(163_230_53/0.35)]">In</span>
+            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-lime-400 font-display text-[12px] font-bold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_0_0_1px_rgb(255_255_255/0.35)]">In</span>
             {!rail && (
               <>
                 <span className="min-w-0 flex-1">
@@ -401,7 +404,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
                       <span id={`board-${board.id}`} className="block truncate text-[12px] leading-tight font-semibold text-ink">{boardName}</span>
                       <span className="block truncate font-mono text-[9.5px] leading-tight tracking-[0.06em] text-ink-4 uppercase">{t(`sidebar.board_${board.id}_team`)}</span>
                     </span>
-                    {collapsedBoard && alertCount > 0 && <span className="size-1.5 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />}
+                    {collapsedBoard && alertCount > 0 && <span className="size-1.5 shrink-0 rounded-full bg-ink" aria-hidden="true" />}
                     <span className="font-mono text-[10px] text-ink-4 tabular-nums">{board.items.length}</span>
                     <ChevronDown className={cx('size-3.5 shrink-0 text-ink-4 transition-transform duration-180', collapsedBoard && '-rotate-90')} aria-hidden="true" />
                   </button>
@@ -468,7 +471,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         >
           <Bell className="size-4" />
           {openAlerts > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-rose-500 px-1 text-center font-mono text-[9px] leading-4 font-semibold text-white tabular-nums">{openAlerts}</span>
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-ink px-1 text-center font-mono text-[9px] leading-4 font-semibold text-forge tabular-nums">{openAlerts}</span>
           )}
         </button>
         <button
@@ -505,6 +508,22 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             )}
           </div>
         )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={eco}
+          aria-label={t('holo.switch')}
+          title={t('holo.switch')}
+          onClick={() => setEco(!eco)}
+          className={cx(
+            'flex cursor-pointer items-center gap-1.5 rounded-md ring-1 transition-colors duration-180',
+            eco ? 'bg-ink text-forge ring-ink' : 'text-ink-3 ring-line hover:bg-panel-2 hover:text-ink',
+            rail ? 'p-1.5' : 'h-7 basis-full justify-center px-2 text-[11.5px] font-medium',
+          )}
+        >
+          <Leaf className="size-3.5" aria-hidden="true" />
+          {!rail && <span>{t('holo.title')}: {eco ? t('holo.on') : t('holo.off')}</span>}
+        </button>
         <button
           onClick={() => {
             setMenuOpen(false);

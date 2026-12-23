@@ -1,21 +1,42 @@
 import { STAGE_STATUS } from '../data/schema.js';
 import { useI18n } from '../i18n/index.jsx';
 
+/**
+ * Badge kontras monokrom. Arti dibawa oleh bentuk, bukan warna:
+ * solid = lolos · dashed = kurang/perlu perhatian · frame = gagal/tertahan · outline = berjalan · muted = belum.
+ */
+export const BADGE = {
+  solid: 'border border-ink bg-ink font-bold text-forge',
+  dashed: 'border border-dashed border-white/75 bg-transparent font-semibold text-ink',
+  frame: 'border-2 border-ink bg-forge font-bold text-ink',
+  outline: 'border border-white/45 bg-transparent font-medium text-ink',
+  muted: 'border border-line-strong bg-transparent font-medium text-ink-3',
+};
+
 export const STAGE_META = {
-  DRAFT: { cls: 'bg-steel text-ink-2 ring-line-strong', dot: 'bg-steel-4' },
-  QC_PASSED: { cls: 'bg-sky-500/10 text-sky-300 ring-sky-500/30', dot: 'bg-sky-500' },
-  NEEDS_FIX: { cls: 'bg-rose-500/10 text-rose-300 ring-rose-500/30', dot: 'bg-rose-500' },
-  READY_FOR_MARKETING: { cls: 'bg-amber-500/10 text-amber-200 ring-amber-500/30', dot: 'bg-amber-500' },
-  PUBLISHED: { cls: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30', dot: 'bg-emerald-500' },
+  DRAFT: BADGE.muted,
+  QC_PASSED: BADGE.solid,
+  NEEDS_FIX: BADGE.frame,
+  READY_FOR_MARKETING: BADGE.outline,
+  PUBLISHED: BADGE.solid,
+};
+
+/** Isian bar distribusi stage (tangga abu-abu; arsir = perlu perbaikan). */
+export const STAGE_BAR = {
+  DRAFT: 'bg-steel-3',
+  QC_PASSED: 'bg-sky-400',
+  NEEDS_FIX: 'bg-rose-500',
+  READY_FOR_MARKETING: 'bg-ink-2',
+  PUBLISHED: 'bg-ink',
 };
 
 export const HEALTH_META = {
-  LAUNCHED: 'bg-emerald-500/15 text-emerald-200',
-  OVERDUE: 'bg-rose-600 text-white',
-  BLOCKED: 'bg-rose-500/15 text-rose-200',
-  AT_RISK: 'bg-amber-500/15 text-amber-200',
-  ON_TRACK: 'bg-sky-500/15 text-sky-200',
-  NO_DATE: 'bg-steel text-ink-3',
+  LAUNCHED: BADGE.solid,
+  OVERDUE: BADGE.frame,
+  BLOCKED: BADGE.frame,
+  AT_RISK: BADGE.dashed,
+  ON_TRACK: BADGE.outline,
+  NO_DATE: BADGE.muted,
 };
 
 export const CHANNEL_STATUS_META = {
@@ -51,10 +72,8 @@ export function cx(...a) {
 
 export function StageBadge({ status, className }) {
   const { t } = useI18n();
-  const m = STAGE_META[status] ?? STAGE_META.DRAFT;
   return (
-    <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-nowrap', m.cls, className)}>
-      <span className={cx('size-1.5 rounded-full', m.dot)} />
+    <span className={cx('inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap', STAGE_META[status] ?? STAGE_META.DRAFT, className)}>
       {t(`stage.${status ?? 'DRAFT'}`)}
     </span>
   );
@@ -80,7 +99,7 @@ export function StageSelect({ value, onChange, className }) {
 export function HealthBadge({ health, days }) {
   const { t } = useI18n();
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', HEALTH_META[health] ?? HEALTH_META.NO_DATE)}>
+    <span className={cx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap', HEALTH_META[health] ?? HEALTH_META.NO_DATE)}>
       {t(`health.${health}`)}
       {days != null && health !== 'LAUNCHED' && <span className="font-mono font-normal opacity-80">{days >= 0 ? `D-${days}` : `D+${-days}`}</span>}
     </span>
@@ -89,11 +108,11 @@ export function HealthBadge({ health, days }) {
 
 export function QcBadge({ status }) {
   const map = {
-    PASS: 'bg-emerald-600 text-white',
-    FAIL: 'bg-rose-600 text-white',
-    PENDING: 'bg-steel-2 text-ink-2',
+    PASS: BADGE.solid,
+    FAIL: BADGE.frame,
+    PENDING: BADGE.muted,
   };
-  return <span className={cx('rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider', map[status] ?? map.PENDING)}>{status ?? 'PENDING'}</span>;
+  return <span className={cx('rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider', map[status] ?? map.PENDING)}>{status ?? 'PENDING'}</span>;
 }
 
 export function Card({ title, icon: Icon, actions, children, className, bodyClassName }) {
@@ -115,8 +134,8 @@ export function Card({ title, icon: Icon, actions, children, className, bodyClas
 
 export function Button({ variant = 'secondary', size = 'md', className, children, ...props }) {
   const variants = {
-    primary: 'bg-chrome text-forge shadow-[0_0_0_1px_rgb(95_227_236/0.5),0_0_20px_-6px_rgb(95_227_236/0.6)] hover:bg-chrome-hover disabled:bg-steel-4 disabled:shadow-none',
-    accent: 'bg-lime-400 text-forge shadow-[0_0_20px_-6px_rgb(163_230_53/0.6)] hover:bg-lime-300 disabled:opacity-50 disabled:shadow-none',
+    primary: 'bg-chrome text-forge hover:bg-chrome-hover disabled:bg-steel-4',
+    accent: 'bg-lime-400 text-forge hover:bg-lime-300 disabled:opacity-50',
     secondary: 'bg-steel text-ink-2 ring-1 ring-inset ring-line-strong shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] hover:bg-steel-2 hover:text-ink disabled:opacity-50',
     ghost: 'text-ink-2 hover:bg-steel hover:text-ink disabled:opacity-50',
     danger: 'bg-steel text-rose-300 ring-1 ring-inset ring-rose-500/30 hover:bg-rose-500/15',

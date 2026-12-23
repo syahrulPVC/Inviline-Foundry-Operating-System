@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 import storage from './services/storageService.js';
 import { ToastProvider } from './components/Toaster.jsx';
@@ -11,8 +11,9 @@ import { useAccess, useSession } from './hooks/useAuth.js';
 import { homeFor, isScopedModule } from './services/accessPolicy.js';
 import { retryRole, startRoleResolver } from './services/roleService.js';
 import { startRealtime } from './lib/realtimeSync.js';
-import { HoloProvider, useHolo } from './components/holo/HoloProvider.jsx';
+import { DENSE_MODULES, HoloProvider, useHolo } from './components/holo/HoloProvider.jsx';
 import HoloBackdrop from './components/holo/HoloBackdrop.jsx';
+import MetalPointer from './components/holo/MetalPointer.jsx';
 import { useHoloMotion } from './components/holo/useHoloMotion.js';
 import ControlRoom from './modules/ControlRoom.jsx';
 import FontCatalog from './modules/FontCatalog.jsx';
@@ -108,11 +109,16 @@ function Shell() {
   const findRef = useRef(null);
   const mainRef = useRef(null);
   const collapsed = isDesktop && rail;
-  const { motion } = useHolo();
+  const { motion, setDense } = useHolo();
+  const dense = DENSE_MODULES.includes(mod);
+  useLayoutEffect(() => {
+    setDense(dense);
+    return () => setDense(false);
+  }, [dense, setDense]);
   // Transisi sinematik per tampilan. Di katalog, memilih font / tab inspector tidak
   // memutar ulang seluruh halaman — hanya berpindah daftar ↔ detail.
   const motionKey = mod === 'catalog' ? `catalog:${fontId ? 'font' : 'list'}` : `${mod}:${view ?? ''}:${blocked}`;
-  useHoloMotion(mainRef, motionKey, motion === 'full');
+  useHoloMotion(mainRef, motionKey, motion === 'full' && !dense);
 
   // Real-Time Database (Supabase Postgres + Realtime): auto-save & update langsung dari perangkat lain.
   // Tanpa Supabase → status OFF, data tetap di fallback lokal.
@@ -233,8 +239,9 @@ export default function App() {
   return (
     <I18nProvider>
       <HoloProvider>
-        {/* Latar ruang hologram (fixed, pointer-events: none) — juga di belakang layar login. */}
+        {/* Latar dark metal & spotlight (fixed, pointer-events: none) — juga di belakang layar login. */}
         <HoloBackdrop />
+        <MetalPointer />
         <ToastProvider>
           {/* Tanpa sesi login aktif, semua rute dialihkan ke layar Cover & Login Admin. */}
           <div className="relative z-[1] h-full">

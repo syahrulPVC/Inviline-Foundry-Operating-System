@@ -30,9 +30,9 @@ import {
   WebGLRenderer,
 } from 'three';
 
-const NEON = new Color('#5fe3ec');
-const LIME = new Color('#a3e635');
-const VOID = new Color('#03070b');
+const NEON = new Color('#d4d4d8');
+const LIME = new Color('#ffffff');
+const VOID = new Color('#050505');
 
 // Glyph yang mewakili pekerjaan foundry: bowl, ampersand, tail, ligatur ekor.
 // Diletakkan di tepi bingkai (sudut & sisi) agar tidak berdiri di belakang teks utama.

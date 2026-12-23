@@ -1,61 +1,157 @@
-import { useState } from 'react';
-import { ClipboardPenLine, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowRight, ClipboardPenLine, RefreshCw, Search } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { useAsync } from '../hooks/useAsync.js';
+import { useSession } from '../hooks/useAuth.js';
 import { listSubmissions, reviewSubmission } from '../services/submissionService.js';
-import { TIERS } from '../services/sketchDefs.js';
-import { AsyncBody, DetectionReport, fieldCls, FilesCard, ReviewHistory, StatusBadge, SubmissionRow, useSubmissionError } from '../components/submissions/shared.jsx';
+import { labelOf, REVIEW_VIEWS, TIERS } from '../services/sketchDefs.js';
+import { AsyncBody, DetectionReport, fieldCls, FilesCard, FlagList, ReviewHistory, StatusBadge, SubmissionRow, TierBadge, useSubmissionError } from '../components/submissions/shared.jsx';
 import { SubmissionOptions } from '../components/submissions/SubmissionOptions.jsx';
 import { useToast } from '../components/Toaster.jsx';
-import { Button, Card, Empty, PageHeader } from '../components/ui.jsx';
+import { BADGE, Button, Card, cx, Empty, PageHeader } from '../components/ui.jsx';
 
 const FILTERS = ['pending_approval', 'needs_revision', 'hold_internal', 'approved', 'all'];
 const REVIEWABLE = ['pending_approval', 'needs_revision', 'hold_internal', 'approved'];
 
-/** Antrean review setoran — Lead (`reviewer`, `creative_director`) & `admin`. */
-export default function SubmissionReview({ fontId: selectedId, navigate }) {
+/**
+ * Review setoran: Antrean → Triage → Keputusan.
+ *
+ * Tampilan & aksi identik untuk semua peran review (`reviewer`, `creative_director`, `admin`); tidak ada
+ * cabang per peran atau per email. Yang menentukan boleh/tidaknya hanya `user_roles` milik sesi Supabase:
+ * rute dijaga `canReview`, tiap aksi dicek ulang di submissionService dan di RLS `is_foundry_lead_or_admin()`.
+ */
+export default function SubmissionReview({ fontId: selectedId, view: routeView, navigate }) {
   const { t } = useI18n();
+  const session = useSession();
   const state = useAsync(() => listSubmissions());
   const [filter, setFilter] = useState('pending_approval');
+  const [query, setQuery] = useState('');
+  // Tautan lama `#/review/<id>` membuka setoran itu di Triage.
+  const view = REVIEW_VIEWS.includes(routeView) ? routeView : selectedId ? 'triage' : 'queue';
   const all = state.data ?? [];
-  const rows = filter === 'all' ? all : all.filter((s) => s.status === filter);
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (state.data ?? []).filter(
+      (s) => (filter === 'all' || s.status === filter) && (!q || [s.font_name, s.submission_code, s.category, ...(s.flags?.length ? s.flags : ['PASS'])].some((v) => String(v ?? '').toLowerCase().includes(q))),
+    );
+  }, [state.data, filter, query]);
   const current = all.find((s) => s.id === selectedId) ?? rows[0];
+  const open = (id, next) => navigate('review', id, next);
+
   return (
     <div>
       <PageHeader
         index="18"
         title={t('nav.review')}
         subtitle={t('submissions.review_subtitle')}
-        actions={<Button size="sm" onClick={state.reload} disabled={state.loading}><RefreshCw className="size-3.5" aria-hidden="true" /> {t('submissions.refresh')}</Button>}
+        actions={
+          <>
+            {session?.foundryRole && (
+              <span className={cx('max-w-full truncate rounded px-2 py-1 font-mono text-[11px]', BADGE.outline)}>
+                {t(`auth.foundry_role_${session.foundryRole}`)} · {session.email}
+              </span>
+            )}
+            <Button size="sm" onClick={state.reload} disabled={state.loading}><RefreshCw className="size-3.5" aria-hidden="true" /> {t('submissions.refresh')}</Button>
+          </>
+        }
       />
-      <div className="p-4 sm:p-8">
+      <div className="space-y-5 p-4 sm:p-8">
         <AsyncBody state={state} empty={<Empty icon={ClipboardPenLine} title={t('submissions.queue_empty')} />}>
-          <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-            <div className="space-y-3">
-              <select className={`${fieldCls} cursor-pointer`} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t('submissions.filter')}>
-                {FILTERS.map((f) => (
-                  <option key={f} value={f}>
-                    {f === 'all' ? t('common.all') : t(`submissions.status_${f}`)} ({f === 'all' ? all.length : all.filter((s) => s.status === f).length})
-                  </option>
-                ))}
-              </select>
+          <div className="flex flex-wrap items-center gap-3">
+            <nav aria-label={t('submissions.views')} className="flex gap-1 rounded-lg bg-field p-1 ring-1 ring-line">
+              {REVIEW_VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-current={v === view ? 'page' : undefined}
+                  onClick={() => open(v === 'queue' ? null : current?.id ?? null, v)}
+                  className={cx('h-8 cursor-pointer rounded-md px-3 text-[13px] font-semibold', v === view ? 'bg-ink text-forge' : 'text-ink-3 hover:text-ink')}
+                >
+                  {t(`submissions.view_${v}`)}
+                </button>
+              ))}
+            </nav>
+            <select className={cx(fieldCls, 'cursor-pointer sm:w-56!')} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t('submissions.filter')}>
+              {FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {f === 'all' ? t('common.all') : t(`submissions.status_${f}`)} ({f === 'all' ? all.length : all.filter((s) => s.status === f).length})
+                </option>
+              ))}
+            </select>
+            <label className="relative block w-full sm:w-72">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
+              <input type="search" className={cx(fieldCls, 'pl-9!')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('submissions.search')} aria-label={t('submissions.search')} />
+            </label>
+          </div>
+          {view === 'queue' ? (
+            <QueueTable rows={rows} onOpen={open} />
+          ) : (
+            <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
               {rows.length ? (
                 <ul className="space-y-2">
-                  {rows.map((s) => <SubmissionRow key={s.id} submission={s} active={s.id === current?.id} onSelect={() => navigate('review', s.id)} />)}
+                  {rows.map((s) => <SubmissionRow key={s.id} submission={s} active={s.id === current?.id} onSelect={() => open(s.id, view)} />)}
                 </ul>
               ) : (
                 <p className="text-[13px] text-ink-3">{t('submissions.queue_empty')}</p>
               )}
+              {current && <ReviewPanel key={`${current.id}:${current.version_no}`} submission={current} view={view} onOpen={open} onChanged={state.reload} />}
             </div>
-            {current && <ReviewPanel key={`${current.id}:${current.version_no}`} submission={current} onChanged={state.reload} />}
-          </div>
+          )}
         </AsyncBody>
       </div>
     </div>
   );
 }
 
-function ReviewPanel({ submission: s, onChanged }) {
+function QueueTable({ rows, onOpen }) {
+  const { t, fmtDateTime } = useI18n();
+  if (!rows.length) return <Empty icon={ClipboardPenLine} title={t('submissions.queue_empty')} />;
+  const th = 'px-4 py-2.5 font-medium whitespace-nowrap';
+  return (
+    <div className="overflow-x-auto rounded-xl border border-line bg-panel">
+      <table className="w-full min-w-[960px] text-left text-[13px]">
+        <caption className="sr-only">{t('submissions.view_queue')}</caption>
+        <thead className="border-b border-line bg-panel-2 text-xs text-ink-3">
+          <tr>
+            <th className={th}>{t('submissions.col_font')}</th>
+            <th className={th}>{t('submissions.target_tier')}</th>
+            <th className={th}>{t('submissions.detected_tier')}</th>
+            <th className={cx(th, 'text-right')}>{t('submissions.col_glyphs')}</th>
+            <th className={th}>{t('submissions.col_flags')}</th>
+            <th className={th}>{t('submissions.col_status')}</th>
+            <th className={th}>{t('submissions.col_updated')}</th>
+            <th className={cx(th, 'text-right')}>{t('submissions.col_actions')}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line-soft">
+          {rows.map((s) => (
+            <tr key={s.id}>
+              <td className="max-w-60 px-4 py-2.5">
+                <p className="truncate font-semibold text-ink">{s.font_name}</p>
+                <p className="truncate font-mono text-[11px] text-ink-3">{s.submission_code} · v{s.version_no} · {labelOf(s.category)}</p>
+              </td>
+              <td className="px-4 py-2.5"><TierBadge tier={s.target_tier} /></td>
+              <td className="px-4 py-2.5"><TierBadge tier={s.detected_tier} /></td>
+              <td className="px-4 py-2.5 text-right font-mono text-ink tabular-nums">{s.detected_glyph_count}</td>
+              <td className="px-4 py-2.5"><FlagList flags={s.flags} /></td>
+              <td className="px-4 py-2.5"><StatusBadge status={s.status} /></td>
+              <td className="px-4 py-2.5 font-mono text-[11px] whitespace-nowrap text-ink-3">{fmtDateTime(s.updated_at)}</td>
+              <td className="px-4 py-2.5">
+                <span className="flex justify-end gap-2">
+                  <Button size="sm" aria-label={t('submissions.open_triage', { name: s.font_name })} onClick={() => onOpen(s.id, 'triage')}>{t('submissions.do_triage')}</Button>
+                  <Button size="sm" variant="primary" aria-label={t('submissions.open_decision', { name: s.font_name })} onClick={() => onOpen(s.id, 'decision')}>{t('submissions.do_decide')}</Button>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Triage & Keputusan untuk satu setoran; catatan yang sedang ditulis bertahan saat berpindah tahap. */
+function ReviewPanel({ submission: s, view, onOpen, onChanged }) {
   const { t } = useI18n();
   const toast = useToast();
   const errorText = useSubmissionError();
@@ -81,22 +177,55 @@ function ReviewPanel({ submission: s, onChanged }) {
     onChanged();
   };
 
+  const notesField = (
+    <label className="block text-xs font-medium text-ink-2">
+      {t('submissions.notes')}
+      <textarea className={`${fieldCls} mt-1.5 min-h-20`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} disabled={busy} />
+    </label>
+  );
+  const revisionButton = <Button disabled={busy || s.status === 'needs_revision'} onClick={() => decide('request_revision')}>{t('submissions.decision_request_revision')}</Button>;
+  const holdButton = <Button disabled={busy || s.status === 'hold_internal'} onClick={() => decide('hold')}>{t('submissions.decision_hold')}</Button>;
+
+  if (view === 'triage')
+    return (
+      <div className="min-w-0 space-y-6">
+        <Card title={`${s.font_name} · v${s.version_no}`} actions={<span className="flex items-center gap-2"><StatusBadge status={s.status} /><SubmissionOptions submission={s} onChanged={onChanged} /></span>}>
+          <DetectionReport report={s.detector_report} targetTier={s.target_tier} />
+        </Card>
+        <FilesCard submission={s} />
+        <Card title={t('submissions.view_triage')}>
+          <div className="space-y-4">
+            {canAct ? notesField : <p className="text-[13px] text-ink-3">{t('submissions.not_reviewable')}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="accent" onClick={() => onOpen(s.id, 'decision')}>{t('submissions.to_decision')} <ArrowRight className="size-4" aria-hidden="true" /></Button>
+              {canAct && revisionButton}
+              {canAct && holdButton}
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+
   return (
     <div className="min-w-0 space-y-6">
       <Card title={`${s.font_name} · v${s.version_no}`} actions={<span className="flex items-center gap-2"><StatusBadge status={s.status} /><SubmissionOptions submission={s} onChanged={onChanged} /></span>}>
-        <DetectionReport report={s.detector_report} targetTier={s.target_tier} />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px] text-ink-3">
+          <span className="flex items-center gap-2">{t('submissions.target_tier')} <TierBadge tier={s.target_tier} /></span>
+          <span className="flex items-center gap-2">{t('submissions.detected_tier')} <TierBadge tier={s.detected_tier} /></span>
+          {s.detector_report.override && <span className="flex items-center gap-2">{t('submissions.override_active')} <TierBadge tier={s.detector_report.override.tier} /></span>}
+          <span>{t('submissions.valid_glyphs')} <span className="font-mono font-semibold text-ink tabular-nums">{s.detected_glyph_count}</span></span>
+          <FlagList flags={s.flags} />
+          <Button size="sm" variant="ghost" onClick={() => onOpen(s.id, 'triage')}>{t('submissions.view_result')}</Button>
+        </div>
       </Card>
       <Card title={t('submissions.decision_title')}>
         {canAct ? (
           <div className="space-y-4">
-            <label className="block text-xs font-medium text-ink-2">
-              {t('submissions.notes')}
-              <textarea className={`${fieldCls} mt-1.5 min-h-20`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} disabled={busy} />
-            </label>
+            {notesField}
             <div className="flex flex-wrap gap-2">
               <Button variant="accent" disabled={busy || s.status === 'approved'} onClick={() => decide('approve')}>{t('submissions.decision_approve')}</Button>
-              <Button disabled={busy || s.status === 'needs_revision'} onClick={() => decide('request_revision')}>{t('submissions.decision_request_revision')}</Button>
-              <Button disabled={busy || s.status === 'hold_internal'} onClick={() => decide('hold')}>{t('submissions.decision_hold')}</Button>
+              {revisionButton}
+              {holdButton}
               {s.status !== 'pending_approval' && <Button variant="ghost" disabled={busy} onClick={() => decide('reopen')}>{t('submissions.decision_reopen')}</Button>}
             </div>
             <div className="flex flex-wrap items-end gap-2 border-t border-line-soft pt-4">
@@ -115,7 +244,6 @@ function ReviewPanel({ submission: s, onChanged }) {
           <p className="text-[13px] text-ink-3">{t('submissions.not_reviewable')}</p>
         )}
       </Card>
-      <FilesCard submission={s} />
       <Card title={t('submissions.reviews_title')}>
         <ReviewHistory reviews={s.submission_reviews} onChanged={onChanged} />
       </Card>

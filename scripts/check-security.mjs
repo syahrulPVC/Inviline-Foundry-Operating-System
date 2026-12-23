@@ -6,6 +6,7 @@
 //  3. Policy bucket Storage: hapus khusus admin, tim tidak menulis backups/ & workspace/.
 //  4. Kunci rahasia: deteksi service_role/sb_secret, dan tidak ada kunci/JWT ter-commit.
 //  5. Preferensi pribadi tidak pernah disinkronkan sebagai data workspace.
+import { fileURLToPath } from 'node:url';
 import { canEditSubmission } from '../src/services/sketchDefs.js';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -15,7 +16,7 @@ import { isSecretKey } from '../src/lib/supabase.js';
 import { ALL_DB_TABLES, ADMIN_ONLY_TABLES, CONFIG_TABLE, DB_TABLES, SHARED_PREF_KEYS, MIGRATION_KEY, canDb } from '../src/lib/realtimeDefs.js';
 import { TABLE_SPECS } from '../src/lib/realtimeSchema.js';
 
-const root = new URL('../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../', import.meta.url));
 let bad = 0;
 const check = (ok, msg) => {
   if (!ok) {

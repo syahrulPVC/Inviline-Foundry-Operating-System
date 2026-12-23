@@ -1,5 +1,6 @@
 // Memeriksa: (1) setiap kunci t('...') statis di src/ ada di id & en,
 // (2) kunci dinamis dari kode status/error/worker ada, (3) id & en punya set kunci sama.
+import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { messages } from '../src/i18n/messages.js';
@@ -8,15 +9,15 @@ import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LAN
 import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS } from '../src/services/insightDefs.js';
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
 import { ROLES, AUTH_ERRORS, AUTH_SOURCES } from '../src/services/authService.js';
-import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
-import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
+import { ADMIN_ACTIONS, REVIEW_ROLES } from '../src/services/accessPolicy.js';
+import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, REVIEW_VIEWS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
 import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
 import { REALTIME_STATES, REALTIME_ERRORS, ROLE_SOURCES, MIGRATION_STATES } from '../src/lib/realtimeDefs.js';
 import { CSV_DATASET_IDS, CSV_ERRORS, CSV_MODES, CSV_EMPTY_POLICIES, CSV_ROW_ACTIONS, CSV_SKIP_REASONS, CSV_COLUMN_TYPES } from '../src/services/csvDefs.js';
 import { ROYALTY_STATUS, LICENSE_TYPES, LICENSE_SCOPES, INVOICE_STATUS, HANDOVER_STATUS, VALIDITY } from '../src/services/ledgerDefs.js';
 
-const root = new URL('../src/', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../src/', import.meta.url));
 const files = [];
 (function walk(dir) {
   for (const f of readdirSync(dir)) {
@@ -113,6 +114,7 @@ const dyn = {
   // Gerbang login admin (src/services/authService.js, src/components/auth/AdminLoginGate.jsx)
   // Peran sesi admin/team: tab login, label form per akun, badge sidebar.
   auth: ROLES.flatMap((r) => [`role_${r}`, `role_short_${r}`, `badge_role_${r}`, `badge_short_${r}`])
+    .concat(REVIEW_ROLES.map((r) => `foundry_role_${r}`))
     .concat(['access', 'login', 'account'].flatMap((h) => [`help_topic_${h}`, `help_topic_${h}_hint`]))
     .concat(AUTH_ERRORS.map((c) => `err_${c}`))
     .concat(['production', 'coverage', 'distribution', 'readiness'].flatMap((f) => [`flow_${f}`, `flow_${f}_hint`]))
@@ -147,6 +149,7 @@ const dyn = {
   // Setoran font designer (src/services/sketchDefs.js)
   guidelines: TIERS.map((x) => `tier_${x}`),
   submissions: SUBMISSION_FLAGS.flatMap((f) => [`flag_${f}`, `flag_detail_${f}`])
+    .concat('flag_PASS', REVIEW_VIEWS.map((v) => `view_${v}`))
     .concat(SUBMISSION_STATUS.map((s) => `status_${s}`))
     .concat(REVIEW_DECISIONS.map((d) => `decision_${d}`))
     .concat(SET_STATUS.map((s) => `set_${s}`))

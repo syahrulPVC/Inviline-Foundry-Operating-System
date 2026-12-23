@@ -42,7 +42,7 @@ export default function DeleteFontDialog({ font, open, onClose, onDeleted }) {
           <Button variant="ghost" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button variant="danger" disabled={!match || busy} onClick={confirm} className={cx(match && 'bg-rose-600 text-white ring-rose-600 hover:bg-rose-700')}>
+          <Button variant="danger" disabled={!match || busy} onClick={confirm} className={cx(match && 'bg-ink text-forge ring-ink hover:bg-chrome')}>
             <Trash2 className="size-4" /> {t('delete.confirm')}
           </Button>
         </>

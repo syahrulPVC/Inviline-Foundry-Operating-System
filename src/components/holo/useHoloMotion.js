@@ -3,7 +3,7 @@
  *
  * Satu momen orkestrasi per perpindahan tampilan:
  *   1. Header modul "menyala" seperti proyeksi: klip dari atas ke bawah + garis pindai.
- *   2. Panel yang sudah terlihat termaterialisasi bertahap (tilt kecil, blur → tajam).
+ *   2. Panel yang sudah terlihat termaterialisasi bertahap (geser kecil, tanpa tilt 3D / blur).
  *   3. Panel di bawah lipatan muncul saat di-scroll (ScrollTrigger, scroller = <main>).
  *
  * Aturan keamanan:
@@ -11,7 +11,7 @@
  *   Fokus keyboard ke panel yang belum muncul langsung menampilkannya.
  * - clearProps di akhir agar tidak ada transform/filter tertinggal (sticky, popover, tabel).
  * - gsap.context().revert() saat rute berganti / unmount → tanpa trigger yatim / memory leak.
- * - Mati total saat data-motion="reduced" (preferensi sistem, mode lite, atau toggle off).
+ * - Mati total saat data-motion="reduced" (preferensi sistem, Mode Hemat, atau tampilan padat).
  */
 import { useLayoutEffect } from 'react';
 import { gsap } from 'gsap';
@@ -20,8 +20,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
 
 const PANEL_SEL = '.metal-panel, [data-holo-reveal]';
-const HIDDEN = { opacity: 0, y: 26, rotateX: -7, filter: 'blur(6px)' };
-const SHOWN = { opacity: 1, y: 0, rotateX: 0, filter: 'blur(0px)' };
+const HIDDEN = { opacity: 0, y: 18 };
+const SHOWN = { opacity: 1, y: 0 };
 const CLEAR = 'opacity,transform,filter';
 
 /** Panel teratas saja: panel di dalam panel ikut induknya. */
@@ -61,7 +61,6 @@ export function useHoloMotion(scrollerRef, routeKey, enabled) {
         const viewBottom = scroller.getBoundingClientRect().bottom;
         const above = panels.filter((el) => el.getBoundingClientRect().top < viewBottom - 24);
         const below = panels.filter((el) => !above.includes(el));
-        if (panels.length) gsap.set(panels, { transformPerspective: 1100, transformOrigin: '50% 0%' });
 
         const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
         if (header) {

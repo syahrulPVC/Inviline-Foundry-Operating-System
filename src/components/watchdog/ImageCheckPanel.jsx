@@ -111,7 +111,7 @@ function CropEditor({ src, natural, crop, onCrop }) {
       <img ref={imgRef} src={src} alt="" draggable={false} onLoad={(e) => setDispW(e.currentTarget.clientWidth)} className="block max-h-[340px] max-w-full" />
       {scale > 0 && (
         <div
-          className="pointer-events-none absolute border-2 border-lime-400 shadow-[0_0_0_9999px_rgb(10_12_15/0.55)]"
+          className="pointer-events-none absolute border-2 border-lime-400 shadow-[0_0_0_9999px_rgb(5_5_5/0.55)]"
           style={{ left: crop.x * scale, top: crop.y * scale, width: crop.w * scale, height: crop.h * scale }}
         />
       )}

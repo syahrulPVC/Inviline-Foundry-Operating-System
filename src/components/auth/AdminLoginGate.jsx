@@ -132,7 +132,7 @@ function CoverPanel({ env }) {
       </span>
 
       <header className="relative flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-lime-400 font-display text-base font-bold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_0_0_1px_rgb(163_230_53/0.35),0_8px_24px_-8px_rgb(163_230_53/0.45)]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-lime-400 font-display text-base font-bold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_0_0_1px_rgb(255_255_255/0.35),0_8px_24px_-8px_rgb(255_255_255/0.45)]">
           In
         </span>
         <div className="min-w-0">

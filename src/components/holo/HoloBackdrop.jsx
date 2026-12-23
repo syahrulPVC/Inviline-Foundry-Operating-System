@@ -7,8 +7,8 @@ const INTENSITY = { cover: 1, app: 0.5 };
 
 /**
  * Lapisan latar fixed di belakang seluruh UI (pointer-events: none, aria-hidden).
- * - Selalu: latar statis CSS (gradasi void + kisi titik) — juga fallback aman.
- * - Mode hologram + WebGL: kanvas Three.js dimuat dinamis di atas latar statis.
+ * - Selalu: latar statis CSS (gradasi + kisi presisi) — juga fallback aman.
+ * - Efek penuh + WebGL (bukan Mode Hemat / tampilan padat): kanvas Three.js dimuat dinamis di atas latar statis.
  * Kanvas dibuat imperatif per mount agar konteks WebGL lama bisa dilepas bersih
  * (StrictMode me-mount dua kali di dev).
  */
@@ -46,8 +46,9 @@ export default function HoloBackdrop() {
     };
 
     import('./holoScene.js')
-      .then(({ createHoloScene }) => createHoloScene(canvas, { reduced, onContextLost: () => reportContextLost?.() }))
+      .then(({ createHoloScene }) => !disposed && createHoloScene(canvas, { reduced, onContextLost: () => !disposed && reportContextLost?.() }))
       .then((scene) => {
+        if (!scene) return;
         if (disposed) return scene.dispose();
         api = scene;
         apiRef.current = scene;
@@ -56,7 +57,8 @@ export default function HoloBackdrop() {
         window.addEventListener('pointermove', onPointer, { passive: true });
         document.addEventListener('scroll', onScroll, { capture: true, passive: true });
       })
-      .catch(() => reportContextLost?.());
+      // Dibatalkan saat masih dimuat (pindah ke tampilan padat) bukan kegagalan WebGL.
+      .catch(() => !disposed && reportContextLost?.());
 
     return () => {
       disposed = true;
@@ -79,15 +81,6 @@ export default function HoloBackdrop() {
       <div className="holo-sky" />
       <div ref={hostRef} className="holo-host" />
       <div className="holo-vignette" />
-      {/* Distorsi hover panel (dipakai lewat CSS filter: url(#holo-warp) pada lapisan scanline). */}
-      <svg className="holo-svg" focusable="false">
-        <filter id="holo-warp" x="-2%" y="-2%" width="104%" height="104%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.003 0.09" numOctaves="1" seed="2">
-            <animate attributeName="seed" values="2;7;4;9;1" dur="0.5s" repeatCount="indefinite" />
-          </feTurbulence>
-          <feDisplacementMap in="SourceGraphic" scale="12" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </svg>
     </div>
   );
 }
