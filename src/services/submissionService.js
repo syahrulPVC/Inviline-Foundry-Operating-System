@@ -8,13 +8,12 @@
 import { getSession } from './authService.js';
 import { canReview } from './accessPolicy.js';
 import { getSupabase, isSupabaseConfigured, supabaseConfig } from '../lib/supabase.js';
-import { extOf, planUploads, submissionError as fail, submissionPrefix } from './sketchDefs.js';
+import { canEditSubmission, DESIGNER_EDITABLE, extOf, planUploads, submissionError as fail, submissionPrefix, TIERS } from './sketchDefs.js';
 
 const CONCURRENCY = 6;
 const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain', '.ai': 'application/postscript' };
-const DESIGNER_EDITABLE = ['draft', 'needs_revision', 'pending_approval'];
 /** Keputusan → status setoran (override_tier tidak mengubah status). */
-const STATUS_OF = { approve: 'approved', request_revision: 'needs_revision', hold: 'hold_internal' };
+const STATUS_OF = { approve: 'approved', request_revision: 'needs_revision', hold: 'hold_internal', reopen: 'pending_approval' };
 
 async function connect() {
   if (!isSupabaseConfigured()) throw fail('NOT_CONFIGURED');
@@ -39,13 +38,28 @@ const unwrap = ({ data, error }) => {
 
 export async function listGuidelines() {
   const { client } = await connect();
-  return unwrap(await client.from('font_guidelines_rules').select('category,tier,min_glyphs,required_sets,recommended_sets,preview_spec,is_default_target').order('category').order('min_glyphs'));
+  return unwrap(await client.from('font_guidelines_rules').select('id,category,tier,min_glyphs,required_sets,recommended_sets,preview_spec,is_default_target').order('category').order('min_glyphs'));
+}
+
+/**
+ * Ubah satu aturan (Lead/Admin). Batas glyph harus naik dari Lite ke Extended karena tier dinilai berurutan.
+ * Setoran lama tidak dinilai ulang otomatis; pakai "Deteksi ulang".
+ */
+export async function updateGuideline(rule, patch, rules) {
+  const { client, session } = await connect();
+  if (!canReview(session.foundryRole)) throw fail('POLICY');
+  const mins = TIERS.map((x) => (x === rule.tier ? patch.min_glyphs : rules.find((r) => r.category === rule.category && r.tier === x)?.min_glyphs)).filter((n) => n != null);
+  if (mins.some((n, i) => !Number.isInteger(n) || n < 1 || (i && n <= mins[i - 1]))) throw fail('RULE_ORDER');
+  const table = () => client.from('font_guidelines_rules');
+  const at = new Date().toISOString();
+  if (!unwrap(await table().update({ ...patch, updated_at: at }).eq('id', rule.id).select('id')).length) throw fail('POLICY');
+  if (patch.is_default_target && !rule.is_default_target) unwrap(await table().update({ is_default_target: false, updated_at: at }).eq('category', rule.category).eq('is_default_target', true).neq('id', rule.id).select('id'));
 }
 
 /** `mine` → hanya milik designer aktif; selain itu semua yang diizinkan RLS (Lead/Admin). */
 export async function listSubmissions({ mine = false } = {}) {
   const { client, session } = await connect();
-  let q = client.from('designer_submissions').select('*, submission_reviews(id,decision,override_tier,missing_items,notes,created_at)').order('updated_at', { ascending: false }).limit(500);
+  let q = client.from('designer_submissions').select('*, submission_reviews(id,reviewer_id,decision,override_tier,missing_items,notes,created_at)').order('updated_at', { ascending: false }).limit(500);
   if (mine) q = q.eq('designer_id', session.userId);
   return unwrap(await q).map((s) => ({ ...s, submission_reviews: [...(s.submission_reviews ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)) }));
 }
@@ -68,6 +82,9 @@ async function uploadAll(client, plan, onProgress) {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 }
 
+/** Kolom hasil mesin untuk satu versi. */
+const machineFields = (report) => ({ detected_tier: report.detected_tier, detected_glyph_count: report.glyphs, empty_artboard_count: report.empty, flags: report.flags });
+
 const newCode = () => `SUB-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
 /**
@@ -89,12 +106,9 @@ export async function submitSketch({ id, previous = null, meta, files, report, o
     : [];
   const row = {
     ...meta,
-    detected_tier: report.detected_tier,
-    detected_glyph_count: report.glyphs,
-    empty_artboard_count: report.empty,
+    ...machineFields(report),
     version_no: version,
     status: 'pending_approval',
-    flags: report.flags,
     detector_report: { ...report, source_files: plan.filter((p) => !p.path.startsWith(`${prefix}artboards/`)).map((p) => p.path), history },
     storage_prefix: prefix,
   };
@@ -108,7 +122,7 @@ export async function submitSketch({ id, previous = null, meta, files, report, o
 /**
  * Keputusan Lead/Admin. Jejak audit (`submission_reviews`) ditulis lebih dulu, lalu status setoran.
  * Override tier disimpan di `detector_report.override`; hasil mesin (`detected_tier`) tidak ditimpa
- * dan override otomatis hilang saat designer mengirim versi baru.
+ * dan override otomatis hilang saat designer mengirim versi baru. `overrideTier` null = batalkan override.
  */
 export async function reviewSubmission(submission, { decision, notes = '', overrideTier = null }) {
   const { client, session } = await connect();
@@ -128,17 +142,22 @@ export async function reviewSubmission(submission, { decision, notes = '', overr
   if (error) throw mapError(error);
   const patch =
     decision === 'override_tier'
-      ? { detector_report: { ...fresh.detector_report, override: { tier: overrideTier, at: new Date().toISOString() } } }
+      ? { detector_report: { ...fresh.detector_report, override: overrideTier ? { tier: overrideTier, at: new Date().toISOString() } : null } }
       : { status: STATUS_OF[decision] };
   const rows = unwrap(await client.from('designer_submissions').update(patch).eq('id', submission.id).eq('version_no', submission.version_no).eq('status', submission.status).select('id'));
   if (!rows.length) throw fail('CONFLICT');
 }
 
-/** File satu versi setoran (sumber + artboard) untuk diunduh reviewer. */
-export async function listSubmissionFiles(submission) {
+/** Koreksi catatan review; server hanya mengizinkan penulisnya. */
+export async function updateReviewNotes(review, notes) {
   const { client } = await connect();
+  if (!unwrap(await client.from('submission_reviews').update({ notes: notes.trim() || null }).eq('id', review.id).select('id')).length) throw fail('POLICY');
+}
+
+/** File satu versi setoran (sumber + artboard). */
+async function filesUnder(client, prefix) {
   const bucket = client.storage.from(supabaseConfig.bucket);
-  const root = submission.storage_prefix.replace(/\/$/, '');
+  const root = prefix.replace(/\/$/, '');
   const list = async (folder) => {
     const out = [];
     for (;;) {
@@ -148,6 +167,58 @@ export async function listSubmissionFiles(submission) {
     }
   };
   return (await Promise.all([list(root), list(`${root}/artboards`)])).flat();
+}
+export async function listSubmissionFiles(submission) {
+  const { client } = await connect();
+  return filesUnder(client, submission.storage_prefix);
+}
+
+/** Simpan perubahan bila setoran belum berubah sejak dimuat. */
+async function patchSubmission(client, s, patch) {
+  if (!unwrap(await client.from('designer_submissions').update(patch).eq('id', s.id).eq('version_no', s.version_no).eq('status', s.status).select('id')).length) throw fail('CONFLICT');
+}
+
+/**
+ * Ubah nama / kategori / target tier. Kategori & tier menentukan aturan penilaian, jadi bila salah satunya
+ * berubah (atau `redetect`) file yang tersimpan dideteksi ulang. Versi & status tidak berubah.
+ */
+export async function editSubmission(submission, meta, { redetect = false, onProgress } = {}) {
+  const { client, session } = await connect();
+  const lead = canReview(session.foundryRole);
+  if (!canEditSubmission(submission.status, lead) || (!lead && submission.designer_id !== session.userId)) throw fail('CONFLICT');
+  const patch = { ...meta };
+  if (redetect || meta.category !== submission.category || meta.target_tier !== submission.target_tier) {
+    const stored = await filesUnder(client, submission.storage_prefix);
+    // Nama artboard disederhanakan saat diunggah (É.svg → E.svg), jadi set karakternya tidak bisa dinilai ulang.
+    if (stored.filter((f) => f.path.includes('/artboards/')).length > 1) throw fail('REDETECT_NAMES');
+    if (!stored.length) throw fail('NO_ARTBOARDS');
+    const bucket = client.storage.from(supabaseConfig.bucket);
+    const files = await Promise.all(stored.map(async (f) => new File([unwrap(await bucket.download(f.path))], f.path.includes('/artboards/') ? f.name.replace(/^\d{4}-/, '') : f.name)));
+    const { detectSketch } = await import('./sketchDetector.js');
+    const { report } = await detectSketch(files, { rules: await listGuidelines(), category: meta.category, targetTier: meta.target_tier, onProgress });
+    const { history, source_files, override = null } = submission.detector_report;
+    Object.assign(patch, machineFields(report), { detector_report: { ...report, history, source_files, override } });
+  }
+  await patchSubmission(client, submission, patch);
+}
+
+/**
+ * Hapus setoran beserta semua versi, file, dan riwayat review-nya. Baris dihapus dulu: server menolak
+ * penghapusan file selama setorannya masih ada.
+ * @returns {Promise<{ leftover: number }>} jumlah file yang gagal dihapus (setorannya sendiri sudah hilang)
+ */
+export async function deleteSubmission(submission) {
+  const { client } = await connect();
+  const versions = Array.from({ length: submission.version_no }, (_, i) => submissionPrefix(submission.designer_id, submission.id, i + 1));
+  const paths = (await Promise.all(versions.map((v) => filesUnder(client, v)))).flat().map((f) => f.path);
+  const rows = unwrap(await client.from('designer_submissions').delete().eq('id', submission.id).eq('version_no', submission.version_no).eq('status', submission.status).select('id'));
+  if (!rows.length) throw fail('CONFLICT');
+  let removed = 0;
+  for (let i = 0; i < paths.length; i += 500) {
+    const { data } = await client.storage.from(supabaseConfig.bucket).remove(paths.slice(i, i + 500));
+    removed += data?.length ?? 0;
+  }
+  return { leftover: paths.length - removed };
 }
 
 export async function downloadSubmissionFile(path) {

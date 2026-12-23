@@ -1,7 +1,12 @@
-import { Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Download, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../i18n/index.jsx';
+import { useAsync } from '../../hooks/useAsync.js';
+import { useSession } from '../../hooks/useAuth.js';
+import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
-import { Button, cx, Empty } from '../ui.jsx';
+import { useToast } from '../Toaster.jsx';
+import { Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
 
 export const fieldCls =
   'w-full min-w-0 rounded-lg border border-line-strong bg-field px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
@@ -155,22 +160,84 @@ export function DetectionReport({ report, targetTier }) {
   );
 }
 
-export function ReviewHistory({ reviews }) {
-  const { t, fmtDateTime } = useI18n();
+/** File versi terakhir, bisa diunduh satu per satu. */
+export function FilesCard({ submission }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const errorText = useSubmissionError();
+  const files = useAsync(() => listSubmissionFiles(submission));
+  return (
+    <Card title={t('submissions.files_title')}>
+      <AsyncBody state={files} empty={<p className="text-[13px] text-ink-3">{t('submissions.files_empty')}</p>}>
+        <ul className="max-h-72 divide-y divide-line-soft overflow-y-auto">
+          {(files.data ?? []).map((f) => (
+            <li key={f.path} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
+              <span className="min-w-0 truncate text-ink">{f.name}</span>
+              <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-ink-4">
+                {fmtBytes(f.size)}
+                <Button size="sm" variant="ghost" aria-label={t('submissions.download', { name: f.name })} onClick={() => downloadSubmissionFile(f.path).catch((e) => toast(errorText(e), 'error'))}>
+                  <Download className="size-3.5" aria-hidden="true" />
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </AsyncBody>
+    </Card>
+  );
+}
+
+/** `onChanged` diisi di panel review: penulis catatan bisa mengoreksinya. Keputusannya sendiri tidak berubah. */
+export function ReviewHistory({ reviews, onChanged }) {
+  const { t } = useI18n();
   if (!reviews.length) return <p className="text-[13px] text-ink-3">{t('submissions.no_reviews')}</p>;
   return (
     <ul className="space-y-2">
-      {reviews.map((r) => (
-        <li key={r.id} className="rounded-lg bg-field px-3 py-2 text-[13px] ring-1 ring-line">
-          <p className="flex flex-wrap items-center gap-2 text-ink">
-            <span className="font-medium">{t(`submissions.decision_${r.decision}`)}</span>
-            {r.override_tier && <TierBadge tier={r.override_tier} />}
-            <span className="text-[11px] text-ink-4">{fmtDateTime(r.created_at)}</span>
-          </p>
-          {r.notes && <p className="mt-1 break-words whitespace-pre-line text-ink-2">{r.notes}</p>}
-        </li>
-      ))}
+      {reviews.map((r) => <ReviewItem key={r.id} review={r} onChanged={onChanged} />)}
     </ul>
+  );
+}
+
+function ReviewItem({ review: r, onChanged }) {
+  const { t, fmtDateTime } = useI18n();
+  const toast = useToast();
+  const errorText = useSubmissionError();
+  const session = useSession();
+  const [draft, setDraft] = useState(null); // null = tidak sedang diedit
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await updateReviewNotes(r, draft);
+      setDraft(null);
+      onChanged();
+    } catch (e) {
+      toast(errorText(e), 'error');
+    }
+    setBusy(false);
+  };
+  return (
+    <li className="rounded-lg bg-field px-3 py-2 text-[13px] ring-1 ring-line">
+      <div className="flex flex-wrap items-center gap-2 text-ink">
+        <span className="font-medium">{t(r.decision === 'override_tier' && !r.override_tier ? 'submissions.override_clear' : `submissions.decision_${r.decision}`)}</span>
+        {r.override_tier && <TierBadge tier={r.override_tier} />}
+        <span className="text-[11px] text-ink-4">{fmtDateTime(r.created_at)}</span>
+        {onChanged && draft === null && r.reviewer_id === session?.userId && (
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setDraft(r.notes ?? '')}>{t('submissions.edit_notes')}</Button>
+        )}
+      </div>
+      {draft === null ? (
+        r.notes && <p className="mt-1 break-words whitespace-pre-line text-ink-2">{r.notes}</p>
+      ) : (
+        <div className="mt-2 space-y-2">
+          <textarea className={`${fieldCls} min-h-20`} aria-label={t('submissions.edit_notes')} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} disabled={busy} />
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>{t('common.cancel')}</Button>
+            <Button size="sm" variant="accent" disabled={busy || (r.decision === 'request_revision' && !draft.trim())} onClick={save}>{t('common.save')}</Button>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }
 

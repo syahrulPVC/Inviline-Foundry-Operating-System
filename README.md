@@ -83,7 +83,7 @@ Akun `font_designer` hanya membuka empat modul: **Guidelines
 Board**, **Pembaca Glyph**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
 mendapat **Review Setoran**.
 
-- **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali. Tanpa GRANT ini semua request ke tabel setoran ditolak.
+- **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali, dan lagi setiap file itu berubah. Tanpa GRANT ini semua request ke tabel setoran ditolak.
 - **File:** satu `.ai` (kompatibel PDF) atau SVG, berisi satu glyph per artboard **atau** satu lembar berisi semua glyph;
   PNG hanya satu glyph per file. SVG/PNG wajib bila `.ai` gagal dibaca. File font (`.otf`/`.ttf`/`.woff*`) ditolak —
   font final & revisinya tetap lewat Inspector.
@@ -101,6 +101,10 @@ mendapat **Review Setoran**.
 - **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk
   `pending_approval`). `latin1_supplement` / `latin_extended` / `calt_or_ss` kurang → tier ditahan +
   `TIER_UPGRADE_BLOCKED_MISSING_SET`. Set wajib lain hanya dilaporkan. Isi set: `src/services/sketchDefs.js`.
+- **Opsi setoran:** edit nama / kategori / target tier, deteksi ulang, dan hapus permanen (baris, file semua versi, riwayat
+  review). Designer: miliknya selama `draft` / `pending_approval` / `needs_revision`; Lead/Admin: semua kecuali `promoted`.
+  Deteksi ulang tidak tersedia untuk setoran dengan banyak file artboard, karena nama file disederhanakan saat diunggah.
+  Lead/Admin juga bisa mengembalikan keputusan ke antrean, mengoreksi catatan review miliknya, dan mengubah isi Guidelines.
 - **Path:** `submissions/{designer_id}/{submission_id}/v{version_no}/`. Modul ini tidak menulis `fonts/` maupun `quarantine-hold/`.
 - **Batasan v1:** deteksi berjalan di browser designer, jadi hasilnya bahan review, bukan bukti. `override_tier` disimpan
   terpisah dari hasil mesin; `approve` tidak otomatis membuat font di Katalog.

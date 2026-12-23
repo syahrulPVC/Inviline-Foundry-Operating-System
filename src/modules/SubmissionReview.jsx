@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ClipboardPenLine, Download, RefreshCw } from 'lucide-react';
+import { ClipboardPenLine, RefreshCw } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { useAsync } from '../hooks/useAsync.js';
-import { downloadSubmissionFile, listSubmissionFiles, listSubmissions, reviewSubmission } from '../services/submissionService.js';
+import { listSubmissions, reviewSubmission } from '../services/submissionService.js';
 import { TIERS } from '../services/sketchDefs.js';
-import { AsyncBody, DetectionReport, fieldCls, ReviewHistory, StatusBadge, SubmissionRow, useSubmissionError } from '../components/submissions/shared.jsx';
+import { AsyncBody, DetectionReport, fieldCls, FilesCard, ReviewHistory, StatusBadge, SubmissionRow, useSubmissionError } from '../components/submissions/shared.jsx';
+import { SubmissionOptions } from '../components/submissions/SubmissionOptions.jsx';
 import { useToast } from '../components/Toaster.jsx';
-import { Button, Card, Empty, fmtBytes, PageHeader } from '../components/ui.jsx';
+import { Button, Card, Empty, PageHeader } from '../components/ui.jsx';
 
 const FILTERS = ['pending_approval', 'needs_revision', 'hold_internal', 'approved', 'all'];
 const REVIEWABLE = ['pending_approval', 'needs_revision', 'hold_internal', 'approved'];
@@ -58,20 +59,19 @@ function ReviewPanel({ submission: s, onChanged }) {
   const { t } = useI18n();
   const toast = useToast();
   const errorText = useSubmissionError();
-  const files = useAsync(() => listSubmissionFiles(s));
   const [notes, setNotes] = useState('');
   const [tier, setTier] = useState(s.detector_report.override?.tier ?? s.detected_tier ?? 'lite');
   const [busy, setBusy] = useState(false);
   const canAct = REVIEWABLE.includes(s.status);
 
-  const decide = async (decision) => {
+  const decide = async (decision, overrideTier = tier) => {
     if (decision === 'request_revision' && !notes.trim()) {
       toast(t('submissions.notes_required'), 'error');
       return;
     }
     setBusy(true);
     try {
-      await reviewSubmission(s, { decision, notes, overrideTier: tier });
+      await reviewSubmission(s, { decision, notes, overrideTier });
       toast(t('submissions.reviewed', { decision: t(`submissions.decision_${decision}`) }), 'success');
       setNotes('');
     } catch (e) {
@@ -83,7 +83,7 @@ function ReviewPanel({ submission: s, onChanged }) {
 
   return (
     <div className="min-w-0 space-y-6">
-      <Card title={`${s.font_name} · v${s.version_no}`} actions={<StatusBadge status={s.status} />}>
+      <Card title={`${s.font_name} · v${s.version_no}`} actions={<span className="flex items-center gap-2"><StatusBadge status={s.status} /><SubmissionOptions submission={s} onChanged={onChanged} /></span>}>
         <DetectionReport report={s.detector_report} targetTier={s.target_tier} />
       </Card>
       <Card title={t('submissions.decision_title')}>
@@ -97,6 +97,7 @@ function ReviewPanel({ submission: s, onChanged }) {
               <Button variant="accent" disabled={busy || s.status === 'approved'} onClick={() => decide('approve')}>{t('submissions.decision_approve')}</Button>
               <Button disabled={busy || s.status === 'needs_revision'} onClick={() => decide('request_revision')}>{t('submissions.decision_request_revision')}</Button>
               <Button disabled={busy || s.status === 'hold_internal'} onClick={() => decide('hold')}>{t('submissions.decision_hold')}</Button>
+              {s.status !== 'pending_approval' && <Button variant="ghost" disabled={busy} onClick={() => decide('reopen')}>{t('submissions.decision_reopen')}</Button>}
             </div>
             <div className="flex flex-wrap items-end gap-2 border-t border-line-soft pt-4">
               <label className="block w-44 text-xs font-medium text-ink-2">
@@ -106,6 +107,7 @@ function ReviewPanel({ submission: s, onChanged }) {
                 </select>
               </label>
               <Button disabled={busy} onClick={() => decide('override_tier')}>{t('submissions.decision_override_tier')}</Button>
+              {s.detector_report.override && <Button variant="ghost" disabled={busy} onClick={() => decide('override_tier', null)}>{t('submissions.override_clear')}</Button>}
             </div>
             <p className="text-[12.5px] text-ink-3">{t('submissions.approved_next')}</p>
           </div>
@@ -113,25 +115,9 @@ function ReviewPanel({ submission: s, onChanged }) {
           <p className="text-[13px] text-ink-3">{t('submissions.not_reviewable')}</p>
         )}
       </Card>
-      <Card title={t('submissions.files_title')}>
-        <AsyncBody state={files} empty={<p className="text-[13px] text-ink-3">{t('submissions.files_empty')}</p>}>
-          <ul className="max-h-72 divide-y divide-line-soft overflow-y-auto">
-            {(files.data ?? []).map((f) => (
-              <li key={f.path} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
-                <span className="min-w-0 truncate text-ink">{f.name}</span>
-                <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-ink-4">
-                  {fmtBytes(f.size)}
-                  <Button size="sm" variant="ghost" aria-label={t('submissions.download', { name: f.name })} onClick={() => downloadSubmissionFile(f.path).catch((e) => toast(errorText(e), 'error'))}>
-                    <Download className="size-3.5" aria-hidden="true" />
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </AsyncBody>
-      </Card>
+      <FilesCard submission={s} />
       <Card title={t('submissions.reviews_title')}>
-        <ReviewHistory reviews={s.submission_reviews} />
+        <ReviewHistory reviews={s.submission_reviews} onChanged={onChanged} />
       </Card>
     </div>
   );
