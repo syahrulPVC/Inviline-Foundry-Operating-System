@@ -13,6 +13,11 @@ import { BADGE, Button, Card, cx, Empty, PageHeader } from '../components/ui.jsx
 const FILTERS = ['pending_approval', 'needs_revision', 'hold_internal', 'approved', 'all'];
 const REVIEWABLE = ['pending_approval', 'needs_revision', 'hold_internal', 'approved'];
 
+const matches = (s, filter, query) => {
+  const q = query.trim().toLowerCase();
+  return (filter === 'all' || s.status === filter) && (!q || [s.font_name, s.submission_code, s.category, ...(s.flags?.length ? s.flags : ['PASS'])].some((v) => String(v ?? '').toLowerCase().includes(q)));
+};
+
 /**
  * Review setoran: Antrean → Triage → Keputusan.
  *
@@ -29,15 +34,17 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
   // Tautan lama `#/review/<id>` membuka setoran itu di Triage.
   const view = REVIEW_VIEWS.includes(routeView) ? routeView : selectedId ? 'triage' : 'queue';
   const all = state.data ?? [];
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (state.data ?? []).filter(
-      (s) => (filter === 'all' || s.status === filter) && (!q || [s.font_name, s.submission_code, s.category, ...(s.flags?.length ? s.flags : ['PASS'])].some((v) => String(v ?? '').toLowerCase().includes(q))),
-    );
-  }, [state.data, filter, query]);
+  const rows = useMemo(() => (state.data ?? []).filter((s) => matches(s, filter, query)), [state.data, filter, query]);
   const current = all.find((s) => s.id === selectedId) ?? rows[0];
   const open = (id, next) => navigate('review', id, next);
 
+  // Panel ikut filter & pencarian baru, supaya Opsi & keputusan tidak mengenai setoran yang sudah tidak ada di daftar.
+  const narrow = (nextFilter, nextQuery) => {
+    setFilter(nextFilter);
+    setQuery(nextQuery);
+    const selected = all.find((s) => s.id === selectedId);
+    if (selected && !matches(selected, nextFilter, nextQuery)) open(null, view);
+  };
   return (
     <div>
       <PageHeader
@@ -71,7 +78,7 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
                 </button>
               ))}
             </nav>
-            <select className={cx(fieldCls, 'cursor-pointer sm:w-56!')} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t('submissions.filter')}>
+            <select className={cx(fieldCls, 'cursor-pointer sm:w-56!')} value={filter} onChange={(e) => narrow(e.target.value, query)} aria-label={t('submissions.filter')}>
               {FILTERS.map((f) => (
                 <option key={f} value={f}>
                   {f === 'all' ? t('common.all') : t(`submissions.status_${f}`)} ({f === 'all' ? all.length : all.filter((s) => s.status === f).length})
@@ -80,7 +87,7 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
             </select>
             <label className="relative block w-full sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
-              <input type="search" className={cx(fieldCls, 'pl-9!')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('submissions.search')} aria-label={t('submissions.search')} />
+              <input type="search" className={cx(fieldCls, 'pl-9!')} value={query} onChange={(e) => narrow(filter, e.target.value)} placeholder={t('submissions.search')} aria-label={t('submissions.search')} />
             </label>
           </div>
           {view === 'queue' ? (
