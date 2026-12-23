@@ -23,6 +23,7 @@ npm run check:copy     # uji endpoint generator copy AI (konteks, fallback, otor
 npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
 npm run check:xray     # uji X-Ray usWinAscent/usWinDescent yang tidak wajar
+npm run check:sketch   # uji Sketch Detector (nama glyph, set, tier/flag, artboard kosong)
 npm run check          # semua pemeriksaan di atas + build
 ```
 
@@ -73,6 +74,26 @@ yang cocok, bukan dipilih bebas:
   saat reload, dan hanya sah bila email-nya masih milik akun peran tersebut. 5 kali gagal → dikunci 30 detik.
 - Ini gerbang sisi klien untuk Fase 1: variabel `VITE_*` ikut ter-bundle ke JavaScript, jadi
   bukan pengganti autentikasi server saat data pindah ke backend tim.
+
+## Setoran font designer & Sketch Detector v1
+
+Akun `font_designer` masuk lewat tab **Font Designer** (Supabase Auth, email + password). Peran dibaca dari
+`public.user_roles` (tidak ada baris / gagal dibaca → `font_designer`) dan hanya membuka tiga modul: **Guidelines
+Board**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
+mendapat **Review Setoran**. Untuk akun env Admin/Tim, `user_roles` hanya bisa menurunkan hak; bila tabel tidak
+bisa dibaca, hak lama tetap berlaku tanpa panel review.
+
+- **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali. Tanpa GRANT ini semua request ke tabel setoran ditolak.
+- **File:** satu artboard = satu glyph. Satu `.ai` (kompatibel PDF) atau SVG/PNG per artboard; SVG/PNG wajib bila `.ai`
+  gagal dibaca. File font (`.otf`/`.ttf`/`.woff*`) ditolak — font final & revisinya tetap lewat Inspector.
+- **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per
+  baris sesuai urutan artboard. Nama tidak dikenali → set dianggap kurang.
+- **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk
+  `pending_approval`). `latin1_supplement` / `latin_extended` / `calt_or_ss` kurang → tier ditahan +
+  `TIER_UPGRADE_BLOCKED_MISSING_SET`. Set wajib lain hanya dilaporkan. Isi set: `src/services/sketchDefs.js`.
+- **Path:** `submissions/{designer_id}/{submission_id}/v{version_no}/`. Modul ini tidak menulis `fonts/` maupun `quarantine-hold/`.
+- **Batasan v1:** deteksi berjalan di browser designer, jadi hasilnya bahan review, bukan bukti. `override_tier` disimpan
+  terpisah dari hasil mesin; `approve` tidak otomatis membuat font di Katalog.
 
 ## Real-Time Database (Supabase PostgreSQL + Realtime) & fallback lokal
 

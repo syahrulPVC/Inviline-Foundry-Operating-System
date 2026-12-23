@@ -23,6 +23,11 @@ import {
   Radar,
   Rocket,
   FileSpreadsheet,
+  PenTool,
+  BookOpenCheck,
+  FileUp,
+  ScanLine,
+  ClipboardPenLine,
 } from 'lucide-react';
 
 /**
@@ -80,6 +85,18 @@ export const NAV_BOARDS = [
       { id: 'coverage', icon: Languages, to: () => ['coverage'], active: (r) => r.mod === 'coverage', keywords: ['nav.coverage', 'glyphcov.keywords'] },
       { id: 'bundle', icon: PackageCheck, to: () => ['bundle'], active: (r) => r.mod === 'bundle', keywords: ['nav.bundle', 'bundle.keywords'] },
       { id: 'cannibal', icon: GitCompareArrows, to: () => ['cannibal'], active: (r) => r.mod === 'cannibal', keywords: ['nav.cannibal', 'cannibal.keywords'] },
+    ],
+  },
+  {
+    // Setoran sketch font designer. `scoped` = disembunyikan (bukan digembok) bila sesi tidak berhak.
+    id: 'designer',
+    icon: PenTool,
+    accent: 'sky',
+    items: [
+      { id: 'guidelines', icon: BookOpenCheck, to: () => ['guidelines'], active: (r) => r.mod === 'guidelines', keywords: ['nav.guidelines'] },
+      { id: 'submissions', icon: FileUp, scoped: true, to: () => ['submissions'], active: (r) => r.mod === 'submissions', keywords: ['nav.submissions'] },
+      { id: 'detections', icon: ScanLine, scoped: true, to: () => ['detections'], active: (r) => r.mod === 'detections', keywords: ['nav.detections'] },
+      { id: 'review', icon: ClipboardPenLine, scoped: true, to: () => ['review'], active: (r) => r.mod === 'review', keywords: ['nav.review'] },
     ],
   },
   {

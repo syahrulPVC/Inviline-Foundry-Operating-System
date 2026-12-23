@@ -7,8 +7,9 @@ import { PRESET_CATEGORIES, categoryKey } from '../src/data/categories.js';
 import { COVERAGE_BLOCKS, BLOCK_STATUS, LANGUAGES, REGIONS, LANGUAGE_STATUS, LANGUAGE_EFFECTIVE, READINESS, PRIORITY_LEVELS } from '../src/services/coverageDefs.js';
 import { RISK_LEVELS, OVERLAP_REASONS, SUGGESTIONS, LIFECYCLES, REVIEW_STATUS, TREND_KINDS, MOMENTUM, TREND_PRIORITY, TREND_COVERAGE, TREND_ERRORS } from '../src/services/insightDefs.js';
 import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_TARGETS, SORTS, JUMP_IDS, WORKSPACE_SECTIONS, WORKSPACE_ERRORS } from '../src/services/foundryDefs.js';
-import { ROLES, AUTH_ERRORS } from '../src/services/authService.js';
+import { LOGIN_TABS, AUTH_ERRORS } from '../src/services/authService.js';
 import { ADMIN_ACTIONS } from '../src/services/accessPolicy.js';
+import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
 import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
 import { REALTIME_STATES, REALTIME_ERRORS, ROLE_SOURCES, MIGRATION_STATES } from '../src/lib/realtimeDefs.js';
@@ -34,11 +35,11 @@ for (const f of files) {
 const dyn = {
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
-  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger', 'cannibal', 'trends', 'readiness'],
+  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger', 'cannibal', 'trends', 'readiness', 'guidelines', 'submissions', 'detections', 'review'],
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
-  sidebar: ['general', 'production', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
-    .concat(['production', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+  sidebar: ['general', 'production', 'designer', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
+    .concat(['production', 'designer', 'marketing', 'system'].map((b) => `board_${b}_team`))
+    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts', 'guidelines', 'submissions', 'detections', 'review'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),
@@ -111,7 +112,7 @@ const dyn = {
     .concat(['fb_sample_poster', 'fb_sample_paper', 'fb_sample_small', 'tab_index', 'tab_index_hint', 'tab_font', 'tab_font_hint', 'tab_image', 'tab_image_hint']),
   // Gerbang login admin (src/services/authService.js, src/components/auth/AdminLoginGate.jsx)
   // Peran sesi admin/team: tab login, label form per akun, badge sidebar.
-  auth: ROLES.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`, `account_${r}`, `badge_${r}`, `badge_role_${r}`, `badge_short_${r}`, `form_lead_${r}`, `id_label_${r}`, `id_placeholder_${r}`, `password_label_${r}`, `submit_${r}`])
+  auth: LOGIN_TABS.flatMap((r) => [`role_${r}`, `role_${r}_hint`, `role_short_${r}`, `account_${r}`, `badge_${r}`, `badge_role_${r}`, `badge_short_${r}`, `form_lead_${r}`, `id_label_${r}`, `id_placeholder_${r}`, `password_label_${r}`, `submit_${r}`])
     .concat(['access', 'login', 'account'].flatMap((h) => [`help_topic_${h}`, `help_topic_${h}_hint`]))
     .concat(['env_source_MIXED'])
     .concat(AUTH_ERRORS.map((c) => `err_${c}`))
@@ -144,6 +145,13 @@ const dyn = {
     .concat(CSV_SKIP_REASONS.map((r) => `skip_${r}`))
     .concat(CSV_COLUMN_TYPES.map((x) => `type_${x}`))
     .concat(['total', 'valid', 'create', 'update', 'skip', 'error'].map((s) => `stat_${s}`)),
+  // Setoran font designer (src/services/sketchDefs.js)
+  guidelines: TIERS.map((x) => `tier_${x}`),
+  submissions: SUBMISSION_FLAGS.flatMap((f) => [`flag_${f}`, `flag_detail_${f}`])
+    .concat(SUBMISSION_STATUS.map((s) => `status_${s}`))
+    .concat(REVIEW_DECISIONS.map((d) => `decision_${d}`))
+    .concat(SET_STATUS.map((s) => `set_${s}`))
+    .concat(SUBMISSION_ERRORS.map((c) => `err_${c}`)),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };

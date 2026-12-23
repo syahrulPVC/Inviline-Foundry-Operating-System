@@ -15,6 +15,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  PenTool,
   MessageSquare,
   Rocket,
   ShieldCheck,
@@ -26,7 +27,7 @@ import {
 } from 'lucide-react';
 import { LANGS, useI18n } from '../../i18n/index.jsx';
 import { useSession } from '../../hooks/useAuth.js';
-import { AuthError, ROLES, getAdminContact, getAuthEnvironment, login } from '../../services/authService.js';
+import { AuthError, LOGIN_TABS, getAdminContact, getAuthEnvironment, login, loginSupabase } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
 import { APP_VERSION } from '../sidebar/Sidebar.jsx';
 
@@ -39,7 +40,7 @@ const FLOW = [
   { id: 'distribution', icon: Store },
   { id: 'readiness', icon: Rocket },
 ];
-const ROLE_ICON = { admin: ShieldCheck, team: Users };
+const ROLE_ICON = { admin: ShieldCheck, team: Users, font_designer: PenTool };
 
 /** Hash rute internal yang layak dipulihkan setelah login (bukan #/login / kosong). */
 function internalHash(hash) {
@@ -76,6 +77,7 @@ export default function AdminLoginGate({ children }) {
     return () => window.removeEventListener('hashchange', lock);
   }, [session]);
 
+  if (session?.source === 'SUPABASE' && !session.verified) return <VerifyingRole />;
   if (session) return children;
   return (
     <LoginScreen
@@ -85,6 +87,16 @@ export default function AdminLoginGate({ children }) {
         returnTo.current = null;
       }}
     />
+  );
+}
+
+/** Menunggu peran dari `public.user_roles` sebelum modul apa pun dirender. */
+function VerifyingRole() {
+  const { t } = useI18n();
+  return (
+    <div role="status" className="flex h-full items-center justify-center gap-2 text-sm text-ink-3">
+      <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t('auth.verifying_role')}
+    </div>
   );
 }
 
@@ -215,7 +227,7 @@ function LoginForm({ env, onSuccess }) {
   const uid = useId();
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState(ROLES[0]);
+  const [role, setRole] = useState(LOGIN_TABS[0]);
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState(null); // { code, params }
   const [busy, setBusy] = useState(false);
@@ -242,12 +254,13 @@ function LoginForm({ env, onSuccess }) {
     if (busy) return;
     setBusy(true);
     // Jeda singkat agar status "memeriksa" terbaca dan percobaan beruntun melambat.
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       try {
-        login({ id, password, role });
+        if (role === 'font_designer') await loginSupabase({ id, password });
+        else login({ id, password, role });
         onSuccess();
       } catch (err) {
-        const next = err instanceof AuthError ? { code: err.code, params: err.params } : { code: 'INVALID_CREDENTIALS', params: {} };
+        const next = err instanceof AuthError ? { code: err.code, params: err.params } : { code: 'NETWORK', params: {} };
         setError(next);
         setBusy(false);
         if (next.code === 'ID_REQUIRED') idRef.current?.focus();
@@ -262,7 +275,7 @@ function LoginForm({ env, onSuccess }) {
   const errText = !error
     ? null
     : error.code === 'INVALID_CREDENTIALS'
-      ? `${t('auth.err_INVALID_CREDENTIALS', { account: t(`auth.account_${role}`) })} ${t('auth.attempts_left', { count: error.params?.left ?? 0 })}`
+      ? [t('auth.err_INVALID_CREDENTIALS', { account: t(`auth.account_${role}`) }), error.params?.left != null && t('auth.attempts_left', { count: error.params.left })].filter(Boolean).join(' ')
       : error.code === 'WRONG_ACCOUNT'
         ? t('auth.err_WRONG_ACCOUNT', { account: t(`auth.account_${error.params.other}`) })
         : error.code === 'ACCOUNT_DISABLED'
@@ -309,7 +322,7 @@ function LoginForm({ env, onSuccess }) {
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-ink-2">{t('auth.account_label')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {ROLES.map((r) => {
+            {LOGIN_TABS.map((r) => {
               const Icon = ROLE_ICON[r];
               const active = role === r;
               return (
@@ -318,6 +331,7 @@ function LoginForm({ env, onSuccess }) {
                   className={cx(
                     'relative flex min-w-0 cursor-pointer gap-2.5 rounded-lg p-2.5 ring-1 transition-[background-color,box-shadow] duration-180 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-lime-400',
                     active ? 'bg-steel-2 ring-line-bright shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'bg-field ring-line hover:bg-panel-2',
+                    r === 'font_designer' && 'sm:col-span-2',
                   )}
                 >
                   <input type="radio" name="role" value={r} checked={active} onChange={() => pickRole(r)} className="sr-only" />
