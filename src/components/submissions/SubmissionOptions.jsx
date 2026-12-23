@@ -6,6 +6,7 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { deleteSubmission, editSubmission, listGuidelines } from '../../services/submissionService.js';
 import { canEditSubmission, DESIGNER_EDITABLE, labelOf, TIERS } from '../../services/sketchDefs.js';
 import Dialog from '../Dialog.jsx';
+import FieldSelect from '../FieldSelect.jsx';
 import { useToast } from '../Toaster.jsx';
 import { Button, cx } from '../ui.jsx';
 import { AsyncBody, fieldCls, useSubmissionError } from './shared.jsx';
@@ -123,7 +124,6 @@ function EditDialog({ submission: s, onClose, onSaved }) {
   const [form, setForm] = useState({ font_name: s.font_name, category: s.category, target_tier: s.target_tier });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const rejudge = form.category !== s.category || form.target_tier !== s.target_tier;
   const save = async (e) => {
     e.preventDefault();
@@ -145,20 +145,22 @@ function EditDialog({ submission: s, onClose, onSaved }) {
         <form onSubmit={save} className="space-y-4">
           <label className="block text-xs font-medium text-ink-2">
             {t('submissions.font_name')}
-            <input className={`${fieldCls} mt-1.5`} value={form.font_name} onChange={set('font_name')} maxLength={120} required disabled={busy} />
+            <input className={`${fieldCls} mt-1.5`} value={form.font_name} onChange={(e) => setForm((f) => ({ ...f, font_name: e.target.value }))} maxLength={120} required disabled={busy} />
           </label>
-          <label className="block text-xs font-medium text-ink-2">
-            {t('guidelines.category')}
-            <select className={`${fieldCls} mt-1.5 cursor-pointer`} value={form.category} onChange={set('category')} disabled={busy}>
-              {[...new Set((rules.data ?? []).map((r) => r.category))].map((c) => <option key={c} value={c}>{labelOf(c)}</option>)}
-            </select>
-          </label>
-          <label className="block text-xs font-medium text-ink-2">
-            {t('submissions.target_tier')}
-            <select className={`${fieldCls} mt-1.5 cursor-pointer`} value={form.target_tier} onChange={set('target_tier')} disabled={busy}>
-              {TIERS.map((x) => <option key={x} value={x}>{t(`guidelines.tier_${x}`)}</option>)}
-            </select>
-          </label>
+          <FieldSelect
+            label={t('guidelines.category')}
+            value={form.category}
+            disabled={busy}
+            onChange={(category) => setForm((f) => ({ ...f, category }))}
+            options={[...new Set((rules.data ?? []).map((r) => r.category))].map((c) => ({ value: c, label: labelOf(c) }))}
+          />
+          <FieldSelect
+            label={t('submissions.target_tier')}
+            value={form.target_tier}
+            disabled={busy}
+            onChange={(target_tier) => setForm((f) => ({ ...f, target_tier }))}
+            options={TIERS.map((x) => ({ value: x, label: t(`guidelines.tier_${x}`) }))}
+          />
           {rejudge && <p className="text-[12.5px] text-ink-3">{t('submissions.edit_rejudge')}</p>}
           {error && <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-rose-500/30">{errorText(error)}</p>}
           <div className="flex justify-end gap-2">
