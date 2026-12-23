@@ -162,9 +162,9 @@ export default function FontCatalog({ fontId, view, navigate }) {
       {!fontId && filters}
 
       <div className="flex min-h-0 flex-1">
-        {/* --- Daftar font (hanya di samping Inspector) --- */}
+        {/* --- Daftar font (hanya di samping Inspector; di bawah md disembunyikan agar Inspector muat) --- */}
         {fontId && (
-          <div className="w-80 shrink-0 border-r border-line bg-panel">
+          <div className="hidden w-80 shrink-0 border-r border-line bg-panel md:block">
             {filters}
             <ul className="divide-y divide-line-soft">
               {filtered.map((f) => {
