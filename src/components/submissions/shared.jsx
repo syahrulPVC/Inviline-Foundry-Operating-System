@@ -112,6 +112,7 @@ export function DetectionReport({ report, targetTier }) {
               <p className="text-ink-2">{t('submissions.sheet_read')}</p>
               {report.sections.filter((s) => s.read).map((s, i) => (
                 <p key={i} className="font-mono text-[13px] leading-6 break-words text-ink">
+                  <span className="block font-sans text-[11px] leading-5 text-ink-3">{s.label}</span>
                   {s.read.map((c, j) => <span key={j} className={cx('mr-2 inline-block', !c && 'text-amber-300')} title={c ? undefined : t('submissions.sheet_unread')}>{c || '□'}</span>)}
                 </p>
               ))}

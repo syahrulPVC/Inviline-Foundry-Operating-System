@@ -93,7 +93,9 @@ mendapat **Review Setoran**.
   Bagian `PUNCTUATION` dan `INTERNATIONAL` / `MULTILINGUAL` dibaca dari bentuk (`src/services/glyphReader.js`): tanda baca
   dibandingkan dengan font bawaan aplikasi, huruf beraksen dipecah menjadi huruf dasar lembar itu + aksen. Ini perkiraan —
   yang tidak cukup mirip dibiarkan tanpa nama, dan `.txt` (kiri ke kanan, lalu ke bawah) selalu menimpa hasilnya.
-  Ligatur & alternates tidak dibaca. Label harus berupa teks, bukan outline.
+  Bagian `LIGATURE` dan `ALTERNATES` / `STYLISTIC SET n` / `SWASH` / `CONTEXTUAL` dibandingkan dengan huruf lembar itu
+  sendiri, jadi A–Z a–z harus lengkap. Hasilnya `f_i` dan `a.alt` / `a.ss01` / `a.swsh` / `a.calt`. Hanya `.ss01`–`.ss99`
+  dan `.calt` yang memenuhi set `calt_or_ss`. Label harus berupa teks, bukan outline.
 - **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per
   baris sesuai urutan artboard / urutan baca lembar. Nama tidak dikenali → set dianggap kurang.
 - **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk
