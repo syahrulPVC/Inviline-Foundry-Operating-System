@@ -118,6 +118,7 @@ export function DetectionReport({ report, targetTier }) {
               ))}
             </>
           )}
+          {report.cut > 0 && <p className="text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
           {report.unnamed > 0 && <p className="text-amber-200">{t('submissions.sheet_unnamed', { count: report.unnamed })}</p>}
         </div>
       )}

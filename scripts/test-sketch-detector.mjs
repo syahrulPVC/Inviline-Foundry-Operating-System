@@ -100,6 +100,8 @@ const blob = ['#.#.#.#', '.#.#.#.', '#.#.#.#', '.#.#.#.', '#.#.#.#'];
 assert.deepEqual(readAlternates([[draw(wideH), draw(SHAPES.L, 200), draw(wideH, 400), draw(blob, 600)]], 40, own, '.alt').map((x) => x.name), ['H.alt', 'L.alt', 'H.alt2', '']);
 assert.deepEqual(readLigatures([[draw(SHAPES.T.map((r, y) => r + SHAPES.H[y])), draw(SHAPES.T.map((r, y) => r + wideH[y]), 200), draw(blob, 400)]], 40, own).map((x) => x.name), ['T_H', 'T_H', '']);
 assert.deepEqual(readAlternates([[draw(wideH)]], 40, new Map(), '.alt'), [{ name: '' }], 'tanpa A–Z lembar → tidak ditebak');
+const edge = readSheet([...line(25, 100).map((b) => ({ ...b, x0: b.x0 + 5, x1: b.x1 + 5 })), box(2050, 100, 50, 100)], { width: 2100, height: 300, labels: [{ text: 'UPPERCASE', y: 90 }] });
+assert.equal(edge.cut, 1, 'glyph di tepi lembar ditandai terpotong');
 const suffixes = [];
 const capture = { alt: (rows, h, o, sfx) => { suffixes.push(sfx); return rows.flat().map(() => ({ name: '' })); } };
 for (const text of ['ALTERNATE UPPERCASE', 'STYLISTIC SET 2', 'ss03', 'SWASHES', 'CONTEXTUAL ALTERNATES']) readSheet(line(26, 100), { width: 2100, height: 300, labels: [{ text, y: 90 }], reader: capture });

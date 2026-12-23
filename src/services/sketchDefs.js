@@ -339,7 +339,7 @@ function sameGlyph(a, b, h, near) {
 export function readSheet(shapes, { width, height, labels = [], reader = null }) {
   // Garis pemisah & bingkai lembar bukan glyph.
   let parts = shapes.filter((s) => !(s.x1 - s.x0 > 0.5 * width && (s.y1 - s.y0 < 0.02 * height || s.y1 - s.y0 > 0.5 * height)));
-  if (!parts.length) return { names: [], sections: [] };
+  if (!parts.length) return { names: [], cut: 0, sections: [] };
   const heights = parts.map((s) => s.y1 - s.y0).sort((a, b) => a - b);
   let h = heights[Math.floor(heights.length * 0.8)];
   // Garis bantu pendek: sangat tipis dan jauh lebih panjang dari `—`.
@@ -351,6 +351,7 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
     groups.set(at, [...(groups.get(at) ?? []), s]);
   }
   const found = [];
+  let cut = 0; // glyph yang menyentuh tepi kiri/kanan lembar: kemungkinan terpotong artboard
   const own = new Map(); // huruf A–Z a–z lembar ini, dasar untuk membaca aksen
   for (const at of [...groups.keys()].sort((a, b) => a - b)) {
     const rows = [];
@@ -369,6 +370,10 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
       // Jarak antar glyph longgar → celah di dalam `"` dan `…` juga lebih longgar.
       const space = line.slice(1).map((g, i) => g.x0 - line[i].x1).sort((a, b) => a - b)[Math.floor(line.length / 2)] ?? 0;
       if (0.4 * space > 0.1 * h) line = joinParts(items, h, Math.min(0.4 * space, 0.3 * h));
+      for (const g of line) {
+        g.cut = g.x1 >= width - 1 ? 1 : g.x0 <= 1 ? -1 : 0;
+        if (g.x1 >= width || g.x0 <= 0) cut += 1;
+      }
       lines.push(line);
       count += line.length;
       gaps.push(...line.slice(1).map((g, i) => ({ line, i, gap: g.x0 - line[i].x1 })));
@@ -394,7 +399,7 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
     s.names = reader[s.read](s.lines, h, own, suffixOf(s.label)).map((x) => x.name);
     s.auto = true;
   }
-  return { names: found.flatMap((s) => s.names), sections: found.map(({ label, count, auto, names }) => ({ label, count, ...(auto && { read: names }) })) };
+  return { names: found.flatMap((s) => s.names), cut, sections: found.map(({ label, count, auto, names }) => ({ label, count, ...(auto && { read: names }) })) };
 }
 /** Satukan bentuk satu baris menjadi glyph, urut dari kiri. */
 function joinParts(items, h, near) {
