@@ -7,7 +7,7 @@
  *            kerja (katalog, style, kanal, listing, rilis — tambah/update, tanpa hapus). Diblokir dari modul/aksi inti admin:
  *            Royalty Ledger, panel Backup & Data (pengaturan inti), reset data, dan
  *            export/import backup JSON, paket modul, maupun CSV Ledger.
- * - `font_designer`: hanya Guidelines, Setoran Saya, dan Hasil Deteksi; rute lain dialihkan.
+ * - `font_designer`: hanya Guidelines, Pembaca Glyph, Setoran Saya, dan Hasil Deteksi; rute lain dialihkan.
  * - Antrean review setoran butuh peran foundry Lead/Admin dari `public.user_roles` (canReview).
  *
  * Satu sumber kebenaran untuk router (App.jsx), sidebar, dan tombol aksi di modul.
@@ -25,8 +25,8 @@ export const TEAM_HOME = 'readiness';
 /** Peran di `public.user_roles` (enum `foundry_role`). */
 export const FOUNDRY_ROLES = ['font_designer', 'reviewer', 'creative_director', 'admin'];
 export const REVIEW_ROLES = ['reviewer', 'creative_director', 'admin'];
-/** Satu-satunya modul untuk font_designer. */
-export const DESIGNER_MODULES = ['guidelines', 'submissions', 'detections'];
+/** Satu-satunya modul untuk font_designer. Guidelines & Pembaca Glyph terbuka untuk semua peran. */
+export const DESIGNER_MODULES = ['guidelines', 'reader', 'submissions', 'detections'];
 const DESIGNER_ONLY = ['submissions', 'detections'];
 
 export const canReview = (foundryRole) => REVIEW_ROLES.includes(foundryRole);

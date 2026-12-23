@@ -44,10 +44,11 @@ check(!canStorage('team', 'upload', 'workspace/state.json'), 'tim tidak boleh me
 for (const a of ['delete', 'pull_replace', 'backup_write']) check(!canStorage('team', a, 'fonts/x'), `tim tidak boleh ${a}`);
 check(!canStorage(null, 'read', 'fonts'), 'tanpa sesi tidak boleh membaca storage');
 
-// font_designer: hanya tiga modul; tanpa data workspace, storage umum, CSV, maupun aksi admin.
+// font_designer: hanya empat modul; tanpa data workspace, storage umum, CSV, maupun aksi admin.
 const ALL_MODULES = [...readFileSync(`${root}src/App.jsx`, 'utf8').matchAll(/\{ id: '([a-z]+)', Component/g)].map((m) => m[1]);
 check(ALL_MODULES.length >= 18, 'daftar modul terbaca dari App.jsx');
 for (const mod of ALL_MODULES) check(canAccessRoute('font_designer', { mod }, 'font_designer') === DESIGNER_MODULES.includes(mod), `font_designer: akses rute ${mod}`);
+for (const r of ['admin', 'team', 'font_designer']) check(canAccessRoute(r, { mod: 'reader' }), `${r} boleh membuka Pembaca Glyph`);
 check(!canAccessRoute('font_designer', { mod: 'system', view: 'csv' }), 'font_designer tidak boleh membuka CSV');
 for (const a of ADMIN_ACTIONS) check(!canDo('font_designer', a), `font_designer TIDAK boleh ${a}`);
 for (const p of ['fonts/a/b', 'quarantine-hold/x', 'releases/a', 'backups']) for (const a of ['read', 'upload', 'overwrite', 'delete']) check(!canStorage('font_designer', a, p), `font_designer tidak boleh ${a} ${p}`);

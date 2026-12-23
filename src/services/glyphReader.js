@@ -1,0 +1,353 @@
+/**
+ * Pembaca glyph dari bentuk — logika murni (tanpa browser). Mengenali tanda baca dan huruf
+ * multilingual pada lembar glyph, supaya designer tidak wajib melampirkan daftar nama.
+ *
+ * - Tanda baca/simbol: dibandingkan dengan font acuan (bentuk, ukuran, posisi terhadap baseline).
+ * - Multilingual: huruf dasar dicocokkan dengan A–Z a–z milik lembar itu sendiri, lalu sisanya
+ *   (aksen) dibandingkan dengan aksen font acuan.
+ * Satu karakter dipakai paling banyak sekali per lembar. Yang tidak cukup mirip dibiarkan tanpa nama.
+ *
+ * "Glyph" di sini = { x0, y0, x1, y1, runs, parts }: `runs` potongan baris piksel, `parts` jumlah bentuk terpisah.
+ */
+const N = 20;
+/** Tinggi huruf besar pada mask pencocokan. */
+const CAP = 40;
+export const MAX_COST = 0.62;
+
+export const PUNCT_CHARS = [...'.,:;…!¡?¿·•*#/\\-–—_()[]{}‚„“”‘’«»‹›"\'@&¶§©®™°|¦†‡+−×÷=≠<>≤≥±≈~¬^∞∫∑∏√∂%‰$¢€£¥ƒ₩₹₽₺₿`´¨¯¸˛ˆˇ˘˙˚˜˝'];
+/** Bentuknya sering kembar dengan tanda umum (^ vs ˆ, - vs −) atau jarang ada di lembar → butuh kecocokan lebih kuat. */
+const handicap = (c) => ('´¨¯¸˛ˆˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.12 : 0);
+const STROKED = { Ø: 'O', ø: 'o', Ð: 'D', Đ: 'D', đ: 'd', Ħ: 'H', ħ: 'h', Ŧ: 'T', ŧ: 't', Ł: 'L', ł: 'l' };
+const JOINED = { Æ: 'AE', æ: 'ae', Œ: 'OE', œ: 'oe' };
+const WHOLE = [...'ÆæŒœßẞÞþðŊŋ'];
+const MARK_BELOW = '\u0327\u0328\u0326';
+const ACCENTED = [];
+for (let cp = 0xc0; cp <= 0x21b; cp += cp === 0x17e ? 0x218 - 0x17e : 1) {
+  const c = String.fromCodePoint(cp);
+  const d = [...c.normalize('NFD')];
+  if (d.length === 2) ACCENTED.push({ char: c, base: d[0], mark: d[1] });
+}
+/** Karakter yang harus tersedia di font acuan. */
+export const REFERENCE_CHARS = { punct: PUNCT_CHARS, accented: ACCENTED, stroked: STROKED, whole: WHOLE };
+export const MULTI_CHARS = [...ACCENTED.map((a) => a.char), ...Object.keys(STROKED), ...WHOLE, 'ı'];
+
+/** Runs → mask biner. `k` skala, (ox, oy) titik asal dalam piksel sumber. */
+function paint(runs, ox, oy, k, w, h) {
+  const acc = new Float32Array(w * h);
+  for (const r of runs) {
+    const a = (r.x0 - ox) * k;
+    const b = (r.x1 - ox) * k;
+    const t = (r.y0 - oy) * k;
+    const e = (r.y0 + 1 - oy) * k;
+    for (let y = Math.max(0, Math.floor(t)); y < Math.min(h, e); y += 1) {
+      const dy = Math.min(e, y + 1) - Math.max(t, y);
+      for (let x = Math.max(0, Math.floor(a)); x < Math.min(w, b); x += 1) acc[y * w + x] += dy * (Math.min(b, x + 1) - Math.max(a, x));
+    }
+  }
+  return acc;
+}
+
+/** Bentuk dinormalkan ke kotak N×N (tak peduli ukuran & proporsi), panjang vektor 1. */
+function shapeVector(runs, box) {
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  const v = new Float32Array(N * N);
+  for (const r of runs) {
+    const t = ((r.y0 - box.y0) * N) / h;
+    const e = ((r.y0 + 1 - box.y0) * N) / h;
+    const a = ((r.x0 - box.x0) * N) / w;
+    const b = ((r.x1 - box.x0) * N) / w;
+    for (let y = Math.floor(t); y < Math.min(N, e); y += 1) {
+      const dy = Math.min(e, y + 1) - Math.max(t, y);
+      for (let x = Math.floor(a); x < Math.min(N, b); x += 1) v[y * N + x] += dy * (Math.min(b, x + 1) - Math.max(a, x));
+    }
+  }
+  const out = new Float32Array(N * N);
+  let sum = 0;
+  for (let y = 0; y < N; y += 1)
+    for (let x = 0; x < N; x += 1) {
+      let s = 4 * v[y * N + x];
+      if (x) s += v[y * N + x - 1];
+      if (x < N - 1) s += v[y * N + x + 1];
+      if (y) s += v[(y - 1) * N + x];
+      if (y < N - 1) s += v[(y + 1) * N + x];
+      out[y * N + x] = s;
+      sum += s * s;
+    }
+  const len = Math.sqrt(sum) || 1;
+  return out.map((x) => x / len);
+}
+const dot = (a, b) => {
+  let s = 0;
+  for (let i = 0; i < a.length; i += 1) s += a[i] * b[i];
+  return s;
+};
+
+/** Ciri satu bentuk: ukuran dalam satuan tinggi huruf besar. */
+function features(g, h) {
+  return { v: shapeVector(g.runs, g), w: (g.x1 - g.x0) / h, h: (g.y1 - g.y0) / h, parts: g.parts };
+}
+const shapeCost = (a, b) => 1 - dot(a.v, b.v) + 0.12 * Math.min(1.5, Math.abs(Math.log(a.w / b.w))) + 0.12 * Math.min(1.5, Math.abs(Math.log(a.h / b.h))) + (a.parts === b.parts ? 0 : 0.12);
+
+// ---------------------------------------------------------------------------
+// Aksen
+// ---------------------------------------------------------------------------
+/** Bentuk terpisah pada mask kecil → runs per komponen dijadikan satu glyph. */
+function maskGlyph(mask, w, h) {
+  const runs = [];
+  const box = { x0: w, y0: h, x1: 0, y1: 0 };
+  const seen = new Uint8Array(w * h);
+  let parts = 0;
+  let area = 0;
+  for (let i = 0; i < mask.length; i += 1) {
+    if (!mask[i] || seen[i]) continue;
+    const stack = [i];
+    const cells = [];
+    seen[i] = 1;
+    while (stack.length) {
+      const c = stack.pop();
+      cells.push(c);
+      const x = c % w;
+      for (const n of [x ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) if (n >= 0 && n < mask.length && mask[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+    }
+    if (cells.length < 6) continue; // sisa tepi
+    parts += 1;
+    area += cells.length;
+    for (const c of cells) {
+      const x = c % w;
+      const y = (c - x) / w;
+      runs.push({ x0: x, x1: x + 1, y0: y });
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x + 1);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y + 1);
+    }
+  }
+  return parts ? { ...box, runs, parts, area } : null;
+}
+
+const PAD = 4;
+/** Toleransi baseline (piksel mask) antar glyph satu baris. */
+const SHIFT = 4;
+/** Mask glyph pada skala CAP; baris `base` = baseline. */
+function toMask(g, baseline, h) {
+  const k = CAP / h;
+  const up = Math.ceil((baseline - g.y0) * k) + PAD;
+  const w = Math.ceil((g.x1 - g.x0) * k) + 2 * PAD;
+  const rows = up + Math.ceil(Math.max(0, g.y1 - baseline) * k) + PAD;
+  const acc = paint(g.runs, g.x0 - PAD / k, baseline - up / k, k, w, rows);
+  const on = new Uint8Array(acc.length);
+  let area = 0;
+  for (let i = 0; i < acc.length; i += 1) if (acc[i] > 0.5) { on[i] = 1; area += 1; }
+  return { on, w, h: rows, up, area };
+}
+
+/** Letakkan huruf dasar `L` di dalam `g` → { miss, dx, dy } posisi terbaik. Baseline boleh meleset sedikit. */
+function fitBase(g, L) {
+  const slack = g.w - L.w;
+  let best = { miss: 1, dx: 0, dy: 0 };
+  if (slack < -4 || L.area > g.area * 1.15) return best;
+  L.points ??= Array.from(L.on.keys()).filter((i) => L.on[i]);
+  const tryAt = (dx, dy, step) => {
+    let hit = 0;
+    let n = 0;
+    for (let i = 0; i < L.points.length; i += step) {
+      const x = (L.points[i] % L.w) + dx;
+      const y = Math.floor(L.points[i] / L.w) - L.up + g.up + dy;
+      n += 1;
+      if (x >= 0 && x < g.w && y >= 0 && y < g.h && g.on[y * g.w + x]) hit += 1;
+    }
+    return 1 - hit / n;
+  };
+  for (let dy = -SHIFT; dy <= SHIFT; dy += 1)
+    for (let dx = Math.min(0, slack) - 2; dx <= Math.max(0, slack) + 2; dx += 1) {
+      const miss = tryAt(dx, dy, 7) + 0.004 * Math.abs(dy);
+      if (miss < best.miss) best = { miss, dx, dy };
+    }
+  return { ...best, miss: tryAt(best.dx, best.dy, 1) };
+}
+
+/** g − L → aksen di atas, di bawah, dan luas sisa di badan huruf (relatif luas L). */
+function residue(g, L, { dx, dy }) {
+  const above = new Uint8Array(g.on.length);
+  const below = new Uint8Array(g.on.length);
+  const top = g.up + dy - (L.up - PAD);
+  const bottom = g.up + dy + (L.h - L.up - PAD);
+  let inside = 0;
+  for (let y = 0; y < g.h; y += 1)
+    for (let x = 0; x < g.w; x += 1) {
+      if (!g.on[y * g.w + x]) continue;
+      let near = false;
+      const ly = y - g.up - dy + L.up;
+      const lx = x - dx;
+      for (let j = -1; j <= 1 && !near; j += 1) for (let i = -1; i <= 1; i += 1) if (ly + j >= 0 && ly + j < L.h && lx + i >= 0 && lx + i < L.w && L.on[(ly + j) * L.w + lx + i]) { near = true; break; }
+      if (near) continue;
+      if (y < top) above[y * g.w + x] = 1;
+      else if (y >= bottom - 1) below[y * g.w + x] = 1;
+      else inside += 1;
+    }
+  const pack = (m) => {
+    const c = maskGlyph(m, g.w, g.h);
+    return c && { ...features(c, CAP), area: c.area };
+  };
+  return { above: pack(above), below: pack(below), inside: inside / L.area };
+}
+
+// ---------------------------------------------------------------------------
+// Font acuan
+// ---------------------------------------------------------------------------
+/**
+ * @param fonts daftar { h, baseline, glyphs: Map<char, glyph> } hasil render font acuan
+ */
+export function buildReference(fonts) {
+  const punct = new Map();
+  const whole = new Map();
+  const marks = new Map();
+  const letters = [];
+  const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
+  for (const { h, baseline, glyphs } of fonts) {
+    const placed = (g) => ({ ...features(g, h), top: (baseline - g.y0) / h, bottom: (baseline - g.y1) / h });
+    for (const c of PUNCT_CHARS) if (glyphs.has(c)) push(punct, c, placed(glyphs.get(c)));
+    for (const c of [...WHOLE, ...Object.keys(STROKED)]) if (glyphs.has(c)) push(whole, c, placed(glyphs.get(c)));
+    const own = new Map();
+    const base = (c) => {
+      if (!own.has(c)) own.set(c, toMask(glyphs.get(c), baseline, h));
+      return own.get(c);
+    };
+    letters.push({ base, has: (c) => glyphs.has(c) });
+    for (const { char, base: b, mark } of ACCENTED) {
+      const from = { i: 'ı', j: 'ȷ' }[b] ?? b;
+      if (!glyphs.has(char) || !glyphs.has(from)) continue;
+      const g = toMask(glyphs.get(char), baseline, h);
+      const L = base(from);
+      const r = residue(g, L, fitBase(g, L));
+      const m = MARK_BELOW.includes(mark) ? r.below : r.above;
+      if (m && marks.size < 400) push(marks, mark, m);
+    }
+  }
+  // Satu aksen muncul di banyak huruf; beberapa contoh per aksen sudah cukup.
+  for (const [k, list] of marks) marks.set(k, list.filter((_, i) => i % Math.ceil(list.length / 12) === 0));
+  return { punct, whole, marks, letters };
+}
+
+// ---------------------------------------------------------------------------
+// Penugasan karakter (metode Hungaria): baris = glyph, kolom = karakter + "tidak dikenal"
+// ---------------------------------------------------------------------------
+export function assign(cost, limit) {
+  const n = cost.length;
+  if (!n) return [];
+  const m = cost[0].length + n;
+  const at = (i, j) => (j < cost[0].length ? Math.min(cost[i][j], 9) : limit);
+  const u = Array(n + 1).fill(0);
+  const v = Array(m + 1).fill(0);
+  const p = Array(m + 1).fill(0);
+  const way = Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i += 1) {
+    p[0] = i;
+    let j0 = 0;
+    const min = Array(m + 1).fill(Infinity);
+    const used = Array(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity;
+      let j1 = 0;
+      for (let j = 1; j <= m; j += 1) {
+        if (used[j]) continue;
+        const c = at(i0 - 1, j - 1) - u[i0] - v[j];
+        if (c < min[j]) { min[j] = c; way[j] = j0; }
+        if (min[j] < delta) { delta = min[j]; j1 = j; }
+      }
+      for (let j = 0; j <= m; j += 1) if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else min[j] -= delta;
+      j0 = j1;
+    } while (p[j0]);
+    do { p[j0] = p[way[j0]]; j0 = way[j0]; } while (j0);
+  }
+  const out = Array(n).fill(-1);
+  for (let j = 1; j <= cost[0].length; j += 1) if (p[j]) out[p[j] - 1] = j - 1;
+  return out;
+}
+
+/** Baseline baris: kandidat = tepi bawah glyph; dipilih yang total biayanya terkecil. */
+function bestBaseline(row, h, costAt, step = 0.03) {
+  const bottoms = [];
+  for (const y of row.map((g) => g.y1).sort((a, b) => a - b)) if (!bottoms.length || y - bottoms.at(-1) > step * h) bottoms.push(y);
+  let best = null;
+  for (const b of bottoms) {
+    const costs = costAt(b);
+    const total = costs.reduce((s, c) => s + Math.min(MAX_COST, Math.min(...c)), 0);
+    if (!best || total < best.total) best = { total, costs };
+  }
+  return best.costs;
+}
+
+/** Tanda baca & simbol. `rows` = baris-baris glyph; hasil sejajar dengan rows.flat(). */
+export function readPunctuation(rows, h, ref) {
+  const chars = PUNCT_CHARS.filter((c) => ref.punct.has(c));
+  const cost = rows.flatMap((row) => {
+    const f = row.map((g) => features(g, h));
+    const shape = f.map((a) => chars.map((c) => ref.punct.get(c).map((r) => shapeCost(a, r))));
+    return bestBaseline(row, h, (b) =>
+      row.map((g, i) => chars.map((c, j) => handicap(c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
+  });
+  return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : chars[j], cost: j < 0 ? null : cost[i][j] }));
+}
+
+/** Badan i/j: semua baris di bawah celah kosong terakhir. */
+function withoutDot(g) {
+  const rows = new Set(g.runs.map((r) => r.y0));
+  let y = g.y1 - 1;
+  while (rows.has(y)) y -= 1;
+  const runs = g.runs.filter((r) => r.y0 > y);
+  return { x0: Math.min(...runs.map((r) => r.x0)), x1: Math.max(...runs.map((r) => r.x1)), y0: y + 1, y1: g.y1, runs, parts: 1 };
+}
+
+/** Huruf multilingual. `own` = Map huruf → { glyph, baseline } dari lembar yang sama (boleh kosong). */
+export function readMultilingual(rows, h, ref, own) {
+  const letters = new Map();
+  for (const [dotted, plain] of [['i', 'ı'], ['j', 'ȷ']]) if (own.has(dotted)) own = new Map(own).set(plain, { ...own.get(dotted), glyph: withoutDot(own.get(dotted).glyph) });
+  for (const c of new Set([...ACCENTED.map((a) => a.base), ...Object.values(STROKED), ...'AEOaeo', 'ı', 'ȷ'])) {
+    const hit = own.get(c);
+    if (hit) letters.set(c, toMask(hit.glyph, hit.baseline, h));
+    else if (!own.size && ref.letters[0]?.has(c)) letters.set(c, ref.letters[0].base(c));
+  }
+  const cost = rows.flatMap((row) => {
+    const f = row.map((g) => features(g, h));
+    const direct = (i, b, c) => Math.min(...(ref.whole.get(c) ?? []).map((r) => shapeCost(f[i], r) + 0.4 * Math.abs((b - row[i].y0) / h - r.top) + 0.4 * Math.abs((b - row[i].y1) / h - r.bottom)), 9);
+    return bestBaseline(row, h, (b) =>
+      row.map((g, i) => {
+        const m = toMask(g, b, h);
+        const fit = new Map();
+        for (const [c, L] of letters) {
+          const at = fitBase(m, L);
+          fit.set(c, at.miss < 0.45 ? { miss: at.miss, dx: at.dx, ...residue(m, L, at) } : null);
+        }
+        return MULTI_CHARS.map((c) => {
+          if (c === 'ı') {
+            const r = fit.get('ı');
+            return r ? 2 * r.miss + r.inside + (r.above ? 1 : 0) + (r.below ? 1 : 0) : 9;
+          }
+          if (JOINED[c]) {
+            const [l, e] = [...JOINED[c]].map((x) => fit.get(x));
+            const whole = direct(i, b, c);
+            return l && e && l.dx < e.dx ? Math.min(0.2 + whole, 0.6 * whole + 0.8 * (l.miss + e.miss)) : 0.3 + whole;
+          }
+          if (WHOLE.includes(c)) return direct(i, b, c) + 0.2;
+          if (STROKED[c]) {
+            const r = fit.get(STROKED[c]);
+            return r ? 0.6 * direct(i, b, c) + 1.2 * r.miss + (r.above && !'Øø'.includes(c) ? 0.5 : 0) + (r.inside < 0.02 ? 0.4 : 0) : 9;
+          }
+          const a = ACCENTED_BY.get(c);
+          const r = fit.get({ i: 'ı', j: 'ȷ' }[a.base] ?? a.base);
+          if (!r) return 9;
+          const low = MARK_BELOW.includes(a.mark);
+          const mark = low ? r.below : r.above;
+          if (!mark || !ref.marks.has(a.mark)) return 9;
+          const extra = low ? r.above : r.below;
+          return 1.6 * r.miss + 1.2 * r.inside + 0.7 * Math.min(...ref.marks.get(a.mark).map((x) => shapeCost(mark, x))) + (extra ? 0.5 : 0);
+        });
+      }), 0.1);
+  });
+  return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : MULTI_CHARS[j], cost: j < 0 ? null : cost[i][j] }));
+}
+const ACCENTED_BY = new Map(ACCENTED.map((a) => [a.char, a]));

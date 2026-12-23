@@ -3,7 +3,8 @@
  * artboard), buang yang kosong/transparan, lalu nilai tier lewat sketchDefs. Satu SVG / halaman .ai
  * yang berisi banyak glyph dibaca sebagai lembar glyph.
  */
-import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
+import { buildReference, readMultilingual, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
+import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
 
 export const DETECTOR_VERSION = 'sketch-v1';
 const SIZE = 256;
@@ -21,29 +22,70 @@ function makeCanvas(w, h) {
 }
 const inked = ({ canvas, ctx }) => hasInk(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
 
+const REFERENCE_FONTS = ['500 100px "Inter Variable"', '800 100px "Inter Variable"', '500 100px "Space Grotesk Variable"', '700 100px "JetBrains Mono Variable"'];
+let reference = null;
+/** Bentuk acuan dari font yang sudah dibawa aplikasi; dibuat sekali saat lembar pertama dibaca. */
+function loadReference() {
+  reference ??= (async () => {
+    const { accented, stroked, whole, punct } = REFERENCE_CHARS;
+    const chars = [...new Set(['H', 'ı', 'ȷ', ...punct, ...whole, ...Object.keys(stroked), ...Object.values(stroked), ...accented.flatMap((a) => [a.char, a.base])])];
+    const fonts = [];
+    for (const font of REFERENCE_FONTS) {
+      await document.fonts.load(font, chars.join(''));
+      const c = makeCanvas(220, 220);
+      const draw = (ch) => {
+        c.ctx.clearRect(0, 0, 220, 220);
+        c.ctx.font = font;
+        c.ctx.fillText(ch, 40, 150);
+        const shapes = findShapes(c.ctx.getImageData(0, 0, 220, 220).data, 220, 220);
+        return shapes.length ? shapes.reduce(mergeShapes) : null;
+      };
+      const missing = draw('\u{10FFFE}'); // kotak "karakter tidak ada"
+      const glyphs = new Map();
+      for (const ch of chars) {
+        const g = draw(ch);
+        if (g && !(missing && g.area === missing.area && g.x1 - g.x0 === missing.x1 - missing.x0)) glyphs.set(ch, g);
+      }
+      const H = glyphs.get('H');
+      fonts.push({ h: H.y1 - H.y0, baseline: H.y1, glyphs });
+    }
+    return buildReference(fonts);
+  })();
+  return reference;
+}
+
 /** Kanvas lembar → { names, sections }, atau null bila isinya terlalu sedikit untuk sebuah lembar. */
-function sheetFrom({ canvas, ctx }, labels) {
+export async function sheetFrom({ canvas, ctx }, labels, textBoxes = []) {
+  // Font acuan gagal dimuat → glyph tetap dihitung, hanya tidak diberi nama.
+  const ref = await loadReference().catch(() => {
+    reference = null;
+    return null;
+  });
+  const reader = ref && { punct: (rows, h) => readPunctuation(rows, h, ref), multi: (rows, h, own) => readMultilingual(rows, h, ref, own) };
   const { width, height } = canvas;
-  const sheet = readSheet(findShapes(ctx.getImageData(0, 0, width, height).data, width, height), { width, height, labels });
+  const inText = (s) => textBoxes.some((t) => (s.x0 + s.x1) / 2 > t.x0 && (s.x0 + s.x1) / 2 < t.x1 && (s.y0 + s.y1) / 2 > t.y0 && (s.y0 + s.y1) / 2 < t.y1);
+  const shapes = findShapes(ctx.getImageData(0, 0, width, height).data, width, height).filter((s) => !inText(s));
+  const sheet = readSheet(shapes, { width, height, labels, reader });
   return sheet.names.length >= SHEET_MIN_GLYPHS ? sheet : null;
 }
 
-/** Halaman .ai → lembar. Teks label dihapus dari kanvas agar tidak ikut terhitung. */
+/** Halaman .ai → lembar. Bentuk di dalam kotak teks (label) tidak dihitung. */
 async function aiSheet(page, base) {
   const viewport = page.getViewport({ scale: SHEET_SIZE / Math.max(base.width, base.height) });
   const c = makeCanvas(viewport.width, viewport.height);
   await page.render({ canvasContext: c.ctx, canvas: c.canvas, viewport, background: 'rgba(0,0,0,0)' }).promise;
   const labels = [];
+  const textBoxes = [];
   for (const i of (await page.getTextContent()).items) {
     if (!i.str?.trim()) continue;
     const [x, y] = viewport.convertToViewportPoint(i.transform[4], i.transform[5]);
     const size = i.height * viewport.scale;
-    c.ctx.clearRect(x - 2, y - size, i.width * viewport.scale + 4, size * 1.3);
+    textBoxes.push({ x0: x - 2, x1: x + i.width * viewport.scale + 2, y0: y - size, y1: y + size * 0.3 });
     const last = labels.at(-1);
     if (last && Math.abs(last.y - y) < 2) last.text += i.str;
     else labels.push({ text: i.str, y });
   }
-  return sheetFrom(c, labels);
+  return sheetFrom(c, labels, textBoxes);
 }
 
 /** Halaman PDF di dalam .ai → [{ name, blank }]. Melempar AI_PARSE_FAILED bila tak ada konten PDF. */
@@ -204,6 +246,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
       artboards,
       sections,
       unnamed: valid.filter((b) => !b.name).length,
+      auto_named: listed.some((n) => n.trim()) ? 0 : sections.reduce((n, s) => n + (s.read ?? []).filter(Boolean).length, 0),
       glyphs: valid.length,
       empty: boards.length - valid.length,
       unreadable: exported.filter((b) => b.unreadable).map((b) => b.name),

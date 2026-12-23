@@ -27,6 +27,7 @@ import {
   BookOpenCheck,
   FileUp,
   ScanLine,
+  ScanText,
   ClipboardPenLine,
 } from 'lucide-react';
 
@@ -94,6 +95,7 @@ export const NAV_BOARDS = [
     accent: 'sky',
     items: [
       { id: 'guidelines', icon: BookOpenCheck, to: () => ['guidelines'], active: (r) => r.mod === 'guidelines', keywords: ['nav.guidelines'] },
+      { id: 'reader', icon: ScanText, to: () => ['reader'], active: (r) => r.mod === 'reader', keywords: ['nav.reader', 'reader.keywords'] },
       { id: 'submissions', icon: FileUp, scoped: true, to: () => ['submissions'], active: (r) => r.mod === 'submissions', keywords: ['nav.submissions'] },
       { id: 'detections', icon: ScanLine, scoped: true, to: () => ['detections'], active: (r) => r.mod === 'detections', keywords: ['nav.detections'] },
       { id: 'review', icon: ClipboardPenLine, scoped: true, to: () => ['review'], active: (r) => r.mod === 'review', keywords: ['nav.review'] },
