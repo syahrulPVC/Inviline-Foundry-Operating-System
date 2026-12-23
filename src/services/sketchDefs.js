@@ -7,6 +7,8 @@
 export const TIERS = ['lite', 'standard', 'pro', 'extended'];
 export const SUBMISSION_FLAGS = ['BELOW_MIN', 'TIER_UPGRADE_BLOCKED_MISSING_SET'];
 export const SUBMISSION_STATUS = ['draft', 'pending_approval', 'needs_revision', 'approved', 'promoted', 'hold_internal'];
+/** Tahap modul review → rute `#/review/<id|->/<view>`. */
+export const REVIEW_VIEWS = ['queue', 'triage', 'decision'];
 export const REVIEW_DECISIONS = ['approve', 'request_revision', 'override_tier', 'hold', 'reopen'];
 /** Status yang masih boleh diubah / dihapus designer pemiliknya. */
 export const DESIGNER_EDITABLE = ['draft', 'needs_revision', 'pending_approval'];

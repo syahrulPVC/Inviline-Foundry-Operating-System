@@ -6,7 +6,7 @@ import { STAGE_STATUS, ENTITIES } from '../data/schema.js';
 import { CHANNEL_PRESETS } from '../data/channelPresets.js';
 import { openQcAlerts } from '../services/qcAlerts.js';
 import { scheduleHealth, SCHEDULE_HEALTH } from '../utils/schedule.js';
-import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_META, PhaseBadge, QcBadge, cx } from '../components/ui.jsx';
+import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_BAR, PhaseBadge, QcBadge, cx } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import { listCategories, categoryLabel } from '../data/categories.js';
 
@@ -58,7 +58,7 @@ export default function ControlRoom({ navigate, view }) {
         <Card title={t('control.pipeline')} icon={Activity} bodyClassName="p-0">
           <div className="flex h-2 overflow-hidden">
             {STAGE_STATUS.map((s) => (
-              <div key={s} className={STAGE_META[s].dot} style={{ width: `${fonts.length ? (byStage[s].length / fonts.length) * 100 : 0}%` }} />
+              <div key={s} className={STAGE_BAR[s]} style={{ width: `${fonts.length ? (byStage[s].length / fonts.length) * 100 : 0}%` }} />
             ))}
           </div>
           <div className="grid grid-cols-1 divide-y divide-line-soft md:grid-cols-5 md:divide-x md:divide-y-0">

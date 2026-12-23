@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX } from 'lucide-react';
-import { cx } from '../ui.jsx';
+import { BADGE, cx } from '../ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { THRESHOLDS } from '../../services/fontWatchdog.js';
 
 export const VERDICT_META = {
-  LOW: { cls: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30', bar: 'bg-emerald-400', icon: ShieldCheck, key: 'watchdog.verdict_LOW' },
-  REVIEW: { cls: 'bg-amber-500/10 text-amber-200 ring-amber-500/30', bar: 'bg-amber-400', icon: ShieldAlert, key: 'watchdog.verdict_REVIEW' },
-  HIGH: { cls: 'bg-rose-500/10 text-rose-300 ring-rose-500/30', bar: 'bg-rose-500', icon: ShieldX, key: 'watchdog.verdict_HIGH' },
+  LOW: { cls: BADGE.solid, bar: 'bg-emerald-400', icon: ShieldCheck, key: 'watchdog.verdict_LOW' },
+  REVIEW: { cls: BADGE.dashed, bar: 'bg-amber-400', icon: ShieldAlert, key: 'watchdog.verdict_REVIEW' },
+  HIGH: { cls: BADGE.frame, bar: 'bg-rose-500', icon: ShieldX, key: 'watchdog.verdict_HIGH' },
 };
 
 export function VerdictBadge({ verdict, className }) {
@@ -15,7 +15,7 @@ export function VerdictBadge({ verdict, className }) {
   const m = VERDICT_META[verdict] ?? VERDICT_META.LOW;
   const Icon = m.icon;
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ring-1 ring-inset', m.cls, className)}>
+    <span className={cx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap', m.cls, className)}>
       <Icon className="size-3" aria-hidden="true" />
       {t(m.key)}
     </span>

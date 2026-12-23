@@ -34,7 +34,7 @@ function failureCopy(reason, t) {
   }
 }
 
-/** Kartu katalog: nama font dirender dengan file aslinya, atau font sistem bila file gagal dimuat. */
+/** Kartu katalog (datar: tanpa tilt/spotlight per kartu, karena ada 134+): nama font dirender dengan file aslinya, atau font sistem bila file gagal dimuat. */
 export default function CatalogFontCard({ font: f, onSelect, navigate }) {
   const { t } = useI18n();
   const style = previewStyle(f);
@@ -50,7 +50,7 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
   const { label, text: failText } = failureCopy(reason, t);
 
   return (
-    <div className="group min-w-0 overflow-hidden rounded-xl border border-line bg-panel shadow-sm transition-[border-color,box-shadow] duration-180 hover:border-line-bright hover:shadow-md">
+    <div className="catalog-card group min-w-0 overflow-hidden rounded-xl border border-line bg-panel transition-[border-color] duration-180 hover:border-line-bright">
       <button type="button" onClick={() => onSelect(f.id)} className="block w-full cursor-pointer text-left">
         <div
           ref={ref}

@@ -123,7 +123,7 @@ export default function FontInspector({ font, navigate, initialTab }) {
               )}
               title={s.file_name ?? t('styles.no_file')}
             >
-              <span className={cx('size-1.5 rounded-full', s.xray_status === 'PASS' ? 'bg-emerald-500' : s.xray_status === 'FAIL' ? 'bg-rose-500' : 'bg-steel-3')} />
+              <span className={cx('size-1.5 rounded-full', s.xray_status === 'PASS' ? 'bg-emerald-500 ring-1 ring-forge' : s.xray_status === 'FAIL' ? 'bg-forge ring-1 ring-ink-3' : 'bg-steel-3')} />
               {s.name}
             </button>
           ))}

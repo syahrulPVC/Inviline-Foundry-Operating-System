@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { readTrends } from '../services/trendService.js';
 import { readReviews } from '../services/cannibalService.js';
 import { analyzeReadiness, sortReadiness, READINESS_STATUS, SIGNAL_IDS, SORTS } from '../services/readinessService.js';
-import { PageHeader, Card, Empty, StageBadge, HealthBadge, Button, cx } from '../components/ui.jsx';
+import { BADGE, PageHeader, Card, Empty, StageBadge, HealthBadge, Button, cx } from '../components/ui.jsx';
 import QuickJump, { jumpTo } from '../components/QuickJump.jsx';
 import { WorkspaceSyncButtons } from '../components/WorkspaceSync.jsx';
 
@@ -20,9 +20,9 @@ const STATUS_META = {
   ATTENTION: { icon: AlertOctagon, badge: 'bg-rose-500/15 text-rose-200 ring-rose-500/30', bar: 'bg-rose-400', text: 'text-rose-300' },
   IN_PRODUCTION: { icon: Hammer, badge: 'bg-sky-500/15 text-sky-200 ring-sky-500/30', bar: 'bg-sky-400', text: 'text-sky-300' },
 };
-const TONE_DOT = { ok: 'bg-emerald-400', warn: 'bg-amber-400', bad: 'bg-rose-500', none: 'bg-steel-4' };
+const TONE_DOT = { ok: 'bg-emerald-400', warn: 'bg-amber-400', bad: 'bg-forge ring-1 ring-ink', none: 'bg-steel-4' };
 const SEVERITY_META = {
-  critical: 'bg-rose-600 text-white',
+  critical: BADGE.frame,
   high: 'bg-rose-500/15 text-rose-200 ring-1 ring-inset ring-rose-500/30',
   medium: 'bg-amber-500/15 text-amber-200 ring-1 ring-inset ring-amber-500/30',
   low: 'bg-steel text-ink-3 ring-1 ring-inset ring-line-strong',

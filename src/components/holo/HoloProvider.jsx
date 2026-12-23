@@ -1,14 +1,15 @@
 /**
- * Mode Hologram — Spatial HUD Inviline Foundry OS.
+ * Efek Dark Metal & Mode Hemat — Inviline Foundry OS.
  *
  * Satu sumber kebenaran untuk efek visual berat:
- * - `enabled`   : pilihan pengguna (preferensi `holo_mode`, ikut backup JSON).
+ * - `eco`       : Mode Hemat pilihan pengguna (kebalikan preferensi `holo_mode`, ikut backup JSON).
+ * - `dense`     : tampilan padat data (DENSE_MODULES) → efek berat ditahan walau Mode Hemat mati.
  * - `webgl`     : browser mampu membuat konteks WebGL.
  * - `powerSave` : Save-Data / prefers-reduced-data / baterai lemah tanpa charger / perangkat sangat rendah.
  * - `reduced`   : prefers-reduced-motion.
  *
  * Turunannya ditulis ke <html> agar CSS bisa bereaksi tanpa prop drilling:
- *   data-fx="holo" | "lite"     → kaca buram, scanline & distorsi hover hanya saat "holo"
+ *   data-fx="holo" | "lite"     → "lite" = Mode Hemat, hemat daya, atau tampilan padat
  *   data-motion="full" | "reduced"
  * Tidak ada state data/role yang disentuh — murni presentasi.
  */
@@ -17,9 +18,17 @@ import storage from '../../services/storageService.js';
 
 export const HOLO_PREF = 'holo_mode';
 
+/**
+ * Katalog (134+ font), antrean/karantina, dan tabel audit: tanpa WebGL, reveal panel, spotlight,
+ * maupun cincin kursor, agar scroll dan baris tabel tetap ringan.
+ */
+export const DENSE_MODULES = ['catalog', 'review', 'detections', 'tracking', 'watchdog', 'coverage', 'bundle', 'cannibal', 'ledger'];
+
 const HoloCtx = createContext({
-  enabled: false,
-  setEnabled: () => {},
+  eco: true,
+  setEco: () => {},
+  dense: false,
+  setDense: () => {},
   webgl: false,
   powerSave: false,
   reduced: true,
@@ -97,6 +106,7 @@ function usePowerSave() {
 
 export function HoloProvider({ children }) {
   const [enabled, setEnabledState] = useState(readPref);
+  const [dense, setDense] = useState(false);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const powerSave = usePowerSave();
   const [webgl] = useState(detectWebGL);
@@ -111,15 +121,15 @@ export function HoloProvider({ children }) {
     [],
   );
 
-  const setEnabled = useCallback((next) => {
-    storage.setPref(HOLO_PREF, Boolean(next));
-    setEnabledState(Boolean(next));
-    if (next) setContextLost(false);
+  const setEco = useCallback((eco) => {
+    storage.setPref(HOLO_PREF, !eco);
+    setEnabledState(!eco);
+    if (!eco) setContextLost(false);
   }, []);
 
   const reportContextLost = useCallback(() => setContextLost(true), []);
 
-  const fx = enabled && !powerSave ? 'holo' : 'lite';
+  const fx = enabled && !powerSave && !dense ? 'holo' : 'lite';
   const scene3d = fx === 'holo' && webgl && !contextLost;
   const motion = fx === 'holo' && !reduced ? 'full' : 'reduced';
 
@@ -130,8 +140,8 @@ export function HoloProvider({ children }) {
   }, [fx, motion]);
 
   const value = useMemo(
-    () => ({ enabled, setEnabled, webgl: webgl && !contextLost, powerSave, reduced, scene3d, fx, motion, reportContextLost }),
-    [enabled, setEnabled, webgl, contextLost, powerSave, reduced, scene3d, fx, motion, reportContextLost],
+    () => ({ eco: !enabled, setEco, dense, setDense, webgl: webgl && !contextLost, powerSave, reduced, scene3d, fx, motion, reportContextLost }),
+    [enabled, setEco, dense, webgl, contextLost, powerSave, reduced, scene3d, fx, motion, reportContextLost],
   );
   return <HoloCtx.Provider value={value}>{children}</HoloCtx.Provider>;
 }

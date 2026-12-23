@@ -1,5 +1,6 @@
 // Memastikan password tidak pernah masuk ke JavaScript produksi: build dengan password tiruan di
 // `VITE_*`, lalu cari nilainya (dan akun demo lokal) di hasil build.
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ const CANARY = 'canary-pw-7f3a91';
 const FORBIDDEN = [CANARY, 'admin@inviline.local', 'team@inviline.local', 'inviline-team'];
 for (const k of ['VITE_ADMIN_PASSWORD', 'VITE_TEAM_PASSWORD', 'VITE_OTHER_PASSWORD']) process.env[k] = CANARY;
 
-const root = new URL('../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../', import.meta.url));
 const outDir = mkdtempSync(join(tmpdir(), 'inviline-bundle-'));
 let bad = 0;
 try {

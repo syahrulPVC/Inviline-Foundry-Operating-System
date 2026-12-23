@@ -5,11 +5,11 @@ import standards from '../../data/glyphStandards.json';
 import { useI18n } from '../../i18n/index.jsx';
 
 const LINES = [
-  { key: 'ascender', label: 'Ascender', color: '#a78bfa' },
-  { key: 'cap_height', label: 'Cap Height', color: '#38bdf8' },
-  { key: 'x_height', label: 'x-Height', color: '#fbbf24' },
-  { key: 'baseline', label: 'Baseline', color: '#fb7185' },
-  { key: 'descender', label: 'Descender', color: '#34d399' },
+  { key: 'ascender', label: 'Ascender', color: '#a1a1aa', dash: '2 4' },
+  { key: 'cap_height', label: 'Cap Height', color: '#d4d4d8', dash: '10 4' },
+  { key: 'x_height', label: 'x-Height', color: '#d4d4d8', dash: '6 4' },
+  { key: 'baseline', label: 'Baseline', color: '#ffffff', dash: '' },
+  { key: 'descender', label: 'Descender', color: '#a1a1aa', dash: '2 4 8 4' },
 ];
 
 export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summary }) {
@@ -63,7 +63,7 @@ export default function MetricsPanel({ fontFamily, cssStyle = {}, metrics, summa
               if (!visible[l.key] || v == null) return null;
               return (
                 <g key={l.key}>
-                  <line x1="0" x2="100%" y1={y(v)} y2={y(v)} stroke={l.color} strokeWidth={l.key === 'baseline' ? 1.5 : 1} strokeDasharray={l.key === 'baseline' ? '' : '6 4'} />
+                  <line x1="0" x2="100%" y1={y(v)} y2={y(v)} stroke={l.color} strokeWidth={l.key === 'baseline' ? 1.5 : 1} strokeDasharray={l.dash} />
                   <text x="8" y={y(v) - 4} fill={l.color} fontSize="10" fontFamily="ui-monospace, monospace">
                     {t(`metrics.${l.key}`)} {v}
                   </text>

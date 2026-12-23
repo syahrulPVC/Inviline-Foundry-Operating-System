@@ -1,26 +1,32 @@
 import { useState } from 'react';
-import { Download, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Download, Loader2, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../i18n/index.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useSession } from '../../hooks/useAuth.js';
 import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
 import { useToast } from '../Toaster.jsx';
-import { Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
+import { BADGE, Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
 
 export const fieldCls =
   'w-full min-w-0 rounded-lg border border-line-strong bg-field px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
 
 const STATUS_CLS = {
-  draft: 'bg-steel text-ink-2',
-  pending_approval: 'bg-amber-500/15 text-amber-200',
-  needs_revision: 'bg-rose-500/15 text-rose-200',
-  approved: 'bg-emerald-500/15 text-emerald-200',
-  promoted: 'bg-sky-500/15 text-sky-200',
-  hold_internal: 'bg-violet-500/15 text-violet-200',
+  draft: BADGE.muted,
+  pending_approval: BADGE.outline,
+  needs_revision: BADGE.dashed,
+  approved: BADGE.solid,
+  promoted: BADGE.solid,
+  hold_internal: BADGE.frame,
 };
-const SET_CLS = { OK: 'text-emerald-300', PARTIAL: 'text-amber-300', MISSING: 'text-rose-300', MANUAL: 'text-ink-3' };
-const pill = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap';
+const SET_CLS = { OK: 'text-ink', PARTIAL: 'text-ink underline decoration-dashed underline-offset-4', MISSING: 'font-bold text-ink underline underline-offset-4', MANUAL: 'text-ink-3' };
+/** PASS = isi putih · BELOW_MIN = garis putus · TIER_UPGRADE_BLOCKED_MISSING_SET = bingkai tebal. */
+const FLAG_META = {
+  PASS: { cls: BADGE.solid, icon: CircleCheck },
+  BELOW_MIN: { cls: BADGE.dashed, icon: TriangleAlert },
+  TIER_UPGRADE_BLOCKED_MISSING_SET: { cls: BADGE.frame, icon: ShieldAlert },
+};
+const pill = 'inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap';
 
 export function StatusBadge({ status }) {
   const { t } = useI18n();
@@ -29,20 +35,26 @@ export function StatusBadge({ status }) {
 
 export function TierBadge({ tier }) {
   const { t } = useI18n();
-  return <span className={cx(pill, 'ring-1 ring-inset', tier ? 'bg-sky-500/10 text-sky-200 ring-sky-500/30' : 'bg-steel text-ink-3 ring-line-strong')}>{tier ? t(`guidelines.tier_${tier}`) : t('submissions.no_tier')}</span>;
+  return <span className={cx(pill, tier ? BADGE.outline : BADGE.muted)}>{tier ? t(`guidelines.tier_${tier}`) : t('submissions.no_tier')}</span>;
 }
 
-export function FlagList({ flags }) {
+function FlagBadge({ flag }) {
   const { t } = useI18n();
-  if (!flags?.length) return null;
+  const { cls, icon: Icon } = FLAG_META[flag] ?? FLAG_META.BELOW_MIN;
   return (
-    <ul className="flex flex-wrap gap-1.5">
-      {flags.map((f) => (
-        <li key={f} title={t(`submissions.flag_${f}`)} className="rounded bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10.5px] text-amber-200 ring-1 ring-amber-500/30">
-          {f}
-        </li>
-      ))}
-    </ul>
+    <span title={t(`submissions.flag_${flag}`)} className={cx('inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10.5px] leading-tight', cls)}>
+      <Icon className="size-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{flag}</span>
+    </span>
+  );
+}
+
+/** Flag Sketch Detector; tanpa flag = PASS (hasil mesin, bukan keputusan review). */
+export function FlagList({ flags }) {
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {(flags?.length ? flags : ['PASS']).map((f) => <FlagBadge key={f} flag={f} />)}
+    </span>
   );
 }
 
@@ -92,11 +104,9 @@ export function DetectionReport({ report, targetTier }) {
       </dl>
       {report.override && <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">{t('submissions.override_active')} <TierBadge tier={report.override.tier} /></p>}
       {report.flags.map((f) => (
-        <p key={f} className="flex gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[13px] text-amber-100 ring-1 ring-amber-500/30">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-400" aria-hidden="true" />
-          <span>
-            <span className="font-mono text-[11px]">{f}</span>
-            <br />
+        <p key={f} className="space-y-1.5 rounded-lg bg-field px-3 py-2.5 text-[13px] text-ink-2 ring-1 ring-line">
+          <FlagBadge flag={f} />
+          <span className="block">
             {f === 'BELOW_MIN'
               ? t('submissions.flag_detail_BELOW_MIN', { count: report.glyphs, min: report.min_lite })
               : t('submissions.flag_detail_TIER_UPGRADE_BLOCKED_MISSING_SET', { tier: t(`guidelines.tier_${report.blocked.tier}`), sets: report.blocked.sets.map(labelOf).join(', ') })}

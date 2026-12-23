@@ -81,7 +81,8 @@ kode, `VITE_*`, atau bundle. Peran tidak dipilih di form:
 
 Akun `font_designer` hanya membuka empat modul: **Guidelines
 Board**, **Pembaca Glyph**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
-mendapat **Review Setoran**.
+mendapat **Review Setoran**. Tahapnya `#/review/<id|->/queue|triage|decision`; tampilan dan aksinya sama untuk ketiga peran itu dan
+hanya bergantung pada `user_roles`, bukan email.
 
 - **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali, dan lagi setiap file itu berubah. Tanpa GRANT ini semua request ke tabel setoran ditolak.
 - **File:** satu `.ai` (kompatibel PDF) atau SVG, berisi satu glyph per artboard **atau** satu lembar berisi semua glyph;
@@ -277,43 +278,32 @@ Logika di `src/services/csvService.js` (definisi kolom: `src/services/csvDefs.js
 - **Hak akses:** dicek di UI dan ulang di service (`canCsv`). Tim boleh ekspor/impor dataset kerja (setara edit manual
   di modulnya, tanpa hapus); dataset Ledger terkunci untuk Tim.
 
-## Tema UI — Hologram / Spatial HUD
+## Tema UI — Monochrome Dark Metal
 
-Konsep: **meja proyeksi foundry**. Permukaan adalah kaca gelap yang melayang di atas ruang void,
-tepi panel digambar dengan hairline cyan seperti garis panduan metrik font, dan lime Inviline tetap
-menjadi sinyal tunggal untuk aksi & status aktif. Token didefinisikan di `src/index.css` (`@theme`);
-nama token lama dipertahankan sehingga semua modul berganti material tanpa diubah.
+Kanvas `#050505`/`#0A0A0A`, permukaan pekat `#141414`, hairline `rgba(255,255,255,0.12)`, teks putih/abu.
+Token ada di `src/index.css` (`@theme`). Nama token lama dan palet Tailwind (`lime`, `emerald`, `rose`, …)
+dipetakan ke abu-abu, jadi modul tidak perlu tahu temanya. Tailwind hanya memindai `src/`.
 
-| Token | Peran |
-|---|---|
-| `void` · `forge` | Ruang latar & warna pekat (juga teks di atas lime/krom) |
-| `canvas` · `field` · `panel` · `panel-2` · `steel(-2..4)` | Kaca gelap transparan (alpha `--glass-a`) |
-| `panel-solid` | Permukaan pekat (popup `<select>`, toast) |
-| `line-soft` · `line` · `line-strong` · `line-bright` · `neon` | Hairline cyan |
-| `ink` · `ink-2` · `ink-3` · `ink-4` | Teks fosfor; semuanya ≥ 4.5:1 di atas `panel` |
-| `chrome` / `chrome-hover` | Cahaya proyeksi untuk status aktif / tombol utama |
-| `paper` | Pelat specimen terang untuk uji keterbacaan |
-| `lime-400` | Aksen Inviline (CTA, baseline, indikator aktif, fokus keyboard) |
+**Status dibedakan lewat bentuk, bukan warna** (`BADGE` di `src/components/ui.jsx`):
 
-**Lapisan hologram** (`src/components/holo/`):
+| Varian | Arti | Contoh |
+|---|---|---|
+| `solid` | Lolos | `PASS`, QC Lolos, Terbit, Disetujui |
+| `dashed` | Kurang / perlu perhatian | `BELOW_MIN`, Perlu revisi, Berisiko |
+| `frame` | Gagal / tertahan | `TIER_UPGRADE_BLOCKED_MISSING_SET`, `FAIL`, Ditahan internal |
+| `outline` · `muted` | Berjalan · belum mulai | Menunggu approval · Draft |
 
-- `HoloBackdrop` + `holoScene.js` — kanvas Three.js fixed di belakang UI (`pointer-events: none`,
-  `aria-hidden`), dimuat dinamis sebagai chunk terpisah. Isinya kandang metrik glyph (ascender,
-  cap-height, x-height, baseline lime, descender — diukur dari Space Grotesk) dengan glyph hologram,
-  plus partikel bercahaya yang bergeser mengikuti pointer & scroll. Intensitas penuh di layar login,
-  diredupkan di belakang workspace. Pause saat tab tersembunyi; DPR & jumlah partikel dibatasi di
-  perangkat rendah.
-- `HoloProvider` — preferensi `holo_mode` (Sistem › Pengaturan, ikut backup JSON) + deteksi WebGL 2,
-  hemat daya (Save-Data, `prefers-reduced-data`, baterai ≤ 20% tanpa charger, perangkat sangat rendah)
-  dan `prefers-reduced-motion`. Ditulis ke `<html data-fx="holo|lite" data-motion="full|reduced">`.
-- `useHoloMotion` — GSAP + ScrollTrigger (scroller = `<main>`): header modul "menyala" seperti proyeksi,
-  panel termaterialisasi, panel di bawah lipatan muncul saat di-scroll. Hanya opacity/transform/filter
-  (elemen tetap fokusable), `clearProps` di akhir, `gsap.context().revert()` saat tampilan berganti.
-- CSS `.metal-panel`: kaca buram, tanda potong di sudut, scanline halus, dan saat hover pita pindai +
-  distorsi SVG (`#holo-warp`) — semuanya di lapisan di bawah teks sehingga data tetap tajam.
+**Efek** (`src/components/holo/`), semuanya `pointer-events: none`:
 
-Fallback: tanpa WebGL 2 → latar statis CSS; hemat daya atau sakelar off → mode `lite` (panel pekat
-tanpa blur, tanpa animasi, tanpa kanvas). Status semantik tetap memakai tint transparan dengan label teks.
+- `HoloProvider` — **Mode Hemat** (sidebar dan Sistem › Pengaturan; preferensi `holo_mode`, `false` = hemat), deteksi
+  WebGL 2, hemat daya, dan `prefers-reduced-motion`. Ditulis ke `<html data-fx="holo|lite" data-motion="full|reduced">`.
+- `DENSE_MODULES` — katalog, review, dan tabel audit selalu ringan: tanpa WebGL, reveal, spotlight, maupun cincin kursor.
+  Kartu katalog datar (tanpa tilt) dan memakai `content-visibility: auto`.
+- `MetalPointer` — spotlight di belakang UI dan cincin garis yang hilang di atas teks, kontrol, dan tabel. Kursor asli
+  tidak pernah disembunyikan.
+- `HoloBackdrop` + `holoScene.js` — latar Three.js (dimuat dinamis, pause saat tab tersembunyi).
+- `useHoloMotion` — reveal GSAP (opacity + geser saja), dibersihkan saat tampilan berganti.
+
 Font UI dibundel lokal (`@fontsource-variable`): Space Grotesk (judul), Inter (isi), JetBrains Mono (data/kode).
 
 ## Struktur
