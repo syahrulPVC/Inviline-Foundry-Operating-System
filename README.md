@@ -79,14 +79,15 @@ kode, `VITE_*`, atau bundle. Peran tidak dipilih di form:
 
 ## Setoran font designer & Sketch Detector v1
 
-Akun `font_designer` hanya membuka tiga modul: **Guidelines
-Board**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
+Akun `font_designer` hanya membuka empat modul: **Guidelines
+Board**, **Pembaca Glyph**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
 mendapat **Review Setoran**.
 
 - **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali. Tanpa GRANT ini semua request ke tabel setoran ditolak.
 - **File:** satu `.ai` (kompatibel PDF) atau SVG, berisi satu glyph per artboard **atau** satu lembar berisi semua glyph;
   PNG hanya satu glyph per file. SVG/PNG wajib bila `.ai` gagal dibaca. File font (`.otf`/`.ttf`/`.woff*`) ditolak —
   font final & revisinya tetap lewat Inspector.
+- **Pembaca Glyph** (`#/reader`) terbuka untuk semua peran: detector yang sama, tanpa mengunggah file atau membuat setoran.
 - **Lembar glyph:** satu SVG / halaman `.ai` dengan ≥ 20 glyph terpisah. Glyph dihitung per bagian berlabel (`UPPERCASE`,
   `LOWERCASE`, `NUMERIC`, …). Nama huruf besar / kecil / angka terisi bila bagiannya berisi tepat 26 / 26 / 10.
   Bagian `PUNCTUATION` dan `INTERNATIONAL` / `MULTILINGUAL` dibaca dari bentuk (`src/services/glyphReader.js`): tanda baca

@@ -38,6 +38,7 @@ const ReadinessOverview = lazy(() => import('./modules/ReadinessOverview.jsx'));
 const GuidelinesBoard = lazy(() => import('./modules/GuidelinesBoard.jsx'));
 const DesignerSubmissions = lazy(() => import('./modules/DesignerSubmissions.jsx'));
 const DetectionResults = lazy(() => import('./modules/DetectionResults.jsx'));
+const GlyphReader = lazy(() => import('./modules/GlyphReader.jsx'));
 const SubmissionReview = lazy(() => import('./modules/SubmissionReview.jsx'));
 
 startRoleResolver();
@@ -62,6 +63,7 @@ const MODULES = [
   { id: 'cannibal', Component: CannibalCheck },
   { id: 'trends', Component: TrendRadar },
   { id: 'guidelines', Component: GuidelinesBoard },
+  { id: 'reader', Component: GlyphReader },
   { id: 'submissions', Component: DesignerSubmissions },
   { id: 'detections', Component: DetectionResults },
   { id: 'review', Component: SubmissionReview },
