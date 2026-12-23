@@ -16,7 +16,7 @@ export const MAX_COST = 0.62;
 
 export const PUNCT_CHARS = [...'.,:;…!¡?¿·•*#/\\-–—_()[]{}‚„“”‘’«»‹›"\'@&¶§©®™°|¦†‡+−×÷=≠<>≤≥±≈~¬^∞∫∑∏√∂%‰$¢€£¥ƒ₩₹₽₺₿`´¨¯¸˛ˆˇ˘˙˚˜˝'];
 /** Bentuknya sering kembar dengan tanda umum (^ vs ˆ, - vs −) atau jarang ada di lembar → butuh kecocokan lebih kuat. */
-const handicap = (c) => ('´¨¯¸˛ˆˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.25 : 0);
+const handicap = (c) => (c === 'ˆ' ? 0.06 : '´¨¯¸˛ˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.25 : 0);
 const STROKED = { Ø: 'O', ø: 'o', Ð: 'D', Đ: 'D', đ: 'd', Ħ: 'H', ħ: 'h', Ŧ: 'T', ŧ: 't', Ł: 'L', ł: 'l' };
 const JOINED = { Æ: 'AE', æ: 'ae', Œ: 'OE', œ: 'oe' };
 const WHOLE = [...'ÆæŒœßẞÞþðŊŋ'];
