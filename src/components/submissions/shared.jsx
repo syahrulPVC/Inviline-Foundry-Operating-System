@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { CircleCheck, Download, Loader2, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { ChevronDown, CircleCheck, Download, Loader2, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../i18n/index.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useSession } from '../../hooks/useAuth.js';
 import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
 import { useToast } from '../Toaster.jsx';
-import GlyphSuggestions from './GlyphSuggestions.jsx';
+import RequiredSets from './RequiredSets.jsx';
 import { BADGE, Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
 
 export const fieldCls =
@@ -20,7 +20,6 @@ const STATUS_CLS = {
   promoted: BADGE.solid,
   hold_internal: BADGE.frame,
 };
-const SET_CLS = { OK: 'text-ink', PARTIAL: 'text-ink underline decoration-dashed underline-offset-4', MISSING: 'font-bold text-ink underline underline-offset-4', MANUAL: 'text-ink-3' };
 /** PASS = isi putih · BELOW_MIN = garis putus · TIER_UPGRADE_BLOCKED_MISSING_SET = bingkai tebal. */
 const FLAG_META = {
   PASS: { cls: BADGE.solid, icon: CircleCheck },
@@ -82,8 +81,6 @@ export function AsyncBody({ state, empty, children }) {
   return data.length ? children : empty;
 }
 
-const MAX_CHARS = 60;
-
 /** Ringkasan deteksi — dipakai sebelum kirim, di Hasil Deteksi, dan di panel review. */
 export function DetectionReport({ report, targetTier }) {
   const { t } = useI18n();
@@ -114,71 +111,38 @@ export function DetectionReport({ report, targetTier }) {
           </span>
         </p>
       ))}
-      <GlyphSuggestions report={report} />
+      {report.next && (
+        <p className="rounded-lg bg-field px-3 py-2.5 text-[13px] text-ink ring-1 ring-line">
+          {t('submissions.next_short', { count: report.next.short, tier: t(`guidelines.tier_${report.next.tier}`) })}
+          {report.next.sets.length > 0 && ` ${t('submissions.next_sets', { sets: report.next.sets.map(labelOf).join(', ') })}`}
+        </p>
+      )}
+      <RequiredSets report={report} />
       {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
+      {report.cut > 0 && <p className="text-[13px] text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
       {report.sections?.length > 0 && (
-        <div className="space-y-2 rounded-lg bg-field px-3 py-2.5 text-[13px] ring-1 ring-line">
-          <p className="text-ink-2">{t('submissions.sheet_found')}</p>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-ink-3">
+        <details className="group rounded-lg bg-field px-3 py-2.5 text-[13px] ring-1 ring-line">
+          <summary className="flex cursor-pointer items-center justify-between gap-3 font-semibold text-ink">
+            {t('submissions.sheet_summary', { count: report.glyphs })}
+            <ChevronDown className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p className="text-ink-2">{t(report.auto_named > 0 ? 'submissions.sheet_read' : 'submissions.sheet_found')}</p>
             {report.sections.map((s, i) => (
-              <li key={i}>{s.label || t('submissions.sheet_unlabeled')} <span className="font-mono text-ink tabular-nums">{s.count}</span></li>
+              <div key={i}>
+                <p className="text-[11px] leading-5 text-ink-3">{s.label || t('submissions.sheet_unlabeled')} <span className="font-mono text-ink tabular-nums">{s.count}</span></p>
+                {s.read && (
+                  <p className="font-mono leading-6 break-words text-ink">
+                    {s.read.map((c, j) => <span key={j} className={cx('mr-2 inline-block', !c && 'text-amber-300')} title={c ? undefined : t('submissions.sheet_unread')}>{c || '□'}</span>)}
+                  </p>
+                )}
+              </div>
             ))}
-          </ul>
-          {report.auto_named > 0 && (
-            <>
-              <p className="text-ink-2">{t('submissions.sheet_read')}</p>
-              {report.sections.filter((s) => s.read).map((s, i) => (
-                <p key={i} className="font-mono text-[13px] leading-6 break-words text-ink">
-                  <span className="block font-sans text-[11px] leading-5 text-ink-3">{s.label}</span>
-                  {s.read.map((c, j) => <span key={j} className={cx('mr-2 inline-block', !c && 'text-amber-300')} title={c ? undefined : t('submissions.sheet_unread')}>{c || '□'}</span>)}
-                </p>
-              ))}
-            </>
-          )}
-          {report.sections.some((s) => s.missing) && (
-            <>
-              <p className="text-amber-200">{t('submissions.sheet_missing')}</p>
-              {report.sections.filter((s) => s.missing).map((s, i) => (
-                <p key={i} className="font-mono text-[13px] leading-6 break-words text-amber-200">
-                  <span className="block font-sans text-[11px] leading-5 text-ink-3">{s.label}</span>
-                  {s.missing.map((c) => <span key={c} className="mr-2 inline-block">{c}</span>)}
-                </p>
-              ))}
-            </>
-          )}
-          {report.cut > 0 && <p className="text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
-          {report.unnamed > 0 && <p className="text-amber-200">{t('submissions.sheet_unnamed', { count: report.unnamed })}</p>}
-        </div>
+          </div>
+        </details>
       )}
       {!report.sections?.length && report.glyphs > 0 && report.recognized === 0 && <p className="text-[13px] text-amber-200">{t('submissions.note_no_names')}</p>}
       {report.unreadable.length > 0 && <p className="text-[13px] break-words text-amber-200">{t('submissions.note_unreadable', { names: report.unreadable.slice(0, 10).join(', '), count: report.unreadable.length })}</p>}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[460px] text-left text-[13px]">
-          <caption className="sr-only">{t('submissions.sets_title')}</caption>
-          <thead className="text-[11px] text-ink-3">
-            <tr className="border-b border-line">
-              <th className="py-1.5 pr-3 font-medium">{t('guidelines.required')}</th>
-              <th className="py-1.5 pr-3 font-medium">{t('submissions.col_status')}</th>
-              <th className="py-1.5 font-medium">{t('submissions.col_missing')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.sets.map((s) => (
-              <tr key={s.id} className="border-b border-line-soft align-top">
-                <td className="py-1.5 pr-3 text-ink">{labelOf(s.id)}</td>
-                <td className={cx('py-1.5 pr-3 whitespace-nowrap', SET_CLS[s.status])}>
-                  {t(`submissions.set_${s.status}`)}
-                  {s.total > 0 && <span className="ml-1.5 font-mono text-[11px] text-ink-4 tabular-nums">{s.found}/{s.total}</span>}
-                </td>
-                <td className="py-1.5 font-mono text-xs break-words text-ink-2">
-                  {s.missing.slice(0, MAX_CHARS).join(' ')}
-                  {s.missing.length > MAX_CHARS && ` +${s.missing.length - MAX_CHARS}`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

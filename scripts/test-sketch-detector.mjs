@@ -1,6 +1,6 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
-import { shapeOf, SUFFIX_EXAMPLES, suggestGlyphs } from '../src/services/glyphGuide.js';
+import { extraMissing, reportSets, shapeOf, SUFFIX_EXAMPLES } from '../src/services/glyphGuide.js';
 import { assign, buildReference, readAlternates, readLigatures, readOrdered } from '../src/services/glyphReader.js';
 import { eraseGrid, isFrame, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
@@ -179,7 +179,17 @@ for (const c of [...LATIN1, ...EXT]) assert.notEqual(shapeOf(c).kind, 'plain', `
 assert.deepEqual(shapeOf('ì'), { ch: 'ì', name: 'igrave', kind: 'mark', base: 'ı', mark: 'grave' });
 assert.deepEqual(['į', 'ģ', 'ď', 'ç', 'ņ'].map((c) => [shapeOf(c).base, shapeOf(c).mark]), [['i', 'ogonek'], ['g', 'commaturned'], ['d', 'caronslim'], ['c', 'cedilla'], ['n', 'commabelow']]);
 r = ev(600, [...LATIN1.filter((c) => !'Þßþ'.includes(c)), 'fi']);
-assert.deepEqual(suggestGlyphs(r).slice(0, 1).map((s) => [s.id, s.blocking, s.need, s.glyphs.map((g) => g.name)]), [['latin1_supplement', true, 3, ['Thorn', 'germandbls', 'thorn']]]);
-assert.deepEqual(suggestGlyphs({ sets: [checkSet('core_slots', indexNames([])), checkSet('liga_basic', indexNames(['fi', 'fl']))] }), [], 'lengkap / manual → tanpa saran');
+assert.deepEqual(reportSets(r).slice(0, 1).map((s) => [s.id, s.blocking, s.guide.map((g) => g.name)]), [['latin1_supplement', true, ['Thorn', 'germandbls', 'thorn']]]);
+assert.deepEqual(reportSets({ sets: [checkSet('core_slots', indexNames([])), checkSet('liga_basic', indexNames(['fi', 'fl']))] }).map((s) => [s.open, s.guide]), [[false, []], [false, []]], 'lengkap / manual → tanpa saran');
+// Huruf biasa cukup didaftar (A–Z, a–z, 0–9 terpisah), tanpa kartu bentuk.
+const partial = checkSet('ascii_core', indexNames(SET_DEFS.ascii_core.chars.filter((c) => !'YZz89'.includes(c))));
+const [asciiRow] = reportSets({ sets: [partial] });
+assert.deepEqual([asciiRow.groups.map((g) => g.join('')), asciiRow.guide], [['YZ', 'z', '89'], []]);
+assert.deepEqual(extraMissing({ sets: [partial], sections: [{ missing: ['Z', '×'] }, {}] }), ['×']);
+assert.deepEqual(extraMissing({ sets: [partial] }), [], 'laporan lama tanpa sections');
+// Kurang berapa glyph untuk tier berikutnya; tidak dobel bila tertahan set.
+assert.deepEqual(ev(299, [...LATIN1]).next, { tier: 'standard', short: 1, sets: [] });
+assert.deepEqual(ev(299, []).next.sets, ['latin1_supplement']);
+assert.deepEqual([ev(600, []).next, ev(10, []).next], [null, null]);
 
 console.log('Sketch Detector OK — nama glyph, set, tier/flag, artboard kosong & path lolos.');

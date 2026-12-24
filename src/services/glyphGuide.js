@@ -35,21 +35,42 @@ export function shapeOf(ch) {
   return { ch, name, kind: 'mark', base: dotless ?? base, mark: DRAWN_AS[ch] ?? MARKS[mark] };
 }
 
+/** Urutan & kelompok karakter ASCII, supaya V–Z, s–z dan 7–9 tidak menyatu. */
+const ASCII_GROUPS = [/[A-Z]/, /[a-z]/, /[0-9]/];
+const grouped = (chars) => {
+  const groups = ASCII_GROUPS.map((re) => chars.filter((c) => c.length === 1 && re.test(c)));
+  return [...groups, chars.filter((c) => !groups.flat().includes(c))].filter((g) => g.length);
+};
+
 /**
- * Set yang belum lengkap → saran, set penahan tier lebih dulu. Glyph dengan aksen yang sama
- * dikelompokkan, karena satu aksen cukup digambar sekali.
+ * Set wajib untuk laporan, yang menahan tier lalu yang belum lengkap lebih dulu. `groups` = semua yang
+ * kurang; `guide` = hanya glyph yang bentuknya perlu dijelaskan (aksen, bentuk khusus, ligatur). Glyph
+ * dengan aksen yang sama dikelompokkan, karena satu aksen cukup digambar sekali.
  */
-export function suggestGlyphs(report) {
+export function reportSets(report) {
   const held = report.blocked?.sets ?? [];
   const order = (g) => (g.kind === 'mark' ? 1 + MARK_IDS.indexOf(g.mark) : 0);
+  const rank = (s) => (s.blocking ? 0 : s.open ? 1 : 2);
   return report.sets
-    .filter((s) => (s.status === 'PARTIAL' || s.status === 'MISSING') && SET_DEFS[s.id])
-    .map((s) => ({
-      id: s.id,
-      blocking: held.includes(s.id),
-      need: s.total - s.found,
-      example: SUFFIX_EXAMPLES[s.id] ?? null,
-      glyphs: s.missing.map(shapeOf).sort((a, b) => order(a) - order(b)),
-    }))
-    .sort((a, b) => b.blocking - a.blocking);
+    .map((s) => {
+      const open = (s.status === 'PARTIAL' || s.status === 'MISSING') && !!SET_DEFS[s.id];
+      return {
+        id: s.id,
+        status: s.status,
+        found: s.found,
+        total: s.total,
+        open,
+        blocking: held.includes(s.id),
+        example: open ? (SUFFIX_EXAMPLES[s.id] ?? null) : null,
+        groups: grouped(s.missing),
+        guide: open ? s.missing.map(shapeOf).filter((g) => g.kind !== 'plain').sort((a, b) => order(a) - order(b)) : [],
+      };
+    })
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+/** Karakter di label lembar yang belum digambar dan tidak termasuk set wajib yang kurang. */
+export function extraMissing(report) {
+  const known = new Set(report.sets.flatMap((s) => s.missing));
+  return [...new Set((report.sections ?? []).flatMap((s) => s.missing ?? []))].filter((c) => !known.has(c));
 }

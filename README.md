@@ -103,8 +103,8 @@ hanya bergantung pada `user_roles`, bukan email.
 - **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk
   `pending_approval`). `latin1_supplement` / `latin_extended` / `calt_or_ss` kurang → tier ditahan +
   `TIER_UPGRADE_BLOCKED_MISSING_SET`. Set wajib lain hanya dilaporkan. Isi set: `src/services/sketchDefs.js`.
-- **Saran glyph:** set yang kurang ditampilkan sebagai gambar acuan (Inter) + cara membentuk + nama ekspor, set penahan tier lebih
-  dulu. Dihitung dari laporan tersimpan (`src/services/glyphGuide.js`), jadi setoran lama ikut mendapatkannya.
+- **Kelengkapan set:** karakter yang kurang didaftar per set, set penahan tier lebih dulu. Glyph beraksen, bentuk khusus & ligatur
+  juga mendapat gambar acuan (Inter) + cara membentuk + nama ekspor. Dihitung dari laporan tersimpan (`src/services/glyphGuide.js`), jadi setoran lama ikut mendapatkannya.
 - **Opsi setoran:** edit nama / kategori / target tier, deteksi ulang, dan hapus permanen (baris, file semua versi, riwayat
   review). Designer: miliknya selama `draft` / `pending_approval` / `needs_revision`; Lead/Admin: semua kecuali `promoted`.
   Deteksi ulang tidak tersedia untuk setoran dengan banyak file artboard, karena nama file disederhanakan saat diunggah.
