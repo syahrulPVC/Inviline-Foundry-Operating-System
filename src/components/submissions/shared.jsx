@@ -135,6 +135,17 @@ export function DetectionReport({ report, targetTier }) {
               ))}
             </>
           )}
+          {report.sections.some((s) => s.missing) && (
+            <>
+              <p className="text-amber-200">{t('submissions.sheet_missing')}</p>
+              {report.sections.filter((s) => s.missing).map((s, i) => (
+                <p key={i} className="font-mono text-[13px] leading-6 break-words text-amber-200">
+                  <span className="block font-sans text-[11px] leading-5 text-ink-3">{s.label}</span>
+                  {s.missing.map((c) => <span key={c} className="mr-2 inline-block">{c}</span>)}
+                </p>
+              ))}
+            </>
+          )}
           {report.cut > 0 && <p className="text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
           {report.unnamed > 0 && <p className="text-amber-200">{t('submissions.sheet_unnamed', { count: report.unnamed })}</p>}
         </div>

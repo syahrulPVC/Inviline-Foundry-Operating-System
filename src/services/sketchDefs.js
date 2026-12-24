@@ -4,6 +4,9 @@
  *
  * Aturan tier berasal dari `public.font_guidelines_rules`; di sini hanya definisi isi set.
  */
+import { PUNCT_CHARS } from './glyphReader.js';
+import { isFrame, matchCaptions, splitTouching } from './sheetLayout.js';
+
 export const TIERS = ['lite', 'standard', 'pro', 'extended'];
 export const SUBMISSION_FLAGS = ['BELOW_MIN', 'TIER_UPGRADE_BLOCKED_MISSING_SET'];
 export const SUBMISSION_STATUS = ['draft', 'pending_approval', 'needs_revision', 'approved', 'promoted', 'hold_internal'];
@@ -274,9 +277,9 @@ function unionFind() {
 /** Gabungan dua bentuk; `runs` ikut digabung untuk pembaca bentuk (glyphReader). */
 export const mergeShapes = (a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1), area: a.area + b.area, parts: (a.parts ?? 1) + (b.parts ?? 1), runs: [...(a.runs ?? []), ...(b.runs ?? [])] });
 
-/** Bentuk yang saling tersambung (8 arah) di piksel RGBA → kotak { x0, y0, x1, y1, area }, tepi akhir eksklusif. */
-export function findShapes(data, width, height) {
-  const on = inkTest(data);
+/** Bentuk yang saling tersambung (8 arah) di piksel RGBA (atau `mask` 1/0) → kotak { x0, y0, x1, y1, area }, tepi akhir eksklusif. */
+export function findShapes(data, width, height, mask = null) {
+  const on = mask ? (i) => mask[i >> 2] === 1 : inkTest(data);
   const uf = unionFind();
   const runs = [];
   let prev = [];
@@ -316,6 +319,7 @@ const SECTION_CHARS = [
   [/lower\s*case|huruf kecil/i, ASCII_CORE.slice(26, 52)],
   [/numeric|numeral|number|digit|figure|angka/i, ASCII_CORE.slice(52)],
 ];
+const READABLE_PUNCT = new Set(PUNCT_CHARS);
 /** Bagian yang glyph-nya dibaca dari bentuk (glyphReader). */
 const SECTION_READ = [
   ['punct', /punct|symbol|currency|tanda baca|simbol|mata uang/i],
@@ -335,27 +339,34 @@ const isHeading = (text) => /\p{L}{3}|^\s*ss\s*\d{1,2}\b/iu.test(text) && !/asce
 
 /**
  * Bagian-bagian satu glyph (titik i, aksen, `=`, `%`, `…`, `“`)? `h` = tinggi huruf besar lembar ini,
- * `near` = celah terbesar yang masih dianggap satu tanda.
+ * `near` = celah terbesar yang masih dianggap satu tanda, `tall` = tinggi terbesar tanda yang kotaknya bertumpuk.
  */
-function sameGlyph(a, b, h, near) {
+function sameGlyph(a, b, h, near, tall) {
   const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
   if (overlap >= 0.5 * Math.min(a.x1 - a.x0, b.x1 - b.x0)) return true;
   const ha = a.y1 - a.y0;
   const hb = b.y1 - b.y0;
+  // Lingkaran kedua `‰` menyentuh lingkaran pertama, sejajar di bawah.
+  if (tall > 0.9 && overlap > 0 && Math.min(ha, hb) < 0.5 * h && Math.abs(a.y1 - b.y1) < 0.08 * h) return true;
   if (Math.abs(a.y0 + a.y1 - b.y0 - b.y1) > 0.1 * h) return false;
+  // Dua garis pendek berurutan = `–` lalu `—`, bukan satu tanda.
+  if (overlap <= 0 && a.x1 - a.x0 > 2 * ha && b.x1 - b.x0 > 2 * hb) return false;
   // Tanda kecil berdampingan sangat rapat, atau tanda sedang yang kotaknya bertumpuk (« »).
-  return overlap > 0 ? Math.max(ha, hb) < 0.75 * h : -overlap <= near && Math.max(ha, hb) < 0.62 * h && Math.min(ha, hb) > 0.8 * Math.max(ha, hb);
+  return overlap > 0 ? Math.max(ha, hb) < tall * h : -overlap <= near && Math.max(ha, hb) < 0.62 * h && Math.min(ha, hb) > 0.8 * Math.max(ha, hb);
 }
 
 /**
  * Kelompokkan bentuk pada satu lembar menjadi glyph dalam urutan baca. Nama hanya diisi bila pasti:
- * bagian huruf besar / huruf kecil / angka yang jumlahnya tepat 26 / 26 / 10. Bagian tanda baca & multilingual dibaca
- * oleh `reader` bila diberikan; selain itu kosong.
+ * bagian huruf besar / huruf kecil / angka yang jumlahnya tepat 26 / 26 / 10. Bagian yang kurang, tanda baca &
+ * multilingual dibaca oleh `reader` bila diberikan; selain itu kosong.
  * @param labels teks label bagian [{ text, y }] (y = garis dasar teks, satuan sama dengan `shapes`)
- * @param reader { punct, multi, liga, alt }(rows, h, own, suffix) → [{ name }] sejajar dengan rows.flat()
- * @returns {{ names: string[], sections: { label: string, count: number, read?: string[] }[] }}
+ * @param captions baris label satu karakter di bawah/atas kotak glyph (lihat splitTexts) = isi yang diharapkan
+ * @param paths bentuk per path vektor, untuk memisahkan glyph yang menempel
+ * @param reader { punct, multi, liga, alt, mixed }(rows, h, own, suffix) → [{ name }] sejajar dengan rows.flat();
+ *   order(line, h, slots) → [{ name }] untuk urutan yang diketahui tetapi mungkin ada yang hilang
+ * @returns {{ names: string[], sections: { label: string, count: number, read?: string[], missing?: string[] }[] }}
  */
-export function readSheet(shapes, { width, height, labels = [], reader = null }) {
+export function readSheet(shapes, { width, height, labels = [], captions = [], paths = [], reader = null }) {
   // Garis pemisah & bingkai lembar bukan glyph.
   let parts = shapes.filter((s) => !(s.x1 - s.x0 > 0.5 * width && (s.y1 - s.y0 < 0.02 * height || s.y1 - s.y0 > 0.5 * height)));
   if (!parts.length) return { names: [], cut: 0, sections: [] };
@@ -363,6 +374,8 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
   let h = heights[Math.floor(heights.length * 0.8)];
   // Garis bantu pendek: sangat tipis dan jauh lebih panjang dari `—`.
   parts = parts.filter((s) => !(s.x1 - s.x0 > 3 * h && s.y1 - s.y0 < 0.08 * h));
+  // Logo / hiasan jauh lebih tinggi dari huruf; kotak panduan metrik di samping baris.
+  parts = parts.filter((s) => s.y1 - s.y0 <= 3 * h && !(s.y1 - s.y0 > 1.3 * h && isFrame(s)));
   const heads = labels.filter((l) => isHeading(l.text)).sort((a, b) => a.y - b.y);
   const groups = new Map();
   for (const s of parts) {
@@ -372,9 +385,16 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
   const found = [];
   let cut = 0; // glyph yang menyentuh tepi kiri/kanan lembar: kemungkinan terpotong artboard
   const own = new Map(); // huruf A–Z a–z lembar ini, dasar untuk membaca aksen
+  const bands = [];
   for (const at of [...groups.keys()].sort((a, b) => a - b)) {
+    const label = heads[at]?.text ?? '';
+    // "Alternate Uppercase" / "Stylistic Set 1" adalah varian, bukan A–Z yang utama.
+    const kinds = SECTION_READ.filter(([, re]) => re.test(label)).map(([kind]) => kind);
+    const read = kinds.includes('liga') && kinds.includes('alt') ? 'mixed' : kinds[0];
+    const variant = ['alt', 'liga', 'mixed'].includes(read);
+    // Ligatur boleh tersusun dari beberapa path berdampingan, jadi tidak dipisah.
+    if (paths.length && !variant) groups.set(at, groups.get(at).flatMap((s) => splitTouching(s, paths, h, mergeShapes, read === 'multi')));
     const rows = [];
-    const lines = [];
     for (const s of groups.get(at).sort((a, b) => a.y0 - b.y0)) {
       const row = rows.at(-1);
       if (row && s.y0 - row.y1 <= 0.25 * h) {
@@ -382,13 +402,24 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
         row.y1 = Math.max(row.y1, s.y1);
       } else rows.push({ y1: s.y1, items: [s] });
     }
+    bands.push({ label, read, variant, rows });
+  }
+  // Satu baris caption milik satu baris glyph di seluruh lembar, bukan per bagian.
+  const slotsOf = matchCaptions(bands.filter((b) => !b.variant).flatMap((b) => b.rows.map((r) => r.items)), captions, h);
+  for (const { label, read, variant, rows } of bands) {
+    const lines = [];
+    const slots = new Map();
+    const known = variant ? undefined : SECTION_CHARS.find(([re]) => re.test(label))?.[1];
     let count = 0;
     const gaps = []; // celah antar glyph bersebelahan
+    // Huruf kecil yang rapat (m n) bukan satu tanda seperti `"`.
+        const strict = known && rows.reduce((n, r) => n + joinRow(r.items, h).length, 0) < known.length;
     for (const { items } of rows) {
-      let line = joinParts(items, h, 0.1 * h);
-      // Jarak antar glyph longgar → celah di dalam `"` dan `…` juga lebih longgar.
-      const space = line.slice(1).map((g, i) => g.x0 - line[i].x1).sort((a, b) => a - b)[Math.floor(line.length / 2)] ?? 0;
-      if (0.4 * space > 0.1 * h) line = joinParts(items, h, Math.min(0.4 * space, 0.3 * h));
+      const row = slotsOf.get(items);
+      // Aksen glyph bersebelahan (í î) juga boleh rapat atau bertumpuk.
+      const apart = strict || (row ? row.every((s) => ASCII_CORE.includes(s.char)) : read === 'multi');
+      const line = apart ? joinParts(items, h, -1, 0) : joinRow(items, h, row || read === 'punct' ? 0.95 : 0.75);
+      if (row) slots.set(line, row);
       for (const g of line) {
         g.cut = g.x1 >= width - 1 ? 1 : g.x0 <= 1 ? -1 : 0;
         if (g.x1 >= width || g.x0 <= 0) cut += 1;
@@ -397,10 +428,10 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
       count += line.length;
       gaps.push(...line.slice(1).map((g, i) => ({ line, i, gap: g.x0 - line[i].x1 })));
     }
-    const label = heads[at]?.text ?? '';
-    // "Alternate Uppercase" / "Stylistic Set 1" adalah varian, bukan A–Z yang utama.
-    const read = SECTION_READ.find(([, re]) => re.test(label))?.[0];
-    const known = read === 'alt' || read === 'liga' ? undefined : SECTION_CHARS.find(([re]) => re.test(label))?.[1];
+    if (slots.size) {
+      found.push(...captionSections(label, read, lines, slots, { h, own, reader }));
+      continue;
+    }
     // Huruf yang digambar terpisah (mis. batang & lengan k): celahnya jauh lebih sempit dari jarak antar huruf.
     const extra = known ? count - known.length : 0;
     const split = extra > 0 && extra <= 3 ? gaps.sort((a, b) => a.gap - b.gap).slice(0, extra) : [];
@@ -410,21 +441,67 @@ export function readSheet(shapes, { width, height, labels = [], reader = null })
     }
     const named = known?.length === count ? known : null;
     if (named) lines.flatMap((l) => l.map((glyph) => ({ glyph, baseline: baselineOf(l) }))).forEach((g, i) => own.set(named[i], g));
+    // Ada yang hilang → cocokkan bentuk dengan urutan yang diketahui, bukan menebak dari posisi.
+    if (!named && known && count < known.length && reader?.order) {
+      const names = readOrder(lines, known.map((char) => ({ char })), { h, own, reader });
+      found.push({ label, count, lines, names, auto: true, missing: known.filter((c) => !names.includes(c)) });
+      continue;
+    }
     found.push({ label, count, lines, names: named ?? Array(count).fill(''), read: named ? null : read });
   }
-  if (own.has('H')) h = own.get('H').glyph.y1 - own.get('H').glyph.y0;
+  const flat = [...'HEITLFNMKPRBD'].find((c) => own.has(c));
+  if (flat) h = own.get(flat).glyph.y1 - own.get(flat).glyph.y0;
   for (const s of found) {
     if (!reader || !s.read) continue;
-    s.names = reader[s.read](s.lines, h, own, suffixOf(s.label)).map((x) => x.name);
+    s.names = reader[s.read](s.lines, h, own, suffixOf(s.label), s.slots).map((x) => x.name);
     s.auto = true;
+    if (s.slots) s.missing = s.slots.flat().map((c) => c.char).filter((c) => READABLE_PUNCT.has(c) && !s.names.includes(c));
   }
-  return { names: found.flatMap((s) => s.names), cut, sections: found.map(({ label, count, auto, names }) => ({ label, count, ...(auto && { read: names }) })) };
+  return { names: found.flatMap((s) => s.names), cut, sections: found.map(({ label, count, auto, names, missing }) => ({ label, count, ...(auto && { read: names }), ...(missing?.length && { missing }) })) };
+}
+/** Baca glyph berurutan terhadap `slots` ({ char, x? }); huruf yang dikenali masuk `own`. */
+function readOrder(lines, slots, { h, own, reader }) {
+  const glyphs = lines.flatMap((l) => l.map((glyph) => ({ glyph, baseline: baselineOf(l) })));
+  const names = reader.order(glyphs, h, slots).map((x) => x.name);
+  names.forEach((n, i) => n && own.set(n, glyphs[i]));
+  return names;
+}
+/** Bagian dengan caption: baris huruf/angka dibaca berurutan, baris lain oleh pembaca tanda baca. */
+function captionSections(label, read, lines, slots, ctx) {
+  const out = [];
+  for (const line of lines) {
+    const row = slots.get(line);
+    const plain = row?.every((s) => ASCII_CORE.includes(s.char));
+    if (plain) {
+      const full = row.length === line.length;
+      const names = full ? row.map((s) => s.char) : ctx.reader?.order ? readOrder([line], row, ctx) : Array(line.length).fill('');
+      if (full) line.forEach((glyph, i) => ctx.own.set(names[i], { glyph, baseline: baselineOf(line) }));
+      const missing = names.some(Boolean) ? row.map((s) => s.char).filter((c) => !names.includes(c)) : [];
+      out.push({ label: `${label} (${row[0].char}–${row.at(-1).char})`.trim(), count: line.length, lines: [line], names, auto: !full && names.some(Boolean), missing });
+      continue;
+    }
+    // Baris tanda baca berurutan dibaca bersama: satu karakter dipakai sekali di seluruhnya.
+    let last = out.at(-1);
+    if (!last?.read) out.push((last = { label, count: 0, lines: [], names: [], read: row ? 'punct' : (read ?? 'punct'), slots: [] }));
+    last.lines.push(line);
+    last.count += line.length;
+    last.names.push(...line.map(() => ''));
+    last.slots.push(row ?? []);
+  }
+  return out;
+}
+
+/** joinParts dengan celah tanda (`"`, `…`) mengikuti jarak antar glyph baris itu. */
+function joinRow(items, h, tall) {
+  const line = joinParts(items, h, 0.1 * h, tall);
+  const space = line.slice(1).map((g, i) => g.x0 - line[i].x1).sort((a, b) => a - b)[Math.floor(line.length / 2)] ?? 0;
+  return 0.4 * space > 0.1 * h ? joinParts(items, h, Math.min(0.4 * space, 0.3 * h), tall) : line;
 }
 /** Satukan bentuk satu baris menjadi glyph, urut dari kiri. */
-function joinParts(items, h, near) {
+function joinParts(items, h, near, tall = 0.75) {
   const uf = unionFind();
   items.forEach(uf.add);
-  items.forEach((a, i) => items.forEach((b, j) => { if (j > i && sameGlyph(a, b, h, near)) uf.join(i, j); }));
+  items.forEach((a, i) => items.forEach((b, j) => { if (j > i && sameGlyph(a, b, h, near, tall)) uf.join(i, j); }));
   // Dua titik yang mengapit batang tipis (ï Ï): tidak menimpa batangnya, tetapi tetap satu glyph.
   items.forEach((a, i) => items.forEach((b, j) => {
     const ha = a.y1 - a.y0;
