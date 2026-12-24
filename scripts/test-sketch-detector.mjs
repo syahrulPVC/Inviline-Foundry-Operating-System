@@ -1,7 +1,7 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
 import { extraMissing, reportSets, shapeOf, SUFFIX_EXAMPLES } from '../src/services/glyphGuide.js';
-import { assign, buildReference, readAlternates, readLigatures, readOrdered } from '../src/services/glyphReader.js';
+import { assign, buildReference, readAlternates, readLigatures, readOrdered, quoteOf } from '../src/services/glyphReader.js';
 import { eraseGrid, isFrame, joinPieces, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
@@ -208,5 +208,14 @@ assert.deepEqual(extraMissing({ sets: [partial] }), [], 'laporan lama tanpa sect
 assert.deepEqual(ev(299, [...LATIN1]).next, { tier: 'standard', short: 1, sets: [] });
 assert.deepEqual(ev(299, []).next.sets, ['latin1_supplement']);
 assert.deepEqual([ev(600, []).next, ev(10, []).next], [null, null]);
+
+// Kutip: batang lurus (boleh miring) vs berkepala bulat di atas / bawah.
+const stroke = (at, width, x = 0) => Array.from({ length: 30 }, (_, y) => ({ y0: y, x0: Math.round(x + at(y)), x1: Math.round(x + at(y) + width(y)) }));
+const comma = [(y) => (y < 14 ? 0 : 10 - (y - 14) * 0.6), (y) => (y < 14 ? 18 : Math.max(5, 9 - (y - 14) * 0.3))];
+const turned = comma.map((f, k) => (k ? (y) => f(29 - y) : (y) => 18 - f(29 - y) - comma[1](29 - y)));
+const mark = (...strokes) => quoteOf({ runs: strokes.flat(), parts: strokes.length });
+const lean = (k) => [(y) => 20 + k * y, () => 14];
+assert.deepEqual([mark(stroke(...lean(0.25))), mark(stroke(...lean(-0.25))), mark(stroke(...lean(-0.25)), stroke(...lean(-0.25), 24))], ['`', "'", '"'], 'kutip lurus yang miring');
+assert.deepEqual([mark(stroke(...turned)), mark(stroke(...comma)), mark(stroke(...turned), stroke(...turned, 24)), mark(stroke(...comma), stroke(...comma, 24))], ['‘', '’', '“', '”'], 'kutip lengkung');
 
 console.log('Sketch Detector OK — nama glyph, set, tier/flag, artboard kosong & path lolos.');

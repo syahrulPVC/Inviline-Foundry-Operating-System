@@ -372,11 +372,45 @@ export function readOrdered(glyphs, h, slots, ref) {
 /** Karakter yang tertulis di caption dekat glyph lebih mungkin benar daripada kembarannya; pengaruhnya habis setelah NEAR kotak. */
 const CAPTION_BONUS = 0.2;
 const NEAR = 6;
+/** Simpangan tepi terbesar (relatif lebar batang) yang masih dianggap lurus. */
+const STRAIGHT_EDGE = 0.08;
+/** Kemiringan batang ke kanan bawah yang menandakan ` dan bukan '. */
+const GRAVE_LEAN = 0.1;
+/**
+ * Kutip di atas menurut bentuk coretan kirinya: tepi lurus = ` ' ", kepala di atas = ’ ”, kepala di bawah = ‘ “.
+ * Kutip lurus boleh miring; font acuan tidak punya contohnya.
+ */
+export function quoteOf(g) {
+  const byRow = new Map();
+  for (const x of g.runs) byRow.set(x.y0, [...(byRow.get(x.y0) ?? []), x]);
+  const pair = g.parts === 2;
+  const rows = [...byRow.values()].filter((x) => x.length === (pair ? 2 : 1)).map((x) => x.reduce((a, b) => (b.x0 < a.x0 ? b : a))).sort((a, b) => a.y0 - b.y0);
+  if (g.parts > 2 || rows.length < 8) return '';
+  const wide = (list) => list.reduce((n, x) => n + x.x1 - x.x0, 0) / list.length;
+  // Ujung yang membulat tidak ikut dinilai.
+  const body = rows.slice(Math.ceil(rows.length * 0.2), Math.floor(rows.length * 0.8));
+  const bend = (edge) => {
+    const [a, b] = [body[0], body.at(-1)];
+    return Math.max(...body.map((x) => Math.abs(x[edge] - a[edge] - ((b[edge] - a[edge]) * (x.y0 - a.y0)) / (b.y0 - a.y0)))) / wide(body);
+  };
+  if (Math.max(bend('x0'), bend('x1')) <= STRAIGHT_EDGE + 1 / wide(body)) {
+    if (pair) return '"';
+    const [a, b] = [body[0], body.at(-1)];
+    return (b.x0 + b.x1 - a.x0 - a.x1) / 2 / (b.y0 - a.y0) > GRAVE_LEAN ? '`' : "'";
+  }
+  const half = Math.floor(rows.length / 2);
+  const closing = wide(rows.slice(0, half)) > wide(rows.slice(-half));
+  return closing ? (pair ? '”' : '’') : pair ? '“' : '‘';
+}
+const QUOTES = '`\'"‘’“”';
+/** Biaya terbesar agar `˛` dianggap cermin dari `¸` lembar itu. */
+const MIRROR_COST = 0.15;
+
 /**
  * Tanda yang bentuknya sama dan hanya berbeda ukuran dibandingkan dengan sesamanya di lembar itu:
  * garis terpendek = `-`, titik tengah yang jelas lebih besar dari `.` = `•`. Tanda kurung sudut mengikuti pasangannya.
  */
-function settleTwins(read, glyphs) {
+function settleTwins(read, glyphs, h) {
   const out = read.map((x) => ({ ...x }));
   const width = (i) => glyphs[i].x1 - glyphs[i].x0;
   const at = (c) => out.findIndex((x) => x.name === c);
@@ -397,6 +431,19 @@ function settleTwins(read, glyphs) {
     if (i < 0 && j > 0 && out[j - 1].name === wrongOpen && at(wrongClose) < 0) out[j - 1].name = open;
     if (j < 0 && i >= 0 && out[i + 1]?.name === wrongClose && at(wrongOpen) < 0) out[i + 1].name = close;
   }
+  // Kutip dinilai bersama: dipakai hanya bila tiap glyph mendapat tanda yang berbeda.
+  const quotes = out.flatMap((x, i) => (x.name && QUOTES.includes(x.name) ? [i] : []));
+  const shapes = quotes.map((i) => quoteOf(glyphs[i]));
+  if (shapes.every(Boolean) && new Set(shapes).size === shapes.length) quotes.forEach((i, k) => { out[i].name = shapes[k]; });
+  // `˛` sering digambar sebagai cermin `¸`.
+  const cedilla = at('¸');
+  if (cedilla >= 0 && at('˛') < 0) {
+    const own = features(glyphs[cedilla], h);
+    const flip = (g) => ({ ...g, runs: g.runs.map((x) => ({ ...x, x0: g.x0 + g.x1 - x.x1, x1: g.x0 + g.x1 - x.x0 })) });
+    const near = (i) => Math.abs(glyphs[i].y0 - glyphs[cedilla].y0) < 0.1 * h;
+    const hook = out.findIndex((x, i) => i !== cedilla && (!x.name || x.cost > SURE) && near(i) && shapeCost(features(flip(glyphs[i]), h), own) <= MIRROR_COST);
+    if (hook >= 0) out[hook].name = '˛';
+  }
   return out;
 }
 
@@ -414,7 +461,7 @@ export function readPunctuation(rows, h, ref, expected = []) {
       row.map((g, i) => chars.map((c, j) => handicap(c) - bonus(g, c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
   });
   const read = nameAll(cost, chars);
-  return expected.some((s) => s?.length) ? read : settleTwins(read, rows.flat());
+  return expected.some((s) => s?.length) ? read : settleTwins(read, rows.flat(), h);
 }
 
 /** Badan i/j: semua baris di bawah celah kosong terakhir. */
