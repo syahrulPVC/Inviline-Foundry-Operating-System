@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { categoryLabel } from '../data/categories.js';
 import { UI_FALLBACK_FONT, useCatalogFontFace } from '../hooks/useCatalogFontFace.js';
@@ -35,7 +35,7 @@ function failureCopy(reason, t) {
 }
 
 /** Kartu katalog (datar: tanpa tilt/spotlight per kartu, karena ada 134+): nama font dirender dengan file aslinya, atau font sistem bila file gagal dimuat. */
-export default function CatalogFontCard({ font: f, onSelect, navigate }) {
+export default function CatalogFontCard({ font: f, onSelect, navigate, selected = null }) {
   const { t } = useI18n();
   const style = previewStyle(f);
   const { ref, status, reason, fontFamily } = useCatalogFontFace({
@@ -50,8 +50,9 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
   const { label, text: failText } = failureCopy(reason, t);
 
   return (
-    <div className="catalog-card group min-w-0 overflow-hidden rounded-xl border border-line bg-panel transition-[border-color] duration-180 hover:border-line-bright">
-      <button type="button" onClick={() => onSelect(f.id)} className="block w-full cursor-pointer text-left">
+    <div className={cx('catalog-card group min-w-0 overflow-hidden rounded-xl border bg-panel transition-[border-color] duration-180', selected ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-line-bright')}>
+      {/* `selected` null = kartu biasa; true/false = mode pilih (isi massal). */}
+      <button type="button" aria-pressed={selected ?? undefined} onClick={(e) => onSelect(f.id, e)} className="block w-full cursor-pointer text-left">
         <div
           ref={ref}
           className="relative flex h-32 items-center overflow-hidden border-b border-line-soft bg-forge px-5 text-4xl leading-tight text-ink"
@@ -60,6 +61,11 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
           data-preview={status}
           title={status === 'ready' ? style.file_name ?? style.name : undefined}
         >
+          {selected !== null && (
+            <span className={cx('absolute top-2 left-2 z-1 grid size-5 place-items-center rounded border', selected ? 'border-ink bg-ink text-forge' : 'border-line-control bg-forge')} aria-hidden="true">
+              {selected && <Check className="size-3.5" strokeWidth={3} />}
+            </span>
+          )}
           {/* py-10: `truncate` memotong secara vertikal juga — beri ruang untuk huruf tinggi & swash. */}
           <span className={cx('truncate py-10 transition-opacity duration-180', loading && 'opacity-70')}>{f.name}</span>
           {loading && (
@@ -87,7 +93,7 @@ export default function CatalogFontCard({ font: f, onSelect, navigate }) {
           <StageBadge status={f.stage_status} />
         </div>
       </button>
-      <QuickJump font={f} navigate={navigate} compact className="border-t border-line-soft px-4 py-2" />
+      {selected === null && <QuickJump font={f} navigate={navigate} compact className="border-t border-line-soft px-4 py-2" />}
     </div>
   );
 }

@@ -25,6 +25,7 @@ npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
 npm run check:xray     # uji X-Ray usWinAscent/usWinDescent, karakter minimum & bantalan samping
 npm run check:sketch   # uji Sketch Detector (nama glyph, set, tier/flag, artboard kosong)
+npm run check:bulk     # uji isi massal katalog: kategori, mood, draf copy, urungkan
 npm run check:bundle   # pastikan password tidak pernah masuk ke build produksi
 npm run check          # semua pemeriksaan di atas + build
 ```
@@ -182,6 +183,15 @@ Opsional. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` dan (opsional) `VITE
 
 Perubahan yang ditolak RLS dikembalikan ke versi server dan dilaporkan di panel **Storage & Sync · Real-Time**
 (Sistem › Pengaturan untuk semua peran, Sistem › Backup & Data untuk Admin; badge di bawah sidebar).
+
+## Isi massal (Katalog)
+
+Tombol **Isi massal** di `#/catalog` membuka mode pilih (klik kartu, Shift+klik untuk rentang, atau semua hasil filter):
+
+- **Kategori & mood:** ganti kategori, tambah atau hapus mood. Filter mood *Belum ada mood* menampilkan yang tersisa.
+- **Draf copy:** disusun lokal dari data katalog & X-Ray (tanpa API) ke `copy_drafts`. Bagian Listing Vault yang kosong bisa ikut
+  diisi; tulisan yang sudah ada tidak ditimpa. Tagline dan pairing tetap diisi manual.
+- Aksi terakhir bisa diurungkan selama mode pilih masih terbuka. Stage font tidak pernah diubah. Logika: `src/services/bulkService.js`.
 
 ## Generator Copy AI (Marketing Kit › Claude)
 
