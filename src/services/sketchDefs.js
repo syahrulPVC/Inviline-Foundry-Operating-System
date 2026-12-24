@@ -237,7 +237,10 @@ export function evaluateTier({ count, names, rules, targetTier = null }) {
   }
   const last = Math.max(TIERS.indexOf(targetTier), TIERS.indexOf(byCount), 0);
   const ids = [...new Set(rules.filter((r) => TIERS.indexOf(r.tier) <= last).flatMap((r) => r.required_sets))];
-  return { detected_tier: detected, tier_by_count: byCount, flags, blocked, min_lite: rules[0].min_glyphs, sets: ids.map((s) => checkSet(s, index)), recognized: index.recognized };
+  // Tier berikutnya tertahan jumlah glyph (bila tertahan set, itu sudah dilaporkan lewat `blocked`).
+  const after = byCount && !blocked ? rules[rules.findIndex((r) => r.tier === byCount) + 1] : null;
+  const next = after ? { tier: after.tier, short: after.min_glyphs - count, sets: after.required_sets.filter((id) => GATING_SETS.includes(id) && checkSet(id, index).status !== 'OK') } : null;
+  return { next, detected_tier: detected, tier_by_count: byCount, flags, blocked, min_lite: rules[0].min_glyphs, sets: ids.map((s) => checkSet(s, index)), recognized: index.recognized };
 }
 
 /**
