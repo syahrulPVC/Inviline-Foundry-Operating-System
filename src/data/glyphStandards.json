@@ -28,7 +28,7 @@
     "source": "MyFonts / Monotype Foundry Platform: 182 karakter di tabelnya, † dari laporan validator, serta Á Ú Ž yang terlewat di tabel (disimpulkan: genap 186)",
     "chars": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789¹²³ªº%$€¥£¢&*@#|áâàäåãæçéêèëíîìïıñóôòöõøœšßúûùüýÿžÁÂÀÄÅÃÆÇÉÊÈËÍÎÌÏÑÓÔÒÖÕØŒŠÚÛÙÜÝŸŽ,:;-–—•.…\"'’‘‚“”„‹›«»/\\?!¿¡()[]{}©®§+×=_°†"
   },
-  "sideBearing": { "chars": "AHIMNOTUVWXYovwx08", "maxDelta": 0.03 },
+  "sideBearing": { "chars": "AHIMNOTUVWXYovwx08", "maxDelta": 0.03, "strict": "HO", "strictDelta": 0.008 },
   "zeroWidthAllowed": ["200B", "200C", "200D", "2060", "FEFF"],
   "upmRange": { "min": 16, "max": 16384 },
   "winMetricMaxRatio": 2,

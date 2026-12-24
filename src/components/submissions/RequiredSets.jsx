@@ -18,12 +18,13 @@ export default function RequiredSets({ report }) {
   const { t } = useI18n();
   const sets = reportSets(report);
   const extra = extraMissing(report);
+  const noted = sets.find((s) => s.guide.length > 0)?.id;
   return (
     <section aria-label={t('submissions.sets_title')} className="rounded-lg bg-field px-3 py-3 text-[13px] ring-1 ring-line">
       <h4 className="font-semibold text-ink">{t('submissions.sets_title')}</h4>
       {report.unnamed > 0 && report.recognized > 0 && <p className="mt-1 text-ink-2">{t('submissions.sheet_unnamed', { count: report.unnamed })}</p>}
       <ul className="mt-1 divide-y divide-line-soft">
-        {sets.map((s) => <SetRow key={s.id} set={s} tier={report.blocked?.tier} />)}
+        {sets.map((s) => <SetRow key={s.id} set={s} tier={report.blocked?.tier} note={s.id === noted} />)}
         {extra.length > 0 && (
           <li className="space-y-1.5 py-3 last:pb-0">
             <p className="text-ink-2">{t('submissions.sheet_missing')}</p>
@@ -43,7 +44,7 @@ function Chars({ chars }) {
   );
 }
 
-function SetRow({ set, tier }) {
+function SetRow({ set, tier, note }) {
   const { t } = useI18n();
   const [all, setAll] = useState(false);
   const total = set.groups.flat().length;
@@ -76,7 +77,7 @@ function SetRow({ set, tier }) {
       )}
       {set.guide.length > 0 && (
         <div className="space-y-2">
-          <p className="text-ink-3">{t('submissions.suggest_note')}</p>
+          {note && <p className="text-ink-3">{t('submissions.suggest_note')}</p>}
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {(all || !more ? set.guide : set.guide.slice(0, FIRST)).map((g) => <GlyphCard key={g.ch} glyph={g} />)}
           </ul>
