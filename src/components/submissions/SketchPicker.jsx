@@ -22,9 +22,10 @@ async function checkFont(file) {
 /** Pilihan kategori, tier & file beserta hasil Sketch Detector. Tidak mengunggah apa pun. `withFonts`: file font ikut diperiksa (bukan ditolak). */
 export function useSketchDetection(rules, initial, { withFonts = false } = {}) {
   const categories = [...new Set(rules.map((r) => r.category))];
+  const first = categories.includes('display') ? 'display' : categories[0];
   const defaultTier = (c) => rules.find((r) => r.category === c && r.is_default_target)?.tier ?? 'standard';
-  const [category, setCategory] = useState(initial?.category ?? categories[0]);
-  const [tier, setTier] = useState(initial?.target_tier ?? defaultTier(categories[0]));
+  const [category, setCategory] = useState(initial?.category ?? first);
+  const [tier, setTier] = useState(initial?.target_tier ?? defaultTier(first));
   const [picked, setPicked] = useState([]);
   const [result, setResult] = useState(null);
   const [fonts, setFonts] = useState([]); // { name, family, codepoints, foundry } | { name, error }

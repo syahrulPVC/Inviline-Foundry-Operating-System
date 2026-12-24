@@ -81,7 +81,7 @@ const LABELS = {
   promo_symbols: 'Promo symbols', prog_ligatures: 'Programming ligatures', full_technical: 'Full technical set',
   core_slots: 'Core icon slots', tags_alias: 'Tags & aliases', weight_consistency: 'Weight consistency', outline_solid_pair: 'Outline / solid pairs',
   multi_state: 'Multi-state icons', semantic_sets: 'Semantic sets', extended_pack: 'Extended pack', full_sprite_spec: 'Full sprite spec',
-  sans_serif: 'Sans Serif', market_eu_uk: 'Market EU / UK', market_id_uk: 'Market ID / UK', global_ui: 'Global UI',
+  sans_serif: 'Sans Serif', slab_serif: 'Slab Serif', market_eu_uk: 'Market EU / UK', market_id_uk: 'Market ID / UK', global_ui: 'Global UI',
 };
 const pretty = (id) => String(id).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 /** Label tampilan untuk kode set / kategori / market dari database. */
