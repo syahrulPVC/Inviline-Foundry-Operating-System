@@ -185,6 +185,13 @@ assert.deepEqual(reportSets(r).slice(0, 1).map((s) => [s.id, s.blocking, s.guide
 assert.deepEqual(reportSets({ sets: [checkSet('core_slots', indexNames([])), checkSet('liga_basic', indexNames(['fi', 'fl']))] }).map((s) => [s.open, s.guide]), [[false, []], [false, []]], 'lengkap / manual → tanpa saran');
 // Huruf biasa cukup didaftar (A–Z, a–z, 0–9 terpisah), tanpa kartu bentuk.
 const partial = checkSet('ascii_core', indexNames(SET_DEFS.ascii_core.chars.filter((c) => !'YZz89'.includes(c))));
+// Set MyFonts: wajib tetapi tidak menahan tier; karakter yang juga kurang di Latin-1 hanya diberi acuan sekali.
+const noOslash = [...LATIN1].filter((c) => c !== 'ø');
+const my = evaluateTier({ count: 320, names: [...LATIN1], rules: [rule('lite', 160, 'ascii_core'), rule('standard', 300, 'latin1_supplement', 'myfonts_minimum')], targetTier: 'standard' });
+assert.deepEqual([my.detected_tier, my.flags, my.sets.find((s) => s.id === 'myfonts_minimum').status], ['standard', [], 'PARTIAL']);
+const twice = reportSets({ sets: ['latin1_supplement', 'myfonts_minimum'].map((id) => checkSet(id, indexNames(noOslash))) });
+assert.deepEqual(twice.map((s) => [s.groups.flat().includes('ø'), s.guide.some((g) => g.ch === 'ø')]), [[true, true], [true, false]]);
+
 const [asciiRow] = reportSets({ sets: [partial] });
 assert.deepEqual([asciiRow.groups.map((g) => g.join('')), asciiRow.guide], [['YZ', 'z', '89'], []]);
 assert.deepEqual(extraMissing({ sets: [partial], sections: [{ missing: ['Z', '×'] }, {}] }), ['×']);

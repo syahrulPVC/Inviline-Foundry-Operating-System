@@ -7,6 +7,7 @@ import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '
 import { confusedEth } from '../../services/glyphGuide.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
 import { useToast } from '../Toaster.jsx';
+import FoundryChecks from './FoundryChecks.jsx';
 import RequiredSets from './RequiredSets.jsx';
 import { BADGE, Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
 
@@ -119,6 +120,7 @@ export function DetectionReport({ report, targetTier }) {
         </p>
       )}
       <RequiredSets report={report} />
+      {report.foundry && <FoundryChecks files={[{ foundry: report.foundry }]} charset={!report.sets.some((s) => s.id === 'myfonts_minimum')} />}
       {report.ai && (
         <p className={cx('text-[13px]', report.ai.status === 'ok' ? 'text-ink-3' : 'text-amber-200')}>
           {report.ai.status === 'off' ? t('submissions.ai_off', { reason: report.ai.reason }) : t(`submissions.ai_${report.ai.status}`, { checked: report.ai.checked, changed: report.ai.changed })}

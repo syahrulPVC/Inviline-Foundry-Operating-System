@@ -4,6 +4,7 @@
  *
  * Aturan tier berasal dari `public.font_guidelines_rules`; di sini hanya definisi isi set.
  */
+import standards from '../data/glyphStandards.json' with { type: 'json' };
 import { PUNCT_CHARS } from './glyphReader.js';
 import { isFrame, matchCaptions, splitTouching } from './sheetLayout.js';
 
@@ -58,6 +59,7 @@ export const SET_DEFS = {
   brackets_core: chars('Brackets', '()[]{}<>'),
   latin1_supplement: chars('Latin-1 Supplement', LATIN1),
   latin_extended: chars('Latin Extended-A', LATIN_EXT),
+  myfonts_minimum: chars('MyFonts minimum', standards.foundryMinimum.chars),
   currency_core: chars('Currency core', '$€£¥¢'),
   currency_extended: chars('Currency extended', '$€£¥¢₩₹₽₺₿'),
   math_core: chars('Math core', '+−×÷=≠≤≥±≈∞√∂∑∏∫'),
@@ -79,7 +81,7 @@ const LABELS = {
   promo_symbols: 'Promo symbols', prog_ligatures: 'Programming ligatures', full_technical: 'Full technical set',
   core_slots: 'Core icon slots', tags_alias: 'Tags & aliases', weight_consistency: 'Weight consistency', outline_solid_pair: 'Outline / solid pairs',
   multi_state: 'Multi-state icons', semantic_sets: 'Semantic sets', extended_pack: 'Extended pack', full_sprite_spec: 'Full sprite spec',
-  sans_serif: 'Sans Serif', market_eu_uk: 'Market EU / UK', market_id_uk: 'Market ID / UK', global_ui: 'Global UI',
+  sans_serif: 'Sans Serif', slab_serif: 'Slab Serif', market_eu_uk: 'Market EU / UK', market_id_uk: 'Market ID / UK', global_ui: 'Global UI',
 };
 const pretty = (id) => String(id).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 /** Label tampilan untuk kode set / kategori / market dari database. */
@@ -97,6 +99,9 @@ const NAMED = {
   Dcroat: 'Đ', dcroat: 'đ', Hbar: 'Ħ', hbar: 'ħ', Tbar: 'Ŧ', tbar: 'ŧ', Eng: 'Ŋ', eng: 'ŋ', dotlessi: 'ı', Idotaccent: 'İ',
   cent: '¢', sterling: '£', yen: '¥', Euro: '€', euro: '€', won: '₩', rupeeIndian: '₹', indianrupee: '₹', ruble: '₽', liraTurkish: '₺', bitcoin: '₿',
   minus: '−', multiply: '×', divide: '÷', notequal: '≠', lessequal: '≤', greaterequal: '≥', plusminus: '±', approxequal: '≈', infinity: '∞',
+  onesuperior: '¹', twosuperior: '²', threesuperior: '³', ordfeminine: 'ª', ordmasculine: 'º', endash: '–', emdash: '—', bullet: '•', ellipsis: '…',
+  quoteleft: '‘', quoteright: '’', quotesinglbase: '‚', quotedblleft: '“', quotedblright: '”', quotedblbase: '„', guilsinglleft: '‹', guilsinglright: '›',
+  guillemotleft: '«', guillemotright: '»', questiondown: '¿', exclamdown: '¡', copyright: '©', registered: '®', section: '§', degree: '°', dagger: '†',
   radical: '√', partialdiff: '∂', summation: '∑', product: '∏', integral: '∫',
 };
 const ACCENTS = {

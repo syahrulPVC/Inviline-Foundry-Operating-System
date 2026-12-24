@@ -16,11 +16,12 @@
 import * as opentype from 'opentype.js';
 import standards from '../data/glyphStandards.json' with { type: 'json' };
 import styleStandards from '../data/styleStandards.json' with { type: 'json' };
+import { CURRENCY, fontCaps, fontCharset, fontExtras, nonLatin, sideBearings } from '../services/foundryCheck.js';
 
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
 
-export const XRAY_ENGINE_VERSION = 'xray-1.2.0';
+export const XRAY_ENGINE_VERSION = 'xray-1.3.0';
 const MAX_GLYPHS_RETURNED = 1500;
 
 export class FontParseError extends Error {
@@ -135,6 +136,44 @@ function auditGroup(font, group) {
     missing: missing.map(({ char, unicode }) => ({ char, unicode })),
     empty: empty.map(({ char, unicode }) => ({ char, unicode })),
   };
+}
+
+/** Pemeriksaan ala MyFonts (peringatan, tidak memengaruhi PASS/FAIL). `codepoints` = isi cmap font. */
+function auditFoundry(font, style, features, codepoints, notes) {
+  const inked = new Set();
+  for (let i = 0; i < font.glyphs.length; i++) {
+    const g = font.glyphs.get(i);
+    if (g.name && glyphHasContours(g)) inked.add(g.name);
+  }
+  const charset = fontCharset((c) => checkChar(font, c).status === 'OK', inked);
+  const bearings = sideBearings(
+    (c) => {
+      const { status, glyph_index: index } = checkChar(font, c);
+      const g = status === 'OK' ? font.glyphs.get(index) : null;
+      const m = g && glyphBBox(g);
+      return m ? { left: m.xMin, right: g.advanceWidth - m.xMax } : null;
+    },
+    font.unitsPerEm,
+    { italic: style.italic },
+  );
+  const okIndex = (c) => {
+    const r = checkChar(font, c);
+    return r.status === 'OK' ? r.glyph_index : 0;
+  };
+  const currency = CURRENCY.filter((c) => !okIndex(c));
+  const caps = fontCaps(okIndex);
+  const scripts = nonLatin(codepoints);
+  // Font non-Latin boleh tidak berisi huruf Latin sama sekali.
+  const latin = !scripts || scripts.latin;
+  const absent = latin ? [...charset.missing, ...charset.unusual] : [];
+  if (caps?.state === 'double') notes.push(note('warn', 'FOUNDRY_DOUBLE_MAPPED', `Huruf kecil memakai glyph kapital yang sama: ${caps.chars.join(' ')}`, { list: caps.chars.join(' ') }));
+  if (currency.length && latin) notes.push(note('warn', 'FOUNDRY_CURRENCY', `Simbol mata uang belum ada: ${currency.join(' ')}`, { list: currency.join(' ') }));
+  if (absent.length) notes.push(note('warn', 'FOUNDRY_CHARSET', `${absent.length} dari ${charset.total} karakter minimum MyFonts hilang atau dikodekan tidak biasa: ${absent.join(' ')}`, { count: absent.length, total: charset.total, list: absent.join(' ') }));
+  if (bearings.off.length) {
+    const list = bearings.off.map((b) => `${b.char} (${b.left}/${b.right})`).join(', ');
+    notes.push(note('warn', 'SIDE_BEARING', `Bantalan kiri/kanan tidak seimbang: ${list}`, { list }));
+  }
+  return { charset, currency, caps, scripts, bearings, extras: fontExtras(features.list.map((f) => f.tag)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -604,8 +643,8 @@ function weightNameValue(w) {
 /**
  * @param {ArrayBuffer} buffer
  * @param {string} fileName
- * @returns {Promise<{summary: object, glyphs: object[]}>}
- *   summary: aman disimpan (JSON kecil). glyphs: berat, hanya untuk sesi UI.
+ * @returns {Promise<{summary: object, glyphs: object[], codepoints: number[]}>}
+ *   summary: aman disimpan (JSON kecil). glyphs & codepoints: berat, hanya untuk sesi UI.
  */
 export async function runFontXray(buffer, fileName = 'font') {
   if (!(buffer instanceof ArrayBuffer)) {
@@ -716,6 +755,8 @@ export async function runFontXray(buffer, fileName = 'font') {
 
   const metrics = extractMetrics(font, notes);
   const features = extractFeatures(font);
+  const codepoints = Object.keys(font.tables.cmap?.glyphIndexMap ?? {}).map(Number);
+  const foundry = auditFoundry(font, style, features, codepoints, notes);
   if (!features.has_kerning) notes.push(note('warn', 'NO_KERNING', 'Tidak ada kerning (GPOS kern / tabel kern). Periksa pasangan AV, To, WA, LT.'));
   for (const tag of ['liga', 'calt']) {
     if (!features.list.some((f) => f.tag === tag)) notes.push(note('info', `FEATURE_${tag.toUpperCase()}_ABSENT`, `Fitur ${tag} (${standards.trackedFeatures[tag]}) tidak ditemukan.`, { tag }));
@@ -742,6 +783,7 @@ export async function runFontXray(buffer, fileName = 'font') {
       groups: coverage,
       informational,
     },
+    foundry,
     features,
     pair_kerning: pairKerning(font),
     glyph_scan: { returned: glyphs.length, truncated, empty_unicode_count: empty_unicode_glyphs.length, empty_unicode_glyphs: empty_unicode_glyphs.slice(0, 50) },
@@ -752,7 +794,7 @@ export async function runFontXray(buffer, fileName = 'font') {
       info: notes.filter((n) => n.level === 'info').length,
     },
   };
-  return { summary, glyphs };
+  return { summary, glyphs, codepoints };
 }
 
 // ---------------------------------------------------------------------------
