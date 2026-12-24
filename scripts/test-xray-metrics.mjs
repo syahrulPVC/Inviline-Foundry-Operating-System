@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import opentype from 'opentype.js';
 import decompress from 'woff2-encoder/decompress';
-import { FOUNDRY_CHARS, sketchCharset } from '../src/services/foundryCheck.js';
+import { familyGaps, fontCaps, FOUNDRY_CHARS, nonLatin, sketchFoundry } from '../src/services/foundryCheck.js';
 import { glyphNameOf } from '../src/services/sketchDefs.js';
 import { runFontXray } from '../src/workers/fontXrayWorker.js';
 
@@ -51,11 +51,11 @@ assert.deepEqual((await xray(0, 600)).codes, ['warn:METRIC_WIN_ZERO']);
 assert.deepEqual((await xray(100, 600)).codes, ['warn:METRIC_WIN_CLIP']);
 
 // --- Pemeriksaan ala MyFonts ---
-assert.equal(FOUNDRY_CHARS.length, 183);
-assert.equal(new Set(FOUNDRY_CHARS).size, 183);
+assert.equal(FOUNDRY_CHARS.length, 186);
+assert.equal(new Set(FOUNDRY_CHARS).size, 186);
 
 /** Font kotak: `drop` tidak digambar, `noCode` digambar tanpa Unicode, `box` = [kiri, kanan] per huruf. */
-async function boxFont({ drop = '', noCode = '', box = {}, style = 'Regular' } = {}) {
+async function boxFont({ drop = '', noCode = '', box = {}, style = 'Regular', double = false } = {}) {
   const glyph = (name, unicode, [left, right] = [50, 50]) => {
     const path = new opentype.Path();
     path.moveTo(left, 0);
@@ -66,10 +66,15 @@ async function boxFont({ drop = '', noCode = '', box = {}, style = 'Regular' } =
     return new opentype.Glyph({ name, unicode, advanceWidth: left + 400 + right, path });
   };
   const glyphs = [new opentype.Glyph({ name: '.notdef', unicode: 0, advanceWidth: 500, path: new opentype.Path() }), new opentype.Glyph({ name: 'space', unicode: 32, advanceWidth: 250, path: new opentype.Path() })];
-  for (const c of FOUNDRY_CHARS) if (!drop.includes(c)) glyphs.push(glyph(glyphNameOf(c), noCode.includes(c) ? undefined : c.codePointAt(0), box[c]));
+  for (const c of FOUNDRY_CHARS) {
+    if (drop.includes(c)) continue;
+    const g = glyph(glyphNameOf(c), noCode.includes(c) ? undefined : c.codePointAt(0), box[c]);
+    if (double && /[A-Z]/.test(c)) g.addUnicode(c.toLowerCase().codePointAt(0));
+    glyphs.push(g);
+  }
   const font = new opentype.Font({ familyName: 'Box', styleName: style, unitsPerEm: 1000, ascender: 800, descender: -200, glyphs });
-  const { summary } = await runFontXray(font.toArrayBuffer(), `Box-${style}.otf`);
-  return { ...summary.foundry, codes: summary.notes.filter((n) => /^(FOUNDRY_CHARSET|SIDE_BEARING)$/.test(n.code)).map((n) => `${n.level}:${n.code}`) };
+  const { summary, codepoints } = await runFontXray(font.toArrayBuffer(), `Box-${style}.otf`);
+  return { ...summary.foundry, name: `Box-${style}`, family: summary.metadata.family, codepoints, codes: summary.notes.filter((n) => /^(FOUNDRY_\w+|SIDE_BEARING)$/.test(n.code)).map((n) => `${n.level}:${n.code}`) };
 }
 const full = await boxFont();
 assert.deepEqual([full.charset.missing, full.charset.unusual, full.bearings.off, full.codes], [[], [], [], []]);
@@ -87,8 +92,31 @@ const italic = await boxFont({ style: 'Italic', box: { H: [20, 200] } });
 assert.deepEqual([italic.bearings.skipped, italic.bearings.off], [true, []]);
 
 // Sketch: dari nama glyph; tanpa nama yang dikenali tidak dinilai.
-assert.deepEqual(sketchCharset(FOUNDRY_CHARS.map(glyphNameOf)).missing, []);
-assert.deepEqual(sketchCharset(FOUNDRY_CHARS.filter((c) => !'æ†'.includes(c))).missing, ['æ', '†']);
-assert.equal(sketchCharset(['Artboard 1', '']), null);
+assert.deepEqual(sketchFoundry(FOUNDRY_CHARS.map(glyphNameOf)).charset.missing, []);
+assert.deepEqual(sketchFoundry(FOUNDRY_CHARS.filter((c) => !'æ†'.includes(c))).charset.missing, ['æ', '†']);
+assert.equal(sketchFoundry(['Artboard 1', '']), null);
+
+// Mata uang, all-caps & double-mapping.
+const AZ = 'abcdefghijklmnopqrstuvwxyz';
+const noMoney = await boxFont({ drop: '€¢' });
+assert.deepEqual([noMoney.currency, noMoney.codes], [['€', '¢'], ['warn:FOUNDRY_CURRENCY', 'warn:FOUNDRY_CHARSET']]);
+assert.equal(full.caps, null);
+assert.deepEqual((await boxFont({ drop: AZ })).caps, { state: 'empty' });
+const doubled = await boxFont({ drop: AZ, double: true });
+assert.deepEqual(doubled.caps, { state: 'double', chars: [...AZ] });
+assert.ok(doubled.codes.includes('warn:FOUNDRY_DOUBLE_MAPPED'));
+assert.equal(fontCaps(() => 0), null);
+assert.deepEqual(sketchFoundry([...AZ.toUpperCase()]).caps, { state: 'empty' });
+
+// Family: karakter yang ada di font lain; family tunggal tidak dibandingkan.
+const bold = await boxFont({ style: 'Bold', drop: 'ž€' });
+assert.deepEqual(familyGaps([full, bold]), [{ family: 'Box', size: 2, gaps: [{ name: 'Box-Bold', missing: ['ž', '€'] }] }]);
+assert.deepEqual(familyGaps([full, { ...bold, family: 'Lain' }]), []);
+
+// Non-Latin.
+const arabic = Array.from({ length: 28 }, (_, i) => 0x627 + i);
+assert.deepEqual(nonLatin(arabic), { scripts: ['Arabic'], latin: false });
+assert.equal(nonLatin([...arabic, 65]).latin, true);
+assert.equal(nonLatin(full.codepoints), null);
 
 console.log('X-Ray OK — usWinAscent/usWinDescent, karakter minimum & bantalan samping.');

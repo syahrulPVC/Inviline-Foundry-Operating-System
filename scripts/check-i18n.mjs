@@ -11,6 +11,7 @@ import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_
 import { ROLES, AUTH_ERRORS, AUTH_SOURCES } from '../src/services/authService.js';
 import { ADMIN_ACTIONS, REVIEW_ROLES } from '../src/services/accessPolicy.js';
 import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, REVIEW_VIEWS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
+import { EXTRAS } from '../src/services/foundryCheck.js';
 import { MARK_IDS, SHAPE_CHARS, SUFFIX_EXAMPLES, tipCode } from '../src/services/glyphGuide.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
 import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
@@ -102,7 +103,7 @@ const dyn = {
     .concat(SIGNAL_TONES.map((s) => `tone_${s}`))
     .concat(STEP_TARGETS.map((s) => `goto_${s}`)),
   // Pemeriksaan ala MyFonts (src/components/submissions/FoundryChecks.jsx)
-  foundry: ['charset_ok', 'charset_bad', 'bearing_ok', 'bearing_bad', 'bearing_skip', 'bearing_italic', 'bearing_none'],
+  foundry: ['charset_ok', 'charset_bad', 'bearing_ok', 'bearing_bad', 'bearing_skip', 'bearing_italic', 'bearing_none', 'currency_ok', 'currency_bad', 'family_ok', 'family_bad', 'script_latin', 'script_only', ...Object.keys(EXTRAS).map((x) => `extra_${x}`)],
   reader: ['files'],
   // Lompat cepat lintas modul (src/components/QuickJump.jsx)
   jump: JUMP_IDS.flatMap((s) => [`to_${s}`, `hint_${s}`]),

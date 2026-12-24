@@ -12,8 +12,8 @@ const isFont = (f) => FONT_EXT.includes(extOf(f.name));
 
 async function checkFont(file) {
   try {
-    const { summary } = await xrayBuffer(await file.arrayBuffer(), file.name);
-    return { name: file.name, foundry: summary.foundry };
+    const { summary, codepoints } = await xrayBuffer(await file.arrayBuffer(), file.name);
+    return { name: file.name, family: summary.metadata.family, codepoints, foundry: summary.foundry };
   } catch (e) {
     return { name: file.name, error: e };
   }
@@ -27,7 +27,7 @@ export function useSketchDetection(rules, initial, { withFonts = false } = {}) {
   const [tier, setTier] = useState(initial?.target_tier ?? defaultTier(categories[0]));
   const [picked, setPicked] = useState([]);
   const [result, setResult] = useState(null);
-  const [fonts, setFonts] = useState([]); // { name, foundry | error }
+  const [fonts, setFonts] = useState([]); // { name, family, codepoints, foundry } | { name, error }
   const [error, setError] = useState(null);
   const [progress, setProgress] = useState(null); // { done, total, phase }
 

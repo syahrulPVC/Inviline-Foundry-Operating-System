@@ -16,7 +16,7 @@
 import * as opentype from 'opentype.js';
 import standards from '../data/glyphStandards.json' with { type: 'json' };
 import styleStandards from '../data/styleStandards.json' with { type: 'json' };
-import { fontCharset, sideBearings } from '../services/foundryCheck.js';
+import { CURRENCY, fontCaps, fontCharset, fontExtras, nonLatin, sideBearings } from '../services/foundryCheck.js';
 
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
@@ -138,8 +138,8 @@ function auditGroup(font, group) {
   };
 }
 
-/** Pemeriksaan ala MyFonts: karakter minimum & bantalan samping (peringatan, tidak memengaruhi PASS/FAIL). */
-function auditFoundry(font, style, notes) {
+/** Pemeriksaan ala MyFonts (peringatan, tidak memengaruhi PASS/FAIL). `codepoints` = isi cmap font. */
+function auditFoundry(font, style, features, codepoints, notes) {
   const inked = new Set();
   for (let i = 0; i < font.glyphs.length; i++) {
     const g = font.glyphs.get(i);
@@ -156,13 +156,24 @@ function auditFoundry(font, style, notes) {
     font.unitsPerEm,
     { italic: style.italic },
   );
-  const absent = [...charset.missing, ...charset.unusual];
+  const okIndex = (c) => {
+    const r = checkChar(font, c);
+    return r.status === 'OK' ? r.glyph_index : 0;
+  };
+  const currency = CURRENCY.filter((c) => !okIndex(c));
+  const caps = fontCaps(okIndex);
+  const scripts = nonLatin(codepoints);
+  // Font non-Latin boleh tidak berisi huruf Latin sama sekali.
+  const latin = !scripts || scripts.latin;
+  const absent = latin ? [...charset.missing, ...charset.unusual] : [];
+  if (caps?.state === 'double') notes.push(note('warn', 'FOUNDRY_DOUBLE_MAPPED', `Huruf kecil memakai glyph kapital yang sama: ${caps.chars.join(' ')}`, { list: caps.chars.join(' ') }));
+  if (currency.length && latin) notes.push(note('warn', 'FOUNDRY_CURRENCY', `Simbol mata uang belum ada: ${currency.join(' ')}`, { list: currency.join(' ') }));
   if (absent.length) notes.push(note('warn', 'FOUNDRY_CHARSET', `${absent.length} dari ${charset.total} karakter minimum MyFonts hilang atau dikodekan tidak biasa: ${absent.join(' ')}`, { count: absent.length, total: charset.total, list: absent.join(' ') }));
   if (bearings.off.length) {
     const list = bearings.off.map((b) => `${b.char} (${b.left}/${b.right})`).join(', ');
     notes.push(note('warn', 'SIDE_BEARING', `Bantalan kiri/kanan tidak seimbang: ${list}`, { list }));
   }
-  return { charset, bearings };
+  return { charset, currency, caps, scripts, bearings, extras: fontExtras(features.list.map((f) => f.tag)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -632,8 +643,8 @@ function weightNameValue(w) {
 /**
  * @param {ArrayBuffer} buffer
  * @param {string} fileName
- * @returns {Promise<{summary: object, glyphs: object[]}>}
- *   summary: aman disimpan (JSON kecil). glyphs: berat, hanya untuk sesi UI.
+ * @returns {Promise<{summary: object, glyphs: object[], codepoints: number[]}>}
+ *   summary: aman disimpan (JSON kecil). glyphs & codepoints: berat, hanya untuk sesi UI.
  */
 export async function runFontXray(buffer, fileName = 'font') {
   if (!(buffer instanceof ArrayBuffer)) {
@@ -742,9 +753,10 @@ export async function runFontXray(buffer, fileName = 'font') {
     }
   }
 
-  const foundry = auditFoundry(font, style, notes);
   const metrics = extractMetrics(font, notes);
   const features = extractFeatures(font);
+  const codepoints = Object.keys(font.tables.cmap?.glyphIndexMap ?? {}).map(Number);
+  const foundry = auditFoundry(font, style, features, codepoints, notes);
   if (!features.has_kerning) notes.push(note('warn', 'NO_KERNING', 'Tidak ada kerning (GPOS kern / tabel kern). Periksa pasangan AV, To, WA, LT.'));
   for (const tag of ['liga', 'calt']) {
     if (!features.list.some((f) => f.tag === tag)) notes.push(note('info', `FEATURE_${tag.toUpperCase()}_ABSENT`, `Fitur ${tag} (${standards.trackedFeatures[tag]}) tidak ditemukan.`, { tag }));
@@ -782,7 +794,7 @@ export async function runFontXray(buffer, fileName = 'font') {
       info: notes.filter((n) => n.level === 'info').length,
     },
   };
-  return { summary, glyphs };
+  return { summary, glyphs, codepoints };
 }
 
 // ---------------------------------------------------------------------------

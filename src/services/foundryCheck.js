@@ -6,14 +6,70 @@ import standards from '../data/glyphStandards.json' with { type: 'json' };
 import { glyphNameOf, indexNames } from './sketchDefs.js';
 
 export const FOUNDRY_CHARS = [...standards.foundryMinimum.chars];
-/** Jumlah resmi MyFonts. Tabelnya hanya menampilkan 182, jadi sisanya tidak bisa diperiksa. */
-export const FOUNDRY_OFFICIAL = standards.foundryMinimum.official;
 
-/** Sketch: karakter minimum yang belum terbaca. null bila tidak ada nama yang dikenali (ikon, artboard tanpa nama). */
-export function sketchCharset(names) {
+/** Simbol mata uang yang ketiadaannya sering membuat font ditolak MyFonts. */
+export const CURRENCY = [...'$€¥£¢'];
+const UPPER = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const LOWER = UPPER.map((c) => c.toLowerCase());
+
+/** Font all-caps: kapital lengkap, tetapi tidak satu pun huruf kecil terisi. */
+const capsOnly = (has) => UPPER.every(has) && !LOWER.some(has);
+
+/** Sketch: { charset, currency, caps } dari nama glyph. null bila tidak ada nama yang dikenali (ikon, artboard tanpa nama). */
+export function sketchFoundry(names) {
   const index = indexNames(names);
   if (!index.recognized) return null;
-  return { total: FOUNDRY_CHARS.length, missing: FOUNDRY_CHARS.filter((c) => !index.chars.has(c)), unusual: [] };
+  const has = (c) => index.chars.has(c);
+  return {
+    charset: { total: FOUNDRY_CHARS.length, missing: FOUNDRY_CHARS.filter((c) => !has(c)), unusual: [] },
+    currency: CURRENCY.filter((c) => !has(c)),
+    caps: capsOnly(has) ? { state: 'empty' } : null,
+  };
+}
+
+/**
+ * Font all-caps. `double` = huruf kecil menunjuk glyph kapital yang sama (double-mapping): validator MyFonts
+ * tetap menandainya hilang, dan font ditolak bila tidak diberi catatan untuk reviewer.
+ * @param indexOf (karakter) => nomor glyph berkontur, atau 0
+ */
+export function fontCaps(indexOf) {
+  if (capsOnly((c) => indexOf(c) > 0)) return { state: 'empty' };
+  const chars = LOWER.filter((c) => indexOf(c) > 0 && indexOf(c) === indexOf(c.toUpperCase()));
+  return chars.length ? { state: 'double', chars } : null;
+}
+
+const NON_LATIN = ['Arabic', 'Hebrew', 'Han', 'Hiragana', 'Katakana', 'Hangul', 'Thai', 'Devanagari', 'Bengali', 'Tamil', 'Javanese', 'Balinese', 'Sundanese'].map((name) => ({ name, re: new RegExp(`\\p{Script=${name}}`, 'u') }));
+/** Minimal karakter agar sebuah aksara dianggap bagian dari rancangan font. */
+const MIN_SCRIPT = 20;
+/** Aksara non-Latin di font, dan apakah A–Z a–z ikut tersedia. null = font Latin biasa. */
+export function nonLatin(codepoints) {
+  const chars = codepoints.map((cp) => String.fromCodePoint(cp));
+  const scripts = NON_LATIN.filter(({ re }) => chars.filter((c) => re.test(c)).length >= MIN_SCRIPT).map((s) => s.name);
+  if (!scripts.length) return null;
+  const own = new Set(chars);
+  return { scripts, latin: [...UPPER, ...LOWER].some((c) => own.has(c)) };
+}
+
+/** Tambahan yang disarankan MyFonts, lewat fitur OpenType. */
+export const EXTRAS = { numerals: ['lnum', 'onum', 'tnum', 'pnum', 'sups', 'subs', 'numr', 'dnom', 'frac'], small_caps: ['smcp', 'c2sc'], ligatures: ['liga', 'dlig'], case: ['case'] };
+/** → [{ id, tags }]; `tags` kosong = belum ada di font. */
+export const fontExtras = (tags) => Object.entries(EXTRAS).map(([id, list]) => ({ id, tags: list.filter((t) => tags.includes(t)) }));
+
+/**
+ * Font satu family seharusnya berisi karakter yang sama.
+ * @param fonts [{ name, family, codepoints }] → [{ family, size, gaps: [{ name, missing }] }] untuk family berisi ≥ 2 file
+ */
+export function familyGaps(fonts) {
+  const groups = fonts.reduce((m, f) => m.set(f.family, [...(m.get(f.family) ?? []), f]), new Map());
+  return [...groups].filter(([family, list]) => family && list.length > 1).map(([family, list]) => {
+    // Spasi dan karakter kontrol tidak terlihat, jadi tidak dilaporkan.
+    const all = [...new Set(list.flatMap((f) => f.codepoints))].filter((cp) => !/[\p{C}\p{Z}]/u.test(String.fromCodePoint(cp))).sort((a, b) => a - b);
+    const gaps = list.map((f) => {
+      const own = new Set(f.codepoints);
+      return { name: f.name, missing: all.filter((cp) => !own.has(cp)).map((cp) => String.fromCodePoint(cp)) };
+    });
+    return { family, size: list.length, gaps: gaps.filter((g) => g.missing.length) };
+  });
 }
 
 /**

@@ -120,7 +120,7 @@ export function DetectionReport({ report, targetTier }) {
         </p>
       )}
       <RequiredSets report={report} />
-      {report.foundry && <FoundryChecks files={[{ foundry: { charset: report.foundry } }]} />}
+      {report.foundry && <FoundryChecks files={[{ foundry: report.foundry }]} />}
       {report.ai && (
         <p className={cx('text-[13px]', report.ai.status === 'ok' ? 'text-ink-3' : 'text-amber-200')}>
           {report.ai.status === 'off' ? t('submissions.ai_off', { reason: report.ai.reason }) : t(`submissions.ai_${report.ai.status}`, { checked: report.ai.checked, changed: report.ai.changed })}
