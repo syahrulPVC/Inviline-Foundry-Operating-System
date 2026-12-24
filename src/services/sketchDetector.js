@@ -7,7 +7,7 @@ import { sketchFoundry } from './foundryCheck.js';
 import { buildReference, readAlternates, readLigatures, readMixed, readMultilingual, readOrdered, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
 import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
 import { readWithAi } from './glyphAiService.js';
-import { eraseGrid, FAINT_LINES, sheetMask, splitTexts } from './sheetLayout.js';
+import { eraseGrid, FAINT_LINES, sheetMask, joinPieces, splitTexts } from './sheetLayout.js';
 
 export const DETECTOR_VERSION = 'sketch-v1';
 const SIZE = 256;
@@ -213,8 +213,15 @@ async function drawImage(blob, size) {
   }
 }
 
+/** Aturan `font-size` di <style> dokumen → [{ selector, size }]. Illustrator menaruh ukuran teks di kelas CSS. */
+function fontSizes(doc) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync([...doc.querySelectorAll('style')].map((s) => s.textContent).join('\n'));
+  return [...sheet.cssRules].filter((r) => r.style?.fontSize).map((r) => ({ selector: r.selectorText, size: parseFloat(r.style.fontSize) }));
+}
+
 /** Isi elemen <text> → [{ text, x (tengah), y, size }] di koordinat dokumen (transform semua induknya diterapkan). */
-function textItems(el) {
+function textItems(el, rules) {
   const chain = [];
   for (let n = el; n?.getAttribute; n = n.parentNode) {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -222,35 +229,53 @@ function textItems(el) {
     const m = g.transform.baseVal.consolidate()?.matrix;
     if (m) chain.push(m);
   }
-  const list = (n, name) => (n.getAttribute(name) ?? '').trim().split(/[\s,]+/).map(parseFloat).filter(Number.isFinite);
-  const at = { x: list(el, 'x')[0] ?? 0, y: list(el, 'y')[0] ?? 0 };
-  const out = [];
-  const spans = [...el.querySelectorAll('tspan')].filter((n) => !n.querySelector('tspan'));
-  for (const n of spans.length ? spans : [el]) {
-    const chars = [...n.textContent.replace(/[\r\n]+/g, '')];
-    if (!chars.join('').trim()) continue;
-    const xs = list(n, 'x');
-    at.x = xs[0] ?? at.x;
-    at.y = list(n, 'y')[0] ?? at.y;
-    const size = parseFloat(n.getAttribute('font-size') ?? n.style?.fontSize) || parseFloat(el.getAttribute('font-size') ?? el.style?.fontSize) || 12;
-    // Posisi per karakter (`x="1 2 3"`) dipisah; kalau tidak, satu potong teks.
-    const pieces = xs.length === chars.length ? chars.map((text, i) => ({ text, x: xs[i] })) : [{ text: chars.join(''), x: at.x }];
-    for (const { text, x } of pieces) {
-      if (!text.trim()) continue;
-      let p = new DOMPoint(x + [...text].length * 0.25 * size, at.y);
-      let q = new DOMPoint(x, at.y - size);
-      for (const m of chain) [p, q] = [p.matrixTransform(m), q.matrixTransform(m)];
-      out.push({ text, x: p.x, y: p.y, size: Math.abs(p.y - q.y) });
+  const sizeOf = (n) => {
+    for (let e = n; e?.getAttribute; e = e.parentNode) {
+      const size = parseFloat(e.style?.fontSize) || rules.findLast((r) => e.matches(r.selector))?.size || parseFloat(e.getAttribute('font-size'));
+      if (size) return size;
     }
-  }
-  return out;
+    return 12;
+  };
+  const list = (n, name) => (n.getAttribute(name) ?? '').trim().split(/[\s,]+/).map(parseFloat).filter(Number.isFinite);
+  const pieces = [];
+  let y = 0;
+  // Teks langsung di <text> maupun di dalam <tspan>, sesuai urutan dokumen.
+  const walk = (n) => {
+    const xs = list(n, 'x');
+    let start = xs[0] ?? (n === el ? 0 : null);
+    y = list(n, 'y')[0] ?? y;
+    const size = sizeOf(n);
+    for (const child of n.childNodes) {
+      if (child.nodeType === 1) {
+        walk(child);
+        start = null;
+      }
+      if (child.nodeType !== 3) continue;
+      const text = child.data.replace(/[\r\n]+/g, '');
+      const chars = [...text];
+      if (!text) continue;
+      // Posisi per karakter (`x="1 2 3"`) dipisah; kalau tidak, satu potong teks.
+      if (xs.length > 1 && xs.length === chars.length) chars.forEach((c, i) => pieces.push({ text: c, x: xs[i], y, size }));
+      else if (text.trim() || start === null) pieces.push({ text, x: start, y, size });
+      else continue;
+      start = null;
+    }
+  };
+  walk(el);
+  return joinPieces(pieces).map(({ text, x, y: base, size }) => {
+    let p = new DOMPoint(x + [...text].length * 0.25 * size, base);
+    let q = new DOMPoint(x, base - size);
+    for (const m of chain) [p, q] = [p.matrixTransform(m), q.matrixTransform(m)];
+    return { text, x: p.x, y: p.y, size: Math.abs(p.y - q.y) };
+  });
 }
 
 /** SVG → lembar. Digambar lewat <img> (tidak pernah dipasang ke halaman), tanpa teks labelnya. */
 async function svgSheet(doc) {
   if (doc.querySelectorAll(SHAPES).length < SHEET_MIN_GLYPHS) return null;
   const els = [...doc.querySelectorAll('text')];
-  const texts = els.flatMap(textItems);
+  const rules = fontSizes(doc);
+  const texts = els.flatMap((el) => textItems(el, rules));
   els.forEach((el) => el.remove());
   const { blob, k, left, top } = sizedSvg(doc, SHEET_SIZE);
   return sheetFrom(await drawImage(blob, SHEET_SIZE), texts.map((t) => ({ text: t.text, x: (t.x - left) * k, y: (t.y - top) * k, size: t.size * k })), { svg: true });
