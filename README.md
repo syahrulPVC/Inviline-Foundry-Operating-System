@@ -53,6 +53,8 @@ kode, `VITE_*`, atau bundle. Peran tidak dipilih di form:
   dan tombol *Coba lagi*. Sesi yang sudah terbuka tetap bisa dipakai saat koneksi putus.
 - **Pengembangan lokal:** tanpa Supabase, `npm run dev` menerima akun demo di `.env.example`. Build produksi tanpa
   Supabase tidak bisa dimasuki.
+- **Versi baru:** tab yang masih menjalankan build lama menampilkan bilah *Versi baru tersedia* (`src/hooks/useAppUpdate.js`).
+  Diperiksa tiap 10 menit dan saat tab dibuka lagi; halaman tidak dimuat ulang sendiri.
 - **Variabel lama** `VITE_ADMIN_EMAIL`, `VITE_ADMIN_PASSWORD`, `VITE_TEAM_EMAIL`, `VITE_TEAM_PASSWORD` tidak dipakai lagi. Hapus dari Vercel;
   build juga membuang setiap `VITE_*PASSWORD*` (diuji `npm run check:bundle`).
 - Panel **Bantuan login · Hubungi admin** menyiapkan pesan permintaan tanpa password. Kontak opsional:
