@@ -104,7 +104,7 @@ hanya bergantung pada `user_roles`, bukan email.
   menimpa bacaan bentuk, yang ragu hanya mengisi yang kosong, dan tanda yang kembar (`-` `–` `—`, `·` `•`) tetap mengikuti
   posisi di lembar (`src/services/glyphAi.js`). Bagian berisi tepat 26 / 26 / 10 dan setoran dengan `.txt` tidak dikirim.
   Butuh `ANTHROPIC_API_KEY`, dan setiap pembacaan berbayar: hanya sesi dengan baris di `user_roles` yang dilayani. Tidak tersedia →
-  hasil dari bentuk saja, dengan alasan di laporan. Yang dikirim hanya potongan glyph dan label bagiannya, bukan file aslinya.
+  hasil dari bentuk saja, dengan alasan dan cara memperbaikinya di atas laporan (mis. `API_NO_CREDIT` = saldo API habis). Yang dikirim hanya potongan glyph dan label bagiannya, bukan file aslinya.
   `GLYPH_AI_MODEL` (opsional, server) mengganti model.
 - **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per
   baris sesuai urutan artboard / urutan baca lembar. Nama tidak dikenali → set dianggap kurang.

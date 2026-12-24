@@ -145,7 +145,14 @@ export function splitTexts(items) {
     const isCaption = single.length >= MIN_CAPTIONS && gaps[Math.floor(gaps.length / 2)] > 1.5 * size;
     if (isCaption) captions.push({ y0: y - size, y1: y, items: single.map(({ char, x }) => ({ char, x })) });
     const rest = isCaption ? all.filter((i) => [...i.text.trim()].length !== 1) : all;
-    if (rest.length) labels.push({ text: rest.map((i) => i.text).join(''), y });
+    // Label garis bantu ("Caps Height 700") bisa segaris dengan judul; ukuran hurufnya jauh berbeda.
+    const bySize = [];
+    for (const i of rest) {
+      const same = bySize.find(([f]) => Math.max(f.size, i.size) <= 1.5 * Math.min(f.size, i.size));
+      if (same) same.push(i);
+      else bySize.push([i]);
+    }
+    for (const group of bySize) labels.push({ text: group.map((i) => i.text).join(''), y: group[0].y });
   }
   return { labels, captions };
 }
