@@ -1,5 +1,6 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
+import { shapeOf, SUFFIX_EXAMPLES, suggestGlyphs } from '../src/services/glyphGuide.js';
 import { assign, readAlternates, readLigatures } from '../src/services/glyphReader.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
@@ -125,5 +126,18 @@ assert.equal(prefix, 'submissions/uid/sid/v2/');
 const paths = planUploads(prefix, { ai: f('../../fonts/x.ai'), names: null, artboards: [f('É.svg'), f('È.svg')] }).map((p) => p.path);
 assert.equal(new Set(paths).size, 3);
 for (const p of paths) assert.ok(p.startsWith(prefix) && !p.includes('..'), p);
+
+// Saran glyph: nama ekspor yang ditampilkan harus dikenali lagi oleh detector.
+for (const [id, def] of Object.entries(SET_DEFS)) {
+  for (const c of def.chars ?? []) assert.equal(char(shapeOf(c).name), c, `${id}: ${c} → ${shapeOf(c).name}`);
+  for (const c of def.ligatures ?? []) assert.equal(parseGlyphName(shapeOf(c).name).liga, c);
+  if (def.suffix) assert.ok(checkSet(id, indexNames([SUFFIX_EXAMPLES[id]])).found, `contoh nama ${id}`);
+}
+for (const c of [...LATIN1, ...EXT]) assert.notEqual(shapeOf(c).kind, 'plain', `cara membentuk ${c}`);
+assert.deepEqual(shapeOf('ì'), { ch: 'ì', name: 'igrave', kind: 'mark', base: 'ı', mark: 'grave' });
+assert.deepEqual(['į', 'ģ', 'ď', 'ç', 'ņ'].map((c) => [shapeOf(c).base, shapeOf(c).mark]), [['i', 'ogonek'], ['g', 'commaturned'], ['d', 'caronslim'], ['c', 'cedilla'], ['n', 'commabelow']]);
+r = ev(600, [...LATIN1.filter((c) => !'Þßþ'.includes(c)), 'fi']);
+assert.deepEqual(suggestGlyphs(r).slice(0, 1).map((s) => [s.id, s.blocking, s.need, s.glyphs.map((g) => g.name)]), [['latin1_supplement', true, 3, ['Thorn', 'germandbls', 'thorn']]]);
+assert.deepEqual(suggestGlyphs({ sets: [checkSet('core_slots', indexNames([])), checkSet('liga_basic', indexNames(['fi', 'fl']))] }), [], 'lengkap / manual → tanpa saran');
 
 console.log('Sketch Detector OK — nama glyph, set, tier/flag, artboard kosong & path lolos.');
