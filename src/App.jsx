@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Menu } from 'lucide-react';
 import storage from './services/storageService.js';
 import { ToastProvider } from './components/Toaster.jsx';
+import UpdateNotice from './components/UpdateNotice.jsx';
 import { I18nProvider, useI18n } from './i18n/index.jsx';
 import { Button, cx } from './components/ui.jsx';
 import Sidebar, { isTypingTarget } from './components/sidebar/Sidebar.jsx';
@@ -244,10 +245,13 @@ export default function App() {
         <MetalPointer />
         <ToastProvider>
           {/* Tanpa sesi login aktif, semua rute dialihkan ke layar Cover & Login Admin. */}
-          <div className="relative z-[1] h-full">
-            <AdminLoginGate>
-              <Shell />
-            </AdminLoginGate>
+          <div className="relative z-[1] flex h-full flex-col">
+            <UpdateNotice />
+            <div className="min-h-0 flex-1">
+              <AdminLoginGate>
+                <Shell />
+              </AdminLoginGate>
+            </div>
           </div>
         </ToastProvider>
       </HoloProvider>

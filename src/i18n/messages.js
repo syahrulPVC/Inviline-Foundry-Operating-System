@@ -5,6 +5,10 @@
  */
 const id = {
   // --- umum
+  'update.title': 'Versi baru tersedia.',
+  'update.body': 'Simpan isian Anda dulu, lalu muat ulang.',
+  'update.reload': 'Muat ulang',
+  'update.later': 'Nanti',
   'common.module': 'Modul {n}',
   'common.phase': 'Fase {n}',
   'common.all': 'Semua',
@@ -2251,6 +2255,10 @@ const id = {
 };
 
 const en = {
+  'update.title': 'A new version is available.',
+  'update.body': 'Save your work first, then reload.',
+  'update.reload': 'Reload',
+  'update.later': 'Later',
   'common.module': 'Module {n}',
   'common.phase': 'Phase {n}',
   'common.all': 'All',
