@@ -3,14 +3,13 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 /**
- * Menyajikan `POST /api/generate-copy` & `/api/read-glyphs` saat `npm run dev` / `npm run preview` — padanan
+ * Menyajikan `POST /api/generate-copy` saat `npm run dev` / `npm run preview` — padanan
  * Vercel Function di `api/`. Env dibaca di proses Node (server), termasuk
  * `ANTHROPIC_API_KEY` dari `.env` / `.env.local`; tanpa prefix `VITE_` sehingga
  * kunci TIDAK pernah ikut ter-bundle ke JavaScript browser.
  */
 const API = {
   '/api/generate-copy': { limit: 128 * 1024, load: () => import('./server/generateCopy.js').then((m) => m.handleGenerateCopy) },
-  '/api/read-glyphs': { limit: 4 * 1024 * 1024, load: () => import('./server/readGlyphs.js').then((m) => m.handleReadGlyphs) },
 };
 function apiPlugin(env) {
   const middleware = async (req, res, next) => {

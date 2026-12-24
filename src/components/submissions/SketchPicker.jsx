@@ -30,7 +30,7 @@ export function useSketchDetection(rules, initial, { withFonts = false } = {}) {
   const [result, setResult] = useState(null);
   const [fonts, setFonts] = useState([]); // { name, family, codepoints, foundry } | { name, error }
   const [error, setError] = useState(null);
-  const [progress, setProgress] = useState(null); // { done, total, phase }
+  const [progress, setProgress] = useState(null); // { done, total }
 
   const detect = async (all, nextCategory, nextTier) => {
     const files = withFonts ? all.filter((f) => !isFont(f)) : all;
@@ -39,7 +39,7 @@ export function useSketchDetection(rules, initial, { withFonts = false } = {}) {
     if (!files.length) return;
     setProgress({ done: 0, total: 0 });
     try {
-      setResult(await detectSketch(files, { rules, category: nextCategory, targetTier: nextTier, onProgress: (done, total, phase) => setProgress({ done, total, phase }) }));
+      setResult(await detectSketch(files, { rules, category: nextCategory, targetTier: nextTier, onProgress: (done, total) => setProgress({ done, total }) }));
     } catch (e) {
       setError(e);
     }

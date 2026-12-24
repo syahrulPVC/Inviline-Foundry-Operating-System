@@ -83,13 +83,6 @@ export function AsyncBody({ state, empty, children }) {
   return data.length ? children : empty;
 }
 
-/** Alasan pembacaan Claude gagal + langkah memperbaikinya; kode aslinya tetap ditulis untuk dilaporkan. */
-function aiReason(t, code) {
-  const key = `submissions.ai_why.${code}`;
-  const text = t(key);
-  return `${text === key ? t('submissions.ai_why.other') : text} (${code ?? '-'})`;
-}
-
 /** Ringkasan deteksi — dipakai sebelum kirim, di Hasil Deteksi, dan di panel review. */
 export function DetectionReport({ report, targetTier }) {
   const { t } = useI18n();
@@ -109,12 +102,6 @@ export function DetectionReport({ report, targetTier }) {
           </div>
         ))}
       </dl>
-      {report.ai && report.ai.status !== 'ok' && (
-        <p role="status" className="flex items-start gap-2 rounded-lg bg-field px-3 py-2.5 text-[13px] text-ink ring-1 ring-line-strong">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{t(`submissions.ai_${report.ai.status}`, { checked: report.ai.checked, changed: report.ai.changed })} {aiReason(t, report.ai.reason)}</span>
-        </p>
-      )}
       {report.override && <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">{t('submissions.override_active')} <TierBadge tier={report.override.tier} /></p>}
       {report.flags.map((f) => (
         <p key={f} className="space-y-1.5 rounded-lg bg-field px-3 py-2.5 text-[13px] text-ink-2 ring-1 ring-line">
@@ -134,7 +121,6 @@ export function DetectionReport({ report, targetTier }) {
       )}
       <RequiredSets report={report} />
       {report.foundry && <FoundryChecks files={[{ foundry: report.foundry }]} charset={!report.sets.some((s) => s.id === 'myfonts_minimum')} />}
-      {report.ai?.status === 'ok' && <p className="text-[13px] text-ink-3">{t('submissions.ai_ok', { checked: report.ai.checked, changed: report.ai.changed })}</p>}
       {confusedEth(report) && <p className="text-[13px] text-amber-200">{t('submissions.hint_eth')}</p>}
       {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
       {report.cut > 0 && <p className="text-[13px] text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
