@@ -101,6 +101,8 @@ hanya bergantung pada `user_roles`, bukan email.
   Bagian `LIGATURE` dan `ALTERNATES` / `STYLISTIC SET n` / `SWASH` / `CONTEXTUAL` dibandingkan dengan huruf lembar itu
   sendiri, jadi A–Z a–z harus lengkap. Hasilnya `f_i` dan `a.alt` / `a.ss01` / `a.swsh` / `a.calt`. Hanya `.ss01`–`.ss99`
   dan `.calt` yang memenuhi set `calt_or_ss`. Label harus berupa teks, bukan outline.
+- **Font acuan** dibawa aplikasi, jadi hasil bacaan bentuk tidak bergantung pada font sistem. Simbol yang tidak ada di font
+  bawaan (`SYMBOL_CHARS`) diambil dari potongan Inter di `src/assets/glyph-reference/` (lisensi OFL).
 - **Pembaca Claude:** setelah lembar dipotong, glyph yang namanya belum pasti dikirim sebagai gambar bernomor (maks. 64 per
   permintaan) ke `POST /api/read-glyphs` (`server/readGlyphs.js`). Claude membaca karakternya dari gambar; jawaban yang yakin
   menimpa bacaan bentuk, yang ragu hanya mengisi yang kosong, dan tanda yang kembar (`-` `–` `—`, `·` `•`) tetap mengikuti

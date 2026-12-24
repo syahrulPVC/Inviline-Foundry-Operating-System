@@ -3,6 +3,7 @@
  * artboard), buang yang kosong/transparan, lalu nilai tier lewat sketchDefs. Satu SVG / halaman .ai
  * yang berisi banyak glyph dibaca sebagai lembar glyph.
  */
+import symbolFont from '../assets/glyph-reference/symbols.woff?url';
 import { sketchFoundry } from './foundryCheck.js';
 import { buildReference, readAlternates, readLigatures, readMixed, readMultilingual, readOrdered, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
 import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
@@ -25,7 +26,12 @@ function makeCanvas(w, h) {
 }
 const inked = ({ canvas, ctx }) => hasInk(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
 
-const REFERENCE_FONTS = ['500 100px "Inter Variable"', '800 100px "Inter Variable"', '500 100px "Space Grotesk Variable"', '700 100px "JetBrains Mono Variable"'];
+/**
+ * Font bawaan aplikasi tidak memuat ‡ ≠ ≤ ≥ ≈ ‰ ˛ ˘ ˙ dan beberapa simbol lain (SYMBOL_CHARS). Tanpa font ini browser
+ * meminjam font sistem, sehingga hasil bacaan berbeda di tiap komputer.
+ */
+const SYMBOL_FONT = 'Glyph Reference Symbols';
+const REFERENCE_FONTS = ['500 100px "Inter Variable"', '800 100px "Inter Variable"', '500 100px "Space Grotesk Variable"', '700 100px "JetBrains Mono Variable"'].map((f) => `${f}, "${SYMBOL_FONT}"`);
 let reference = null;
 /** Bentuk acuan dari font yang sudah dibawa aplikasi; dibuat sekali saat lembar pertama dibaca. */
 function loadReference() {
@@ -33,6 +39,7 @@ function loadReference() {
     const { basic, accented, stroked, whole, punct } = REFERENCE_CHARS;
     const chars = [...new Set([...basic, 'ı', 'ȷ', ...punct, ...whole, ...Object.keys(stroked), ...Object.values(stroked), ...accented.flatMap((a) => [a.char, a.base])])];
     const fonts = [];
+    document.fonts.add(await new FontFace(SYMBOL_FONT, `url(${symbolFont})`, { weight: '100 900' }).load());
     for (const font of REFERENCE_FONTS) {
       await document.fonts.load(font, chars.join(''));
       const c = makeCanvas(220, 220);
