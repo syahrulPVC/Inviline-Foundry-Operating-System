@@ -3,8 +3,9 @@
  * artboard), buang yang kosong/transparan, lalu nilai tier lewat sketchDefs. Satu SVG / halaman .ai
  * yang berisi banyak glyph dibaca sebagai lembar glyph.
  */
-import { buildReference, readAlternates, readLigatures, readMultilingual, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
+import { buildReference, readAlternates, readLigatures, readMixed, readMultilingual, readOrdered, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
 import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
+import { eraseGrid, FAINT_LINES, sheetMask, splitTexts } from './sheetLayout.js';
 
 export const DETECTOR_VERSION = 'sketch-v1';
 const SIZE = 256;
@@ -27,8 +28,8 @@ let reference = null;
 /** Bentuk acuan dari font yang sudah dibawa aplikasi; dibuat sekali saat lembar pertama dibaca. */
 function loadReference() {
   reference ??= (async () => {
-    const { accented, stroked, whole, punct } = REFERENCE_CHARS;
-    const chars = [...new Set(['H', 'ı', 'ȷ', ...punct, ...whole, ...Object.keys(stroked), ...Object.values(stroked), ...accented.flatMap((a) => [a.char, a.base])])];
+    const { basic, accented, stroked, whole, punct } = REFERENCE_CHARS;
+    const chars = [...new Set([...basic, 'ı', 'ȷ', ...punct, ...whole, ...Object.keys(stroked), ...Object.values(stroked), ...accented.flatMap((a) => [a.char, a.base])])];
     const fonts = [];
     for (const font of REFERENCE_FONTS) {
       await document.fonts.load(font, chars.join(''));
@@ -55,37 +56,89 @@ function loadReference() {
 }
 
 /** Kanvas lembar → { names, sections }, atau null bila isinya terlalu sedikit untuk sebuah lembar. */
-export async function sheetFrom({ canvas, ctx }, labels, textBoxes = []) {
+async function sheetFrom({ canvas, ctx }, texts, { textBoxes = [], paths = [], svg = false } = {}) {
   // Font acuan gagal dimuat → glyph tetap dihitung, hanya tidak diberi nama.
   const ref = await loadReference().catch(() => {
     reference = null;
     return null;
   });
-  const reader = ref && { punct: (rows, h) => readPunctuation(rows, h, ref), multi: (rows, h, own) => readMultilingual(rows, h, ref, own), liga: readLigatures, alt: readAlternates };
+  const reader = ref && { order: (glyphs, h, slots) => readOrdered(glyphs, h, slots, ref), punct: (rows, h, own, suffix, expected) => readPunctuation(rows, h, ref, expected), multi: (rows, h, own) => readMultilingual(rows, h, ref, own), liga: readLigatures, alt: readAlternates, mixed: readMixed };
   const { width, height } = canvas;
   const inText = (s) => textBoxes.some((t) => (s.x0 + s.x1) / 2 > t.x0 && (s.x0 + s.x1) / 2 < t.x1 && (s.y0 + s.y1) / 2 > t.y0 && (s.y0 + s.y1) / 2 < t.y1);
-  const shapes = findShapes(ctx.getImageData(0, 0, width, height).data, width, height).filter((s) => !inText(s));
-  const sheet = readSheet(shapes, { width, height, labels, reader });
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const layout = splitTexts(texts);
+  const mask = eraseGrid(sheetMask(data, width, height, svg && layout.captions.length ? FAINT_LINES : undefined), width, height);
+  const shapes = findShapes(data, width, height, mask).filter((s) => !inText(s));
+  // Path yang hasil akhirnya tertutup / sewarna latar bukan glyph.
+  const visible = paths.filter((p) => p.runs.reduce((n, r) => n + mask[r.y0 * width + ((r.x0 + r.x1) >> 1)], 0) > 0.5 * p.runs.length);
+  const sheet = readSheet(shapes, { width, height, ...layout, paths: visible, reader });
   return sheet.names.length >= SHEET_MIN_GLYPHS ? sheet : null;
+}
+
+/** Terlalu banyak path = ilustrasi, bukan lembar glyph. */
+const MAX_PATHS = 3000;
+/** Catat setiap path terisi yang digambar pdf.js di kanvas ini. */
+function recordFills(ctx) {
+  const fills = [];
+  ctx.fill = function fill(path, rule) {
+    if (path instanceof Path2D && fills.length <= MAX_PATHS) fills.push({ path, rule, matrix: this.getTransform() });
+    return CanvasRenderingContext2D.prototype.fill.apply(this, arguments);
+  };
+  return fills;
+}
+/** Path terisi → bentuk piksel masing-masing. Dicari dulu di kanvas kecil, lalu digambar penuh hanya di kotaknya. */
+function pathShapes(fills, width, height) {
+  if (fills.length > MAX_PATHS) return [];
+  const STEP = 16;
+  const small = makeCanvas(Math.ceil(width / STEP), Math.ceil(height / STEP));
+  const draw = ({ ctx }, { path, rule, matrix }, x, y, k) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.setTransform(new DOMMatrix([k, 0, 0, k, -x * k, -y * k]).multiply(matrix));
+    ctx.fill(path, rule ?? 'nonzero');
+    return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
+  };
+  const out = [];
+  for (const f of fills) {
+    const data = draw(small, f, 0, 0, 1 / STEP);
+    const w = small.canvas.width;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -1, -1];
+    for (let i = 3; i < data.length; i += 4) {
+      if (!data[i]) continue;
+      const x = (i >> 2) % w;
+      const y = Math.floor((i >> 2) / w);
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    }
+    // Latar & hiasan besar tidak perlu dipisah.
+    if (x1 < 0 || (x1 - x0) * STEP > width / 4 || (y1 - y0) * STEP > height / 4) continue;
+    const [left, top] = [(x0 - 1) * STEP, (y0 - 1) * STEP];
+    const box = makeCanvas((x1 - x0 + 3) * STEP, (y1 - y0 + 3) * STEP);
+    const shapes = findShapes(draw(box, f, left, top, 1), box.canvas.width, box.canvas.height);
+    if (!shapes.length) continue;
+    const s = shapes.reduce(mergeShapes);
+    const runs = s.runs.map((r) => ({ ...r, x0: r.x0 + left, x1: r.x1 + left, y0: r.y0 + top, y1: r.y1 + top })).filter((r) => r.y0 >= 0 && r.y0 < height);
+    if (runs.length) out.push({ ...s, x0: s.x0 + left, x1: s.x1 + left, y0: s.y0 + top, y1: s.y1 + top, runs });
+  }
+  return out;
 }
 
 /** Halaman .ai → lembar. Bentuk di dalam kotak teks (label) tidak dihitung. */
 async function aiSheet(page, base) {
   const viewport = page.getViewport({ scale: SHEET_SIZE / Math.max(base.width, base.height) });
   const c = makeCanvas(viewport.width, viewport.height);
+  const fills = recordFills(c.ctx);
   await page.render({ canvasContext: c.ctx, canvas: c.canvas, viewport, background: 'rgba(0,0,0,0)' }).promise;
-  const labels = [];
+  delete c.ctx.fill;
+  const texts = [];
   const textBoxes = [];
   for (const i of (await page.getTextContent()).items) {
     if (!i.str?.trim()) continue;
     const [x, y] = viewport.convertToViewportPoint(i.transform[4], i.transform[5]);
     const size = i.height * viewport.scale;
     textBoxes.push({ x0: x - 2, x1: x + i.width * viewport.scale + 2, y0: y - size, y1: y + size * 0.3 });
-    const last = labels.at(-1);
-    if (last && Math.abs(last.y - y) < 2) last.text += i.str;
-    else labels.push({ text: i.str, y });
+    texts.push({ text: i.str, x: x + (i.width * viewport.scale) / 2, y, size });
   }
-  return sheetFrom(c, labels, textBoxes);
+  return sheetFrom(c, texts, { textBoxes, paths: pathShapes(fills, c.canvas.width, c.canvas.height) });
 }
 
 /** Halaman PDF di dalam .ai → [{ name, blank }]. Melempar AI_PARSE_FAILED bila tak ada konten PDF. */
@@ -140,7 +193,7 @@ function sizedSvg(doc, size) {
   if (!hasBox) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.setAttribute('width', String(w * k));
   svg.setAttribute('height', String(h * k));
-  return { blob: new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }), k, top: hasBox ? box[1] : 0 };
+  return { blob: new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }), k, left: hasBox ? box[0] : 0, top: hasBox ? box[1] : 0 };
 }
 
 async function drawImage(blob, size) {
@@ -158,27 +211,47 @@ async function drawImage(blob, size) {
   }
 }
 
-/** Garis dasar elemen <text> di koordinat dokumen (transform semua induknya diterapkan). */
-function textBaseline(el) {
-  const first = el.querySelector('tspan');
-  const num = (name) => parseFloat(el.getAttribute(name) ?? first?.getAttribute(name)) || 0;
-  let point = new DOMPoint(num('x'), num('y'));
+/** Isi elemen <text> → [{ text, x (tengah), y, size }] di koordinat dokumen (transform semua induknya diterapkan). */
+function textItems(el) {
+  const chain = [];
   for (let n = el; n?.getAttribute; n = n.parentNode) {
-    const list = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    list.setAttribute('transform', n.getAttribute('transform') ?? '');
-    const m = list.transform.baseVal.consolidate()?.matrix;
-    if (m) point = point.matrixTransform(m);
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('transform', n.getAttribute('transform') ?? '');
+    const m = g.transform.baseVal.consolidate()?.matrix;
+    if (m) chain.push(m);
   }
-  return point.y;
+  const list = (n, name) => (n.getAttribute(name) ?? '').trim().split(/[\s,]+/).map(parseFloat).filter(Number.isFinite);
+  const at = { x: list(el, 'x')[0] ?? 0, y: list(el, 'y')[0] ?? 0 };
+  const out = [];
+  const spans = [...el.querySelectorAll('tspan')].filter((n) => !n.querySelector('tspan'));
+  for (const n of spans.length ? spans : [el]) {
+    const chars = [...n.textContent.replace(/[\r\n]+/g, '')];
+    if (!chars.join('').trim()) continue;
+    const xs = list(n, 'x');
+    at.x = xs[0] ?? at.x;
+    at.y = list(n, 'y')[0] ?? at.y;
+    const size = parseFloat(n.getAttribute('font-size') ?? n.style?.fontSize) || parseFloat(el.getAttribute('font-size') ?? el.style?.fontSize) || 12;
+    // Posisi per karakter (`x="1 2 3"`) dipisah; kalau tidak, satu potong teks.
+    const pieces = xs.length === chars.length ? chars.map((text, i) => ({ text, x: xs[i] })) : [{ text: chars.join(''), x: at.x }];
+    for (const { text, x } of pieces) {
+      if (!text.trim()) continue;
+      let p = new DOMPoint(x + [...text].length * 0.25 * size, at.y);
+      let q = new DOMPoint(x, at.y - size);
+      for (const m of chain) [p, q] = [p.matrixTransform(m), q.matrixTransform(m)];
+      out.push({ text, x: p.x, y: p.y, size: Math.abs(p.y - q.y) });
+    }
+  }
+  return out;
 }
 
 /** SVG → lembar. Digambar lewat <img> (tidak pernah dipasang ke halaman), tanpa teks labelnya. */
 async function svgSheet(doc) {
   if (doc.querySelectorAll(SHAPES).length < SHEET_MIN_GLYPHS) return null;
-  const labels = [...doc.querySelectorAll('text')].map((el) => ({ text: el.textContent.trim(), y: textBaseline(el), el })).filter((l) => l.text);
-  labels.forEach((l) => l.el.remove());
-  const { blob, k, top } = sizedSvg(doc, SHEET_SIZE);
-  return sheetFrom(await drawImage(blob, SHEET_SIZE), labels.map(({ text, y }) => ({ text, y: (y - top) * k })));
+  const els = [...doc.querySelectorAll('text')];
+  const texts = els.flatMap(textItems);
+  els.forEach((el) => el.remove());
+  const { blob, k, left, top } = sizedSvg(doc, SHEET_SIZE);
+  return sheetFrom(await drawImage(blob, SHEET_SIZE), texts.map((t) => ({ text: t.text, x: (t.x - left) * k, y: (t.y - top) * k, size: t.size * k })), { svg: true });
 }
 
 /** File gambar yang tidak terbaca dihitung tidak valid (sama seperti kosong) dan dilaporkan. */

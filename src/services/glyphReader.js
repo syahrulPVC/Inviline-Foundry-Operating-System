@@ -15,8 +15,8 @@ const CAP = 40;
 export const MAX_COST = 0.62;
 
 export const PUNCT_CHARS = [...'.,:;…!¡?¿·•*#/\\-–—_()[]{}‚„“”‘’«»‹›"\'@&¶§©®™°|¦†‡+−×÷=≠<>≤≥±≈~¬^∞∫∑∏√∂%‰$¢€£¥ƒ₩₹₽₺₿`´¨¯¸˛ˆˇ˘˙˚˜˝'];
-/** Bentuknya sering kembar dengan tanda umum (^ vs ˆ, - vs −) atau jarang ada di lembar → butuh kecocokan lebih kuat. */
-const handicap = (c) => (c === 'ˆ' ? 0.06 : '´¨¯¸˛ˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.25 : 0);
+/** Bentuknya sering kembar dengan tanda umum (^ vs ˆ, - vs −, ± vs ≤ ≥) atau jarang ada di lembar → butuh kecocokan lebih kuat. */
+const handicap = (c) => (c === 'ˆ' ? 0.06 : '´¨¯¸˛ˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.25 : c === '±' ? 0.14 : 0);
 const STROKED = { Ø: 'O', ø: 'o', Ð: 'D', Đ: 'D', đ: 'd', Ħ: 'H', ħ: 'h', Ŧ: 'T', ŧ: 't', Ł: 'L', ł: 'l' };
 const JOINED = { Æ: 'AE', æ: 'ae', Œ: 'OE', œ: 'oe' };
 const WHOLE = [...'ÆæŒœßẞÞþðŊŋ'];
@@ -27,8 +27,10 @@ for (let cp = 0xc0; cp <= 0x21b; cp += cp === 0x17e ? 0x218 - 0x17e : 1) {
   const d = [...c.normalize('NFD')];
   if (d.length === 2) ACCENTED.push({ char: c, base: d[0], mark: d[1] });
 }
+for (const base of 'Ee') ACCENTED.push({ char: `${base}\u0303`.normalize('NFC'), base, mark: '\u0303' }); // Ẽ ẽ
 /** Karakter yang harus tersedia di font acuan. */
-export const REFERENCE_CHARS = { punct: PUNCT_CHARS, accented: ACCENTED, stroked: STROKED, whole: WHOLE };
+const BASIC = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'];
+export const REFERENCE_CHARS = { basic: BASIC, punct: PUNCT_CHARS, accented: ACCENTED, stroked: STROKED, whole: WHOLE };
 export const MULTI_CHARS = [...ACCENTED.map((a) => a.char), ...Object.keys(STROKED), ...WHOLE, 'ı'];
 
 /** Runs → mask biner. `k` skala, (ox, oy) titik asal dalam piksel sumber. */
@@ -206,11 +208,13 @@ function residue(g, L, { dx, dy }) {
 export function buildReference(fonts) {
   const punct = new Map();
   const whole = new Map();
+  const basic = new Map();
   const marks = new Map();
   const letters = [];
   const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
   for (const { h, baseline, glyphs } of fonts) {
     const placed = (g) => ({ ...features(g, h), top: (baseline - g.y0) / h, bottom: (baseline - g.y1) / h });
+    for (const c of BASIC) if (glyphs.has(c)) push(basic, c, placed(glyphs.get(c)));
     for (const c of PUNCT_CHARS) if (glyphs.has(c)) push(punct, c, placed(glyphs.get(c)));
     for (const c of [...WHOLE, ...Object.keys(STROKED)]) if (glyphs.has(c)) push(whole, c, placed(glyphs.get(c)));
     const own = new Map();
@@ -231,7 +235,7 @@ export function buildReference(fonts) {
   }
   // Satu aksen muncul di banyak huruf; beberapa contoh per aksen sudah cukup.
   for (const [k, list] of marks) marks.set(k, list.filter((_, i) => i % Math.ceil(list.length / 12) === 0));
-  return { punct, whole, marks, letters };
+  return { punct, basic, whole, marks, letters };
 }
 
 // ---------------------------------------------------------------------------
@@ -285,14 +289,61 @@ function bestBaseline(row, h, costAt, step = 0.03) {
   return best.costs;
 }
 
-/** Tanda baca & simbol. `rows` = baris-baris glyph; hasil sejajar dengan rows.flat(). */
-export function readPunctuation(rows, h, ref) {
+/** Biaya glyph yang tidak cocok dengan satu pun slot. */
+const SKIP_COST = 0.8;
+/** Penalti per kotak bila glyph bergeser dari captionnya. */
+const DRIFT_COST = 0.05;
+/**
+ * Huruf/angka yang urutannya diketahui (A–Z atau caption kotak) tetapi mungkin ada yang hilang:
+ * penjajaran monoton glyph ↔ slot dengan total biaya bentuk terkecil.
+ * @param glyphs [{ glyph, baseline }] urutan baca · @param slots [{ char, x? }]
+ */
+export function readOrdered(glyphs, h, slots, ref) {
+  const xs = slots.map((s) => s.x).filter(Number.isFinite);
+  const step = xs.length > 1 ? (xs.at(-1) - xs[0]) / (xs.length - 1) : 0;
+  const cost = glyphs.map(({ glyph: g, baseline }) => {
+    const f = features(g, h);
+    return slots.map(({ char, x }) => {
+      const refs = ref.basic.get(char);
+      if (!refs) return 9;
+      const shape = Math.min(...refs.map((r) => shapeCost(f, r) + 0.5 * Math.abs((baseline - g.y0) / h - r.top) + 0.5 * Math.abs((baseline - g.y1) / h - r.bottom)));
+      return shape + (step && Number.isFinite(x) ? DRIFT_COST * Math.min(4, Math.abs((g.x0 + g.x1) / 2 - x) / step) : 0);
+    });
+  });
+  const n = glyphs.length;
+  const m = slots.length;
+  const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  for (let i = 1; i <= n; i += 1) best[i][0] = i * SKIP_COST;
+  for (let i = 1; i <= n; i += 1) for (let j = 1; j <= m; j += 1) best[i][j] = Math.min(best[i][j - 1], best[i - 1][j] + SKIP_COST, best[i - 1][j - 1] + cost[i - 1][j - 1]);
+  const out = glyphs.map(() => ({ name: '', cost: null }));
+  for (let i = n, j = m; i > 0 && j > 0; ) {
+    if (best[i][j] === best[i][j - 1]) j -= 1;
+    else if (best[i][j] === best[i - 1][j] + SKIP_COST) i -= 1;
+    else {
+      out[i - 1] = { name: slots[j - 1].char, cost: cost[i - 1][j - 1] };
+      i -= 1;
+      j -= 1;
+    }
+  }
+  return out;
+}
+
+/** Karakter yang tertulis di caption lembar lebih mungkin benar daripada kembarannya. */
+const CAPTION_BONUS = 0.08;
+/** Tambahan bila captionnya tepat di dekat glyph itu; hilang setelah tiga kotak (glyph sering bergeser). */
+const NEAR_BONUS = 0.12;
+/** Tanda baca & simbol. `rows` = baris-baris glyph; hasil sejajar dengan rows.flat(). `expected` = caption tiap baris [{ char, x }]. */
+export function readPunctuation(rows, h, ref, expected = []) {
   const chars = PUNCT_CHARS.filter((c) => ref.punct.has(c));
-  const cost = rows.flatMap((row) => {
+  const cost = rows.flatMap((row, at) => {
+    const slots = expected[at] ?? [];
+    const step = slots.length > 1 ? (slots.at(-1).x - slots[0].x) / (slots.length - 1) : 1;
+    const xOf = new Map(slots.map((s) => [s.char, s.x]));
+    const bonus = (g, c) => (xOf.has(c) ? CAPTION_BONUS + NEAR_BONUS * Math.max(0, 1 - Math.abs((g.x0 + g.x1) / 2 - xOf.get(c)) / (3 * step)) : 0);
     const f = row.map((g) => features(g, h));
     const shape = f.map((a) => chars.map((c) => ref.punct.get(c).map((r) => shapeCost(a, r))));
     return bestBaseline(row, h, (b) =>
-      row.map((g, i) => chars.map((c, j) => handicap(c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
+      row.map((g, i) => chars.map((c, j) => handicap(c) - bonus(g, c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
   });
   return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : chars[j], cost: j < 0 ? null : cost[i][j] }));
 }
@@ -306,6 +357,30 @@ function withoutDot(g) {
   return { x0: Math.min(...runs.map((r) => r.x0)), x1: Math.max(...runs.map((r) => r.x1)), y0: y + 1, y1: g.y1, runs, parts: 1 };
 }
 
+/** Potong glyph beraksen tanpa mengetahui huruf dasarnya: aksen atas dipisah celah kosong, aksen bawah oleh baseline. */
+function cutMark(g, baseline, h, low) {
+  let y = Math.round(baseline);
+  if (!low) {
+    const rows = new Set(g.runs.map((r) => r.y0));
+    y = g.y0;
+    while (rows.has(y)) y += 1;
+  }
+  const part = (runs) => {
+    if (runs.length < 2) return null;
+    const box = { runs, parts: 1, x0: Math.min(...runs.map((r) => r.x0)), x1: Math.max(...runs.map((r) => r.x1)), y0: Math.min(...runs.map((r) => r.y0)), y1: Math.max(...runs.map((r) => r.y0)) + 1 };
+    return features(box, h);
+  };
+  const top = part(g.runs.filter((r) => r.y0 < y));
+  const bottom = part(g.runs.filter((r) => r.y0 >= y));
+  if (!top || !bottom) return null;
+  const mark = low ? bottom : top;
+  return mark.h > 0.45 ? null : { body: low ? top : bottom, mark: { ...mark, parts: null } };
+}
+
+/** Skala baris yang dicoba bila huruf multilingual digambar lebih besar/kecil dari A–Z a–z. */
+const ROW_SCALES = [1.15, 1.32, 0.87, 0.76];
+/** Biaya rata-rata baris yang dianggap sudah terbaca. */
+const GOOD_ROW = 0.4;
 /** Huruf multilingual. `own` = Map huruf → { glyph, baseline } dari lembar yang sama (boleh kosong). */
 export function readMultilingual(rows, h, ref, own) {
   const letters = new Map();
@@ -315,17 +390,25 @@ export function readMultilingual(rows, h, ref, own) {
     if (hit) letters.set(c, toMask(hit.glyph, hit.baseline, h));
     else if (!own.size && ref.letters[0]?.has(c)) letters.set(c, ref.letters[0].base(c));
   }
-  const cost = rows.flatMap((row) => {
-    const f = row.map((g) => features(g, h));
-    const direct = (i, b, c) => Math.min(...(ref.whole.get(c) ?? []).map((r) => shapeCost(f[i], r) + 0.4 * Math.abs((b - row[i].y0) / h - r.top) + 0.4 * Math.abs((b - row[i].y1) / h - r.bottom)), 9);
-    return bestBaseline(row, h, (b) =>
+  const readRow = (row, k, guessing) => {
+    const f = row.map((g) => features(g, k));
+    const direct = (i, b, c) => Math.min(...(ref.whole.get(c) ?? []).map((r) => shapeCost(f[i], r) + 0.4 * Math.abs((b - row[i].y0) / k - r.top) + 0.4 * Math.abs((b - row[i].y1) / k - r.bottom)), 9);
+    // Huruf dasar yang tidak ada di lembar (dihapus / belum digambar) dibandingkan dengan font acuan.
+    const guess = (a, cut) => {
+      const refs = ref.basic?.get(a.base);
+      if (!guessing || !refs || !cut || !own.size || own.has(a.base) || !ref.marks.has(a.mark)) return 9;
+      const mark = Math.min(...ref.marks.get(a.mark).map((x) => shapeCost({ ...cut.mark, parts: x.parts }, x)));
+      return 0.12 + 0.8 * Math.min(...refs.map((r) => shapeCost(cut.body, r))) + 0.7 * mark;
+    };
+    return bestBaseline(row, k, (b) =>
       row.map((g, i) => {
-        const m = toMask(g, b, h);
+        const m = toMask(g, b, k);
         const fit = new Map();
         for (const [c, L] of letters) {
           const at = fitBase(m, L);
           fit.set(c, at.miss < 0.45 ? { miss: at.miss, dx: at.dx, ...residue(m, L, at) } : null);
         }
+        const cut = { above: cutMark(g, b, k, false), below: cutMark(g, b, k, true) };
         return MULTI_CHARS.map((c) => {
           if (c === 'ı') {
             const r = fit.get('ı');
@@ -342,15 +425,30 @@ export function readMultilingual(rows, h, ref, own) {
             return r ? 0.6 * direct(i, b, c) + 1.2 * r.miss + (r.above && !'Øø'.includes(c) ? 0.5 : 0) + (r.inside < 0.02 ? 0.4 : 0) : 9;
           }
           const a = ACCENTED_BY.get(c);
-          const r = fit.get({ i: 'ı', j: 'ȷ' }[a.base] ?? a.base);
-          if (!r) return 9;
           const low = MARK_BELOW.includes(a.mark);
+          const r = fit.get({ i: 'ı', j: 'ȷ' }[a.base] ?? a.base);
+          if (!r) return guess(a, low ? cut.below : cut.above);
           const mark = low ? r.below : r.above;
           if (!mark || !ref.marks.has(a.mark)) return 9;
           const extra = low ? r.above : r.below;
           return 1.6 * r.miss + 1.2 * r.inside + 0.7 * Math.min(...ref.marks.get(a.mark).map((x) => shapeCost(mark, x))) + (extra ? 0.5 : 0);
         });
       }), 0.1);
+  };
+  const average = (costs) => costs.reduce((s, c) => s + Math.min(MAX_COST, Math.min(...c)), 0) / costs.length;
+  const cost = rows.flatMap((row) => {
+    const plain = readRow(row, h, true);
+    // Skala dipilih dari sebagian glyph baris saja: lebih cepat, hasilnya sama.
+    const sample = row.filter((_, i) => i % Math.ceil(row.length / 10) === 0);
+    let scale = h;
+    let best = average(readRow(sample, h, false));
+    if (best > GOOD_ROW) for (const k of ROW_SCALES) {
+      const next = average(readRow(sample, h * k, false));
+      if (next < best - 0.03) [best, scale] = [next, h * k];
+    }
+    if (scale === h) return plain;
+    // Beberapa glyph bisa tetap seukuran A–Z a–z.
+    return readRow(row, scale, true).map((c, i) => (Math.min(...c) > GOOD_ROW ? c.map((x, j) => Math.min(x, plain[i][j] + 0.1)) : c));
   });
   return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : MULTI_CHARS[j], cost: j < 0 ? null : cost[i][j] }));
 }
@@ -362,6 +460,8 @@ const ACCENTED_BY = new Map(ACCENTED.map((a) => [a.char, a]));
 /** Biaya tertinggi agar alternate / ligatur diberi nama. */
 const ALT_COST = 0.24;
 const LIGA_COST = 0.17;
+/** Bila A–Z a–z lembar tidak lengkap, huruf penyusunnya bisa jadi yang hilang → hanya yang sangat mirip. */
+const LIGA_COST_PARTIAL = 0.075;
 /** Ligatur yang lazim; rangkaian lain terbaca bila huruf-hurufnya bisa ditemukan di dalam bentuknya. */
 const COMMON_LIGA = new Set('ff fi fl ffi ffl fj ffj fb fh fk ft fft ti tt tti tf ty st ct ch ck sp sh th Th TH THE THI TT LL LA EA AR AS AT NT NN FF OFF OO CO OC CA oo ee ll ss gg ry rt ts'.split(' '));
 
@@ -530,6 +630,7 @@ function spell(g, letters) {
 export function readLigatures(rows, h, own) {
   const letters = lettersOf(own, h, /[A-Za-z]/);
   const cols = new Map([...letters].map(([c, m]) => [c, columnsOf(m)]));
+  const limit = letters.size < 52 ? LIGA_COST_PARTIAL : LIGA_COST;
   const common = [...COMMON_LIGA].filter((t) => [...t].every((c) => cols.has(c))).map((text) => ({ text, cols: [...text].flatMap((c) => cols.get(c)) }));
   return rows.flatMap((row) => {
     const baseline = commonBaseline(row, h);
@@ -544,8 +645,20 @@ export function readLigatures(rows, h, own) {
       };
       for (const x of common) consider(x.text, x.cols, x.text === spelled ? 0 : 0.04);
       if (spelled && !COMMON_LIGA.has(spelled)) consider(spelled, [...spelled].flatMap((c) => cols.get(c)), spelled.length > 1 ? 0.05 : 0);
-      if (best.cost > LIGA_COST) return { name: '', cost: best.cost };
+      if (best.cost > limit) return { name: '', cost: best.cost };
       return { name: best.text.length > 1 ? [...best.text].join('_') : `${best.text}.liga`, cost: best.cost };
     });
   });
+}
+
+/** Selisih biaya rata-rata yang masih memihak alternates: satu huruf lebar mirip dua huruf kembar (`O` ↔ `OO`). */
+const ALT_BIAS = 0.03;
+/** Bagian yang mencampur ligatur & alternates: jenisnya ditentukan per baris. */
+export function readMixed(rows, h, own, suffix) {
+  const liga = rows.map((row) => readLigatures([row], h, own));
+  const mean = (list) => list.reduce((s, x) => s + Math.min(1, x.cost ?? 1), 0) / list.length;
+  const isAlt = rows.map((row, i) => mean(readAlternates([row], h, own, suffix)) <= mean(liga[i]) + ALT_BIAS);
+  const alt = readAlternates(rows.filter((_, i) => isAlt[i]), h, own, suffix);
+  let at = 0;
+  return rows.flatMap((row, i) => row.map((_, j) => (isAlt[i] ? alt[at++] : liga[i][j])));
 }

@@ -1,7 +1,8 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
-import { assign, readAlternates, readLigatures } from '../src/services/glyphReader.js';
-import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
+import { assign, buildReference, readAlternates, readLigatures, readOrdered } from '../src/services/glyphReader.js';
+import { eraseGrid, isFrame, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
+import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
 const char = (n, o) => parseGlyphName(n, o)?.char ?? null;
 assert.equal(char('A'), 'A');
@@ -113,6 +114,47 @@ assert.deepEqual(readSheet([], { width: 1, height: 1 }).names, []);
 const grid = ['#.#.#', '#.#.#', '###.#'].join('');
 const rgba = Uint8ClampedArray.from([...grid].flatMap((c) => [0, 0, 0, c === '#' ? 255 : 0]));
 assert.deepEqual(findShapes(rgba, 5, 3).map((b) => [b.x0, b.x1, b.area]).sort(), [[0, 3, 7]], 'bentuk < 4 piksel diabaikan');
+
+// Template berkotak: panel putih di atas artboard transparan, header merah, grid tipis menimpa glyph.
+{
+  const [W, H] = [400, 120];
+  const img = new Uint8ClampedArray(W * H * 4);
+  const fill = (x, y, w, h, c) => { for (let j = y; j < y + h; j += 1) for (let i = x; i < x + w; i += 1) img.set([...c, 255], (j * W + i) * 4); };
+  fill(0, 0, W, 15, [204, 0, 0]);
+  fill(20, 10, 370, 100, [255, 255, 255]);
+  for (const y of [40, 80]) fill(30, y, 301, 1, [0, 0, 0]);
+  for (let x = 30; x <= 330; x += 30) fill(x, 40, 1, 41, [0, 0, 0]);
+  fill(36, 50, 18, 20, [0, 0, 0]);
+  fill(84, 50, 18, 20, [0, 0, 0]); // menimpa garis tegak
+  const plain = findShapes(img, W, H);
+  assert.ok(plain.length <= 2, 'tanpa pembersihan: panel, grid & glyph menyatu');
+  const clean = findShapes(img, W, H, eraseGrid(sheetMask(img, W, H), W, H)).filter((s) => s.y0 >= 20);
+  assert.deepEqual(clean.map((b) => [b.x0, b.y0, b.x1, b.y1, b.area]), [[36, 50, 54, 70, 360], [84, 50, 102, 70, 360]]);
+}
+// Teks: karakter tunggal berjarak lebar = caption kotak, bukan judul bagian.
+const captionText = [...'ABCDE'].map((text, i) => ({ text, x: 30 + i * 80, y: 230, size: 8 }));
+const texts = splitTexts([{ text: 'Standard ', x: 100, y: 50, size: 20 }, { text: 'Glyphs', x: 180, y: 50, size: 20 }, ...captionText]);
+assert.deepEqual([texts.labels, texts.captions.map((c) => c.items.map((i) => i.char).join(''))], [[{ text: 'Standard Glyphs', y: 50 }], ['ABCDE']]);
+assert.equal(splitTexts([...'JUDUL'].map((text, i) => ({ text, x: i * 9, y: 0, size: 10 }))).labels[0].text, 'JUDUL', 'huruf rapat tetap judul');
+const [rowA, rowB] = [line(3, 100), line(3, 300)];
+assert.deepEqual([...matchCaptions([rowA, rowB], texts.captions, 100).keys()], [rowA], 'satu caption satu baris: yang terdekat');
+// Glyph yang menempel dipisah menurut path vektornya; path bertumpuk tidak.
+const solid = (x0, y0, w, h) => ({ ...box(x0, y0, w, h), runs: Array.from({ length: h }, (_, i) => ({ x0, x1: x0 + w, y0: y0 + i, y1: y0 + i + 1, area: w })) });
+const [pa, pb] = [solid(0, 0, 80, 100), solid(80, 0, 70, 100)];
+assert.deepEqual(splitTouching(mergeShapes(pa, pb), [pa, pb], 100, mergeShapes).map((g) => [g.x0, g.x1]), [[0, 80], [80, 150]]);
+const bar = solid(20, 100, 60, 20);
+assert.equal(splitTouching(mergeShapes(solid(0, 0, 130, 100), bar), [solid(0, 0, 130, 100), bar], 100, mergeShapes).length, 1);
+const ring = { ...box(0, 0, 50, 90), area: 270, runs: Array.from({ length: 90 }, (_, y) => (y === 0 || y === 89 ? [{ x0: 0, x1: 50, y0: y }] : [{ x0: 0, x1: 1, y0: y }, { x0: 49, x1: 50, y0: y }])).flat() };
+assert.equal(isFrame(ring), true);
+assert.equal(isFrame(solid(0, 0, 50, 90)), false);
+// Glyph dihapus: urutan + bentuk menentukan mana yang hilang, termasuk bila sisanya bergeser dari kotaknya.
+const ref = buildReference([{ h: 40, baseline: 40, glyphs: new Map(Object.entries(SHAPES).map(([c, r]) => [c, draw(r)])) }]);
+const kept = [draw(SHAPES.H), draw(SHAPES.T, 100)].map((glyph) => ({ glyph, baseline: 40 }));
+assert.deepEqual(readOrdered(kept, 40, [...'HLT'].map((char, i) => ({ char, x: 20 + i * 100 })), ref).map((x) => x.name), ['H', 'T'], 'T di kotak L tetap T');
+const missingOrder = { order: (glyphs) => glyphs.map((_, i) => ({ name: 'ABDE'[i] })) };
+const gone = readSheet([...line(4, 100), ...line(26, 400)], { width: 2100, height: 700, labels: [{ text: 'Standard Glyphs', y: 50 }, { text: 'LOWERCASE', y: 380 }], captions: texts.captions, reader: missingOrder });
+assert.deepEqual(gone.sections[0], { label: 'Standard Glyphs (A–E)', count: 4, read: ['A', 'B', 'D', 'E'], missing: ['C'] });
+assert.equal(gone.sections[1].count, 26);
 
 // File & path
 const f = (name, size = 1) => ({ name, size });
