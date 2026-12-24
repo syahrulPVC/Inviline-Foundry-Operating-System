@@ -359,8 +359,8 @@ function sameGlyph(a, b, h, near, tall) {
   if (Math.abs(a.y0 + a.y1 - b.y0 - b.y1) > 0.1 * h) return false;
   // Dua garis pendek berurutan = `–` lalu `—`, bukan satu tanda.
   if (overlap <= 0 && a.x1 - a.x0 > 2 * ha && b.x1 - b.x0 > 2 * hb) return false;
-  // Tanda kecil berdampingan sangat rapat, atau tanda sedang yang kotaknya bertumpuk (« »).
-  return overlap > 0 ? Math.max(ha, hb) < tall * h : -overlap <= near && Math.max(ha, hb) < 0.62 * h && Math.min(ha, hb) > 0.8 * Math.max(ha, hb);
+  // Tanda kecil berdampingan sangat rapat, atau tanda sedang yang kotaknya bertumpuk atau bersentuhan (« »).
+  return overlap > (tall > 0.9 ? -0.03 * h : 0) ? Math.max(ha, hb) < tall * h : -overlap <= near && Math.max(ha, hb) < 0.62 * h && Math.min(ha, hb) > 0.8 * Math.max(ha, hb);
 }
 
 /**
