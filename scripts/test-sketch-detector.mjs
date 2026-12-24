@@ -156,6 +156,8 @@ const missingOrder = { order: (glyphs) => glyphs.map((_, i) => ({ name: 'ABDE'[i
 const gone = readSheet([...line(4, 100), ...line(26, 400)], { width: 2100, height: 700, labels: [{ text: 'Standard Glyphs', y: 50 }, { text: 'LOWERCASE', y: 380 }], captions: texts.captions, reader: missingOrder });
 assert.deepEqual(gone.sections[0], { label: 'Standard Glyphs (A–E)', count: 4, read: ['A', 'B', 'D', 'E'], missing: ['C'] });
 assert.equal(gone.sections[1].count, 26);
+// Hanya bagian yang belum pasti diteruskan ke pembaca kedua, dengan isi yang diharapkan.
+assert.deepEqual([gone.doubt.map((d) => [d.section, d.at]), gone.kinds[0].expect.join('')], [[[0, 0], [0, 1], [0, 2], [0, 3]], 'ABCDE']);
 
 // File & path
 const f = (name, size = 1) => ({ name, size });

@@ -25,6 +25,7 @@ npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
 npm run check:xray     # uji X-Ray usWinAscent/usWinDescent yang tidak wajar
 npm run check:sketch   # uji Sketch Detector (nama glyph, set, tier/flag, artboard kosong)
+npm run check:glyphai  # uji pembaca glyph Claude (endpoint, otorisasi, penggabungan) tanpa memanggil API
 npm run check:bundle   # pastikan password tidak pernah masuk ke build produksi
 npm run check          # semua pemeriksaan di atas + build
 ```
@@ -89,7 +90,7 @@ hanya bergantung pada `user_roles`, bukan email.
 - **File:** satu `.ai` (kompatibel PDF) atau SVG, berisi satu glyph per artboard **atau** satu lembar berisi semua glyph;
   PNG hanya satu glyph per file. SVG/PNG wajib bila `.ai` gagal dibaca. File font (`.otf`/`.ttf`/`.woff*`) ditolak —
   font final & revisinya tetap lewat Inspector.
-- **Pembaca Glyph** (`#/reader`) terbuka untuk semua peran: detector yang sama, tanpa mengunggah file atau membuat setoran.
+- **Pembaca Glyph** (`#/reader`) terbuka untuk semua peran: detector yang sama, tanpa menyimpan file atau membuat setoran.
 - **Lembar glyph:** satu SVG / halaman `.ai` dengan ≥ 20 glyph terpisah. Glyph dihitung per bagian berlabel (`UPPERCASE`,
   `LOWERCASE`, `NUMERIC`, …). Nama huruf besar / kecil / angka terisi bila bagiannya berisi tepat 26 / 26 / 10.
   Bagian `PUNCTUATION` dan `INTERNATIONAL` / `MULTILINGUAL` dibaca dari bentuk (`src/services/glyphReader.js`): tanda baca
@@ -98,6 +99,13 @@ hanya bergantung pada `user_roles`, bukan email.
   Bagian `LIGATURE` dan `ALTERNATES` / `STYLISTIC SET n` / `SWASH` / `CONTEXTUAL` dibandingkan dengan huruf lembar itu
   sendiri, jadi A–Z a–z harus lengkap. Hasilnya `f_i` dan `a.alt` / `a.ss01` / `a.swsh` / `a.calt`. Hanya `.ss01`–`.ss99`
   dan `.calt` yang memenuhi set `calt_or_ss`. Label harus berupa teks, bukan outline.
+- **Pembaca Claude:** setelah lembar dipotong, glyph yang namanya belum pasti dikirim sebagai gambar bernomor (maks. 64 per
+  permintaan) ke `POST /api/read-glyphs` (`server/readGlyphs.js`). Claude membaca karakternya dari gambar; jawaban yang yakin
+  menimpa bacaan bentuk, yang ragu hanya mengisi yang kosong, dan tanda yang kembar (`-` `–` `—`, `·` `•`) tetap mengikuti
+  posisi di lembar (`src/services/glyphAi.js`). Bagian berisi tepat 26 / 26 / 10 dan setoran dengan `.txt` tidak dikirim.
+  Butuh `ANTHROPIC_API_KEY`, dan setiap pembacaan berbayar: hanya sesi dengan baris di `user_roles` yang dilayani. Tidak tersedia →
+  hasil dari bentuk saja, dengan alasan di laporan. Yang dikirim hanya potongan glyph dan label bagiannya, bukan file aslinya.
+  `GLYPH_AI_MODEL` (opsional, server) mengganti model.
 - **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per
   baris sesuai urutan artboard / urutan baca lembar. Nama tidak dikenali → set dianggap kurang.
 - **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk

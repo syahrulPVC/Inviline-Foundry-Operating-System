@@ -5,6 +5,7 @@
  */
 import { buildReference, readAlternates, readLigatures, readMixed, readMultilingual, readOrdered, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
 import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
+import { readWithAi } from './glyphAiService.js';
 import { eraseGrid, FAINT_LINES, sheetMask, splitTexts } from './sheetLayout.js';
 
 export const DETECTOR_VERSION = 'sketch-v1';
@@ -270,7 +271,7 @@ const expandSheets = (boards) => boards.flatMap((b) => (b.sheet ? b.sheet.names.
 
 /**
  * Jalankan detector. Bila `.ai` gagal di-parse dan tidak ada SVG/PNG → error AI_PARSE_FAILED
- * (designer wajib melampirkan ekspor per artboard).
+ * (designer wajib melampirkan ekspor per artboard). `onProgress(done, total, phase)`: phase 'ai' = Claude membaca glyph.
  * @returns {Promise<{ files: object, report: object }>}
  */
 export async function detectSketch(fileList, { rules, category, targetTier, onProgress }) {
@@ -297,13 +298,17 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
     boards = exported;
     source = 'export';
   }
+  // Nama opsional dari .txt: satu nama per baris, urutan = urutan artboard / urutan baca lembar (baris kosong dipertahankan).
+  const listed = files.names ? (await files.names.text()).split(/\r?\n/) : [];
+  const withSheet = boards.filter((b) => b.sheet);
+  // Nama dari .txt menimpa semuanya, jadi tidak perlu dibaca ulang.
+  const { sheets, ai } = listed.some((n) => n.trim()) ? { sheets: withSheet.map((b) => b.sheet), ai: null } : await readWithAi(withSheet.map((b) => b.sheet), (done, total) => onProgress?.(done, total, 'ai'));
+  boards = boards.map((b) => (b.sheet ? { ...b, sheet: sheets[withSheet.indexOf(b)] } : b));
   const sections = boards.flatMap((b) => b.sheet?.sections ?? []);
   const cut = boards.reduce((n, b) => n + (b.sheet?.cut ?? 0), 0);
   const artboards = boards.length;
   boards = expandSheets(boards);
   if (boards.length > MAX_ARTBOARDS) throw submissionError('TOO_MANY', { max: MAX_ARTBOARDS });
-  // Nama opsional dari .txt: satu nama per baris, urutan = urutan artboard / urutan baca lembar (baris kosong dipertahankan).
-  const listed = files.names ? (await files.names.text()).split(/\r?\n/) : [];
   boards = boards.map((b, i) => ({ ...b, name: listed[i]?.trim() || b.name }));
 
   const valid = boards.filter((b) => !b.blank);
@@ -319,6 +324,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
       ai_failed: aiFailed,
       artboards,
       sections,
+      ai,
       cut,
       unnamed: valid.filter((b) => !b.name).length,
       auto_named: listed.some((n) => n.trim()) ? 0 : sections.reduce((n, s) => n + (s.read ?? []).filter(Boolean).length, 0),

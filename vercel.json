@@ -1,5 +1,6 @@
 {
   "functions": {
-    "api/generate-copy.js": { "maxDuration": 120 }
+    "api/generate-copy.js": { "maxDuration": 120 },
+    "api/read-glyphs.js": { "maxDuration": 120 }
   }
 }

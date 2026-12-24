@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n/index.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useSession } from '../../hooks/useAuth.js';
 import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
+import { confusedEth } from '../../services/glyphGuide.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
 import { useToast } from '../Toaster.jsx';
 import RequiredSets from './RequiredSets.jsx';
@@ -118,6 +119,12 @@ export function DetectionReport({ report, targetTier }) {
         </p>
       )}
       <RequiredSets report={report} />
+      {report.ai && (
+        <p className={cx('text-[13px]', report.ai.status === 'ok' ? 'text-ink-3' : 'text-amber-200')}>
+          {report.ai.status === 'off' ? t('submissions.ai_off', { reason: report.ai.reason }) : t(`submissions.ai_${report.ai.status}`, { checked: report.ai.checked, changed: report.ai.changed })}
+        </p>
+      )}
+      {confusedEth(report) && <p className="text-[13px] text-amber-200">{t('submissions.hint_eth')}</p>}
       {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
       {report.cut > 0 && <p className="text-[13px] text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
       {report.sections?.length > 0 && (

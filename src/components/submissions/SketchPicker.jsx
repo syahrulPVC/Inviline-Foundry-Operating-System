@@ -16,7 +16,7 @@ export function useSketchDetection(rules, initial) {
   const [picked, setPicked] = useState([]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
-  const [progress, setProgress] = useState(null); // { done, total }
+  const [progress, setProgress] = useState(null); // { done, total, phase }
 
   const detect = async (files, nextCategory, nextTier) => {
     setResult(null);
@@ -24,7 +24,7 @@ export function useSketchDetection(rules, initial) {
     if (!files.length) return;
     setProgress({ done: 0, total: 0 });
     try {
-      setResult(await detectSketch(files, { rules, category: nextCategory, targetTier: nextTier, onProgress: (done, total) => setProgress({ done, total }) }));
+      setResult(await detectSketch(files, { rules, category: nextCategory, targetTier: nextTier, onProgress: (done, total, phase) => setProgress({ done, total, phase }) }));
     } catch (e) {
       setError(e);
     }
