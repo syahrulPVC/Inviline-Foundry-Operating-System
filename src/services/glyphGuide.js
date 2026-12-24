@@ -74,3 +74,8 @@ export function extraMissing(report) {
   const known = new Set(report.sets.flatMap((s) => s.missing));
   return [...new Set((report.sections ?? []).flatMap((s) => s.missing ?? []))].filter((c) => !known.has(c));
 }
+
+/** đ (d bergaris) terbaca tetapi ð belum ada: keduanya sering tertukar saat menggambar. */
+export function confusedEth(report) {
+  return report.sets.some((s) => s.missing.includes('ð')) && (report.sections ?? []).some((s) => s.read?.includes('đ'));
+}

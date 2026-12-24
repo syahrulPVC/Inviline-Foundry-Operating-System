@@ -3,28 +3,33 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 /**
- * Menyajikan `POST /api/generate-copy` saat `npm run dev` / `npm run preview` — padanan
- * Vercel Function `api/generate-copy.js`. Env dibaca di proses Node (server), termasuk
+ * Menyajikan `POST /api/generate-copy` & `/api/read-glyphs` saat `npm run dev` / `npm run preview` — padanan
+ * Vercel Function di `api/`. Env dibaca di proses Node (server), termasuk
  * `ANTHROPIC_API_KEY` dari `.env` / `.env.local`; tanpa prefix `VITE_` sehingga
  * kunci TIDAK pernah ikut ter-bundle ke JavaScript browser.
  */
-function copyApiPlugin(env) {
+const API = {
+  '/api/generate-copy': { limit: 128 * 1024, load: () => import('./server/generateCopy.js').then((m) => m.handleGenerateCopy) },
+  '/api/read-glyphs': { limit: 4 * 1024 * 1024, load: () => import('./server/readGlyphs.js').then((m) => m.handleReadGlyphs) },
+};
+function apiPlugin(env) {
   const middleware = async (req, res, next) => {
-    if (!req.url?.startsWith('/api/generate-copy')) return next();
+    const route = API[req.url?.split('?')[0]];
+    if (!route) return next();
     let raw = '';
     for await (const chunk of req) {
       raw += chunk;
-      if (raw.length > 128 * 1024) break;
+      if (raw.length > route.limit) break;
     }
-    const { handleGenerateCopy } = await import('./server/generateCopy.js');
-    const { status, json } = await handleGenerateCopy({ method: req.method, body: raw, headers: req.headers }, { ...env, ...process.env });
+    const handle = await route.load();
+    const { status, json } = await handle({ method: req.method, body: raw, headers: req.headers }, { ...env, ...process.env });
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
     res.end(JSON.stringify(json));
   };
   return {
-    name: 'inviline-copy-api',
+    name: 'inviline-api',
     configureServer(server) {
       server.middlewares.use(middleware);
     },
@@ -57,7 +62,7 @@ export default defineConfig(({ mode }) => {
   // Prefix '' = semua variabel; hanya dipakai di sisi server (middleware), bukan `define`.
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [stripSecretEnvPlugin(), react(), tailwindcss(), copyApiPlugin(env)],
+    plugins: [stripSecretEnvPlugin(), react(), tailwindcss(), apiPlugin(env)],
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['woff2-encoder'] },
     server: { port: 5173, open: false },

@@ -208,6 +208,7 @@ function residue(g, L, { dx, dy }) {
 export function buildReference(fonts) {
   const punct = new Map();
   const whole = new Map();
+  const columns = new Map(); // huruf khusus sebagai kolom, untuk stretchCost
   const basic = new Map();
   const marks = new Map();
   const letters = [];
@@ -216,7 +217,10 @@ export function buildReference(fonts) {
     const placed = (g) => ({ ...features(g, h), top: (baseline - g.y0) / h, bottom: (baseline - g.y1) / h });
     for (const c of BASIC) if (glyphs.has(c)) push(basic, c, placed(glyphs.get(c)));
     for (const c of PUNCT_CHARS) if (glyphs.has(c)) push(punct, c, placed(glyphs.get(c)));
-    for (const c of [...WHOLE, ...Object.keys(STROKED)]) if (glyphs.has(c)) push(whole, c, placed(glyphs.get(c)));
+    for (const c of [...WHOLE, ...Object.keys(STROKED)]) if (glyphs.has(c)) {
+      push(whole, c, placed(glyphs.get(c)));
+      push(columns, c, columnsOf(toMask(glyphs.get(c), baseline, h)));
+    }
     const own = new Map();
     const base = (c) => {
       if (!own.has(c)) own.set(c, toMask(glyphs.get(c), baseline, h));
@@ -235,7 +239,7 @@ export function buildReference(fonts) {
   }
   // Satu aksen muncul di banyak huruf; beberapa contoh per aksen sudah cukup.
   for (const [k, list] of marks) marks.set(k, list.filter((_, i) => i % Math.ceil(list.length / 12) === 0));
-  return { punct, basic, whole, marks, letters };
+  return { punct, basic, whole, columns, marks, letters };
 }
 
 // ---------------------------------------------------------------------------
@@ -274,6 +278,20 @@ export function assign(cost, limit) {
   const out = Array(n).fill(-1);
   for (let j = 1; j <= cost[0].length; j += 1) if (p[j]) out[p[j] - 1] = j - 1;
   return out;
+}
+
+/** Selisih biaya yang menandakan glyph memang kembar dari karakter yang sudah dipakai (mis. `|` digambar dua kali). */
+const DUPLICATE = 0.12;
+/** Batas cocok: hanya glyph yang lebih buruk dari ini diganti menjadi kembaran, dan kembarannya harus sebaik ini. */
+const SURE = 0.3;
+/** Penugasan → nama. Glyph kembar memakai nama yang sama, bukan dipaksa menjadi karakter sisa. */
+function nameAll(cost, chars) {
+  return assign(cost, MAX_COST).map((j, i) => {
+    const best = cost[i].indexOf(Math.min(...cost[i]));
+    const own = j < 0 ? MAX_COST : cost[i][j];
+    const at = own > SURE && cost[i][best] <= SURE && cost[i][best] + DUPLICATE < own ? best : j;
+    return { name: at < 0 ? '' : chars[at], cost: at < 0 ? null : cost[i][at] };
+  });
 }
 
 /** Baseline baris: kandidat = tepi bawah glyph; dipilih yang total biayanya terkecil. */
@@ -328,10 +346,9 @@ export function readOrdered(glyphs, h, slots, ref) {
   return out;
 }
 
-/** Karakter yang tertulis di caption lembar lebih mungkin benar daripada kembarannya. */
-const CAPTION_BONUS = 0.08;
-/** Tambahan bila captionnya tepat di dekat glyph itu; hilang setelah tiga kotak (glyph sering bergeser). */
-const NEAR_BONUS = 0.12;
+/** Karakter yang tertulis di caption dekat glyph lebih mungkin benar daripada kembarannya; pengaruhnya habis setelah NEAR kotak. */
+const CAPTION_BONUS = 0.2;
+const NEAR = 6;
 /** Tanda baca & simbol. `rows` = baris-baris glyph; hasil sejajar dengan rows.flat(). `expected` = caption tiap baris [{ char, x }]. */
 export function readPunctuation(rows, h, ref, expected = []) {
   const chars = PUNCT_CHARS.filter((c) => ref.punct.has(c));
@@ -339,13 +356,13 @@ export function readPunctuation(rows, h, ref, expected = []) {
     const slots = expected[at] ?? [];
     const step = slots.length > 1 ? (slots.at(-1).x - slots[0].x) / (slots.length - 1) : 1;
     const xOf = new Map(slots.map((s) => [s.char, s.x]));
-    const bonus = (g, c) => (xOf.has(c) ? CAPTION_BONUS + NEAR_BONUS * Math.max(0, 1 - Math.abs((g.x0 + g.x1) / 2 - xOf.get(c)) / (3 * step)) : 0);
+    const bonus = (g, c) => (xOf.has(c) ? CAPTION_BONUS * Math.max(0, 1 - Math.abs((g.x0 + g.x1) / 2 - xOf.get(c)) / (NEAR * step)) : 0);
     const f = row.map((g) => features(g, h));
     const shape = f.map((a) => chars.map((c) => ref.punct.get(c).map((r) => shapeCost(a, r))));
     return bestBaseline(row, h, (b) =>
       row.map((g, i) => chars.map((c, j) => handicap(c) - bonus(g, c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
   });
-  return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : chars[j], cost: j < 0 ? null : cost[i][j] }));
+  return nameAll(cost, chars);
 }
 
 /** Badan i/j: semua baris di bawah celah kosong terakhir. */
@@ -379,6 +396,16 @@ function cutMark(g, baseline, h, low) {
 
 /** Skala baris yang dicoba bila huruf multilingual digambar lebih besar/kecil dari A–Z a–z. */
 const ROW_SCALES = [1.15, 1.32, 0.87, 0.76];
+/** Ukuran yang dicoba untuk huruf khusus (ß đ ł), dan beda terbesar yang masih dianggap cocok. */
+const SPECIAL_SCALES = [1, 0.74, 1.32];
+const STRETCH_LIMIT = 0.08;
+const SPECIAL_SHAPE = 0.5;
+/** Huruf tegak & tinggi yang bentuknya tetap khas setelah diregangkan (æ œ ø tidak: saling menyerupai). */
+const STRETCHED = 'ßẞþÞðđł';
+/** ł selalu ramping; Æ yang diregangkan bisa menyerupainya. */
+const MAX_SLIM = 0.75;
+/** Garis setipis ini hampir selalu "cocok" setelah diregangkan, jadi tidak dinilai dengan cara itu. */
+const MIN_DENSITY = 0.25;
 /** Biaya rata-rata baris yang dianggap sudah terbaca. */
 const GOOD_ROW = 0.4;
 /** Huruf multilingual. `own` = Map huruf → { glyph, baseline } dari lembar yang sama (boleh kosong). */
@@ -390,6 +417,8 @@ export function readMultilingual(rows, h, ref, own) {
     if (hit) letters.set(c, toMask(hit.glyph, hit.baseline, h));
     else if (!own.size && ref.letters[0]?.has(c)) letters.set(c, ref.letters[0].base(c));
   }
+  // Huruf polos tanpa aksen di bagian ini (aksennya belum digambar) disebut apa adanya.
+  const plainLetters = [...letters.keys()].filter((c) => !'ıȷ'.includes(c));
   const readRow = (row, k, guessing) => {
     const f = row.map((g) => features(g, k));
     const direct = (i, b, c) => Math.min(...(ref.whole.get(c) ?? []).map((r) => shapeCost(f[i], r) + 0.4 * Math.abs((b - row[i].y0) / k - r.top) + 0.4 * Math.abs((b - row[i].y1) / k - r.bottom)), 9);
@@ -409,6 +438,10 @@ export function readMultilingual(rows, h, ref, own) {
           fit.set(c, at.miss < 0.45 ? { miss: at.miss, dx: at.dx, ...residue(m, L, at) } : null);
         }
         const cut = { above: cutMark(g, b, k, false), below: cutMark(g, b, k, true) };
+        const plain = plainLetters.map((c) => {
+          const r = fit.get(c);
+          return r ? 0.15 + 2 * r.miss + 4 * r.inside + (r.above ? 1 : 0) + (r.below ? 1 : 0) : 9;
+        });
         return MULTI_CHARS.map((c) => {
           if (c === 'ı') {
             const r = fit.get('ı');
@@ -432,8 +465,27 @@ export function readMultilingual(rows, h, ref, own) {
           if (!mark || !ref.marks.has(a.mark)) return 9;
           const extra = low ? r.above : r.below;
           return 1.6 * r.miss + 1.2 * r.inside + 0.7 * Math.min(...ref.marks.get(a.mark).map((x) => shapeCost(mark, x))) + (extra ? 0.5 : 0);
-        });
+        }).concat(plain);
       }), 0.1);
+  };
+  // Huruf khusus sering digambar dengan lebar & ukuran sendiri: tiap kolom boleh diregangkan.
+  const special = [...(ref.columns ?? [])].filter(([c]) => STRETCHED.includes(c)).map(([c, refs]) => ({ at: MULTI_CHARS.indexOf(c), refs, shapes: ref.whole.get(c) }));
+  const stretched = (row, costs) => {
+    const baseline = commonBaseline(row, h);
+    row.forEach((g, i) => {
+      if (g.runs.reduce((n, x) => n + x.x1 - x.x0, 0) < MIN_DENSITY * (g.x1 - g.x0) * (g.y1 - g.y0)) return;
+      for (const k of SPECIAL_SCALES) {
+        const cols = columnsOf(toMask(g, baseline, h * k));
+        const f = features(g, h * k);
+        for (const { at, refs, shapes } of special) {
+          // Hanya ł yang wajar digambar kecil (Ł mini, æ besar = ß); bentuk yang jelas berbeda tidak perlu diregangkan.
+          if ((k < 1 && MULTI_CHARS[at] !== 'ł') || (MULTI_CHARS[at] === 'ł' && g.x1 - g.x0 > MAX_SLIM * (g.y1 - g.y0)) || Math.min(...shapes.map((x) => shapeCost(f, x))) > SPECIAL_SHAPE) continue;
+          const d = Math.min(...refs.map((x) => stretchCost(cols, x)));
+          if (d <= STRETCH_LIMIT) costs[i][at] = Math.min(costs[i][at], 0.08 + 2.5 * d + (k === 1 ? 0 : 0.05));
+        }
+      }
+    });
+    return costs;
   };
   const average = (costs) => costs.reduce((s, c) => s + Math.min(MAX_COST, Math.min(...c)), 0) / costs.length;
   const cost = rows.flatMap((row) => {
@@ -446,11 +498,13 @@ export function readMultilingual(rows, h, ref, own) {
       const next = average(readRow(sample, h * k, false));
       if (next < best - 0.03) [best, scale] = [next, h * k];
     }
-    if (scale === h) return plain;
+    if (scale === h) return stretched(row, plain);
     // Beberapa glyph bisa tetap seukuran A–Z a–z.
-    return readRow(row, scale, true).map((c, i) => (Math.min(...c) > GOOD_ROW ? c.map((x, j) => Math.min(x, plain[i][j] + 0.1)) : c));
+    return stretched(row, readRow(row, scale, true).map((c, i) => (Math.min(...c) > GOOD_ROW ? c.map((x, j) => Math.min(x, plain[i][j] + 0.1)) : c)));
   });
-  return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : MULTI_CHARS[j], cost: j < 0 ? null : cost[i][j] }));
+  // Huruf mirip satu sama lain (Æ tipis ≈ ł), jadi kembaran tidak ditebak di sini.
+  const all = [...MULTI_CHARS, ...plainLetters];
+  return assign(cost, MAX_COST).map((j, i) => ({ name: j < 0 ? '' : all[j], cost: j < 0 ? null : cost[i][j] }));
 }
 const ACCENTED_BY = new Map(ACCENTED.map((a) => [a.char, a]));
 

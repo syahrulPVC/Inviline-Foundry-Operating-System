@@ -447,10 +447,10 @@ export function readSheet(shapes, { width, height, labels = [], captions = [], p
     // Ada yang hilang → cocokkan bentuk dengan urutan yang diketahui, bukan menebak dari posisi.
     if (!named && known && count < known.length && reader?.order) {
       const names = readOrder(lines, known.map((char) => ({ char })), { h, own, reader });
-      found.push({ label, count, lines, names, auto: true, missing: known.filter((c) => !names.includes(c)) });
+      found.push({ label, count, lines, names, auto: true, expect: known, missing: known.filter((c) => !names.includes(c)) });
       continue;
     }
-    found.push({ label, count, lines, names: named ?? Array(count).fill(''), read: named ? null : read });
+    found.push({ label, count, lines, names: named ?? Array(count).fill(''), read: named ? null : read, exact: !!named });
   }
   const flat = [...'HEITLFNMKPRBD'].find((c) => own.has(c));
   if (flat) h = own.get(flat).glyph.y1 - own.get(flat).glyph.y0;
@@ -458,9 +458,18 @@ export function readSheet(shapes, { width, height, labels = [], captions = [], p
     if (!reader || !s.read) continue;
     s.names = reader[s.read](s.lines, h, own, suffixOf(s.label), s.slots).map((x) => x.name);
     s.auto = true;
-    if (s.slots) s.missing = s.slots.flat().map((c) => c.char).filter((c) => READABLE_PUNCT.has(c) && !s.names.includes(c));
+    if (s.slots) {
+      s.expect = s.slots.flat().map((c) => c.char).filter((c) => READABLE_PUNCT.has(c));
+      s.missing = s.expect.filter((c) => !s.names.includes(c));
+    }
   }
-  return { names: found.flatMap((s) => s.names), cut, sections: found.map(({ label, count, auto, names, missing }) => ({ label, count, ...(auto && { read: names }), ...(missing?.length && { missing }) })) };
+  // Glyph yang namanya belum pasti (bukan bagian yang jumlahnya tepat), untuk pembaca kedua (glyphAi).
+  const doubt = found.flatMap((s, section) => {
+    let at = -1;
+    return s.exact ? [] : s.lines.flatMap((line) => line.map((glyph) => ({ section, at: (at += 1), glyph, baseline: baselineOf(line) })));
+  });
+  const kinds = found.map((s) => ({ label: s.label, kind: s.read ?? null, suffix: suffixOf(s.label), expect: s.expect ?? [] }));
+  return { h, doubt, kinds, names: found.flatMap((s) => s.names), cut, sections: found.map(({ label, count, auto, names, missing }) => ({ label, count, ...(auto && { read: names }), ...(missing?.length && { missing }) })) };
 }
 /** Baca glyph berurutan terhadap `slots` ({ char, x? }); huruf yang dikenali masuk `own`. */
 function readOrder(lines, slots, { h, own, reader }) {
@@ -480,7 +489,7 @@ function captionSections(label, read, lines, slots, ctx) {
       const names = full ? row.map((s) => s.char) : ctx.reader?.order ? readOrder([line], row, ctx) : Array(line.length).fill('');
       if (full) line.forEach((glyph, i) => ctx.own.set(names[i], { glyph, baseline: baselineOf(line) }));
       const missing = names.some(Boolean) ? row.map((s) => s.char).filter((c) => !names.includes(c)) : [];
-      out.push({ label: `${label} (${row[0].char}–${row.at(-1).char})`.trim(), count: line.length, lines: [line], names, auto: !full && names.some(Boolean), missing });
+      out.push({ label: `${label} (${row[0].char}–${row.at(-1).char})`.trim(), count: line.length, lines: [line], names, auto: !full && names.some(Boolean), missing, exact: full, expect: row.map((s) => s.char) });
       continue;
     }
     // Baris tanda baca berurutan dibaca bersama: satu karakter dipakai sekali di seluruhnya.
