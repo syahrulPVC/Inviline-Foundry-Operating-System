@@ -122,7 +122,7 @@ function SubmissionForm({ rules, previous, onDone }) {
       {busy && (
         <p role="status" className="flex items-center gap-2 text-sm text-ink-2 tabular-nums">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          {t(upload ? 'submissions.uploading' : busy.phase === 'ai' ? 'submissions.detecting_ai' : 'submissions.detecting', { done: busy.done, total: busy.total || '…' })}
+          {t(upload ? 'submissions.uploading' : 'submissions.detecting', { done: busy.done, total: busy.total || '…' })}
         </p>
       )}
       {error && <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-rose-500/30">{errorText(error)}</p>}

@@ -25,7 +25,6 @@ npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
 npm run check:xray     # uji X-Ray usWinAscent/usWinDescent, karakter minimum & bantalan samping
 npm run check:sketch   # uji Sketch Detector (nama glyph, set, tier/flag, artboard kosong)
-npm run check:glyphai  # uji pembaca glyph Claude (endpoint, otorisasi, penggabungan) tanpa memanggil API
 npm run check:bundle   # pastikan password tidak pernah masuk ke build produksi
 npm run check          # semua pemeriksaan di atas + build
 ```
@@ -103,13 +102,6 @@ hanya bergantung pada `user_roles`, bukan email.
   dan `.calt` yang memenuhi set `calt_or_ss`. Label harus berupa teks, bukan outline.
 - **Font acuan** dibawa aplikasi, jadi hasil bacaan bentuk tidak bergantung pada font sistem. Simbol yang tidak ada di font
   bawaan (`SYMBOL_CHARS`) diambil dari potongan Inter di `src/assets/glyph-reference/` (lisensi OFL).
-- **Pembaca Claude:** setelah lembar dipotong, glyph yang namanya belum pasti dikirim sebagai gambar bernomor (maks. 64 per
-  permintaan) ke `POST /api/read-glyphs` (`server/readGlyphs.js`). Claude membaca karakternya dari gambar; jawaban yang yakin
-  menimpa bacaan bentuk, yang ragu hanya mengisi yang kosong, dan tanda yang kembar (`-` `–` `—`, `·` `•`) tetap mengikuti
-  posisi di lembar (`src/services/glyphAi.js`). Bagian berisi tepat 26 / 26 / 10 dan setoran dengan `.txt` tidak dikirim.
-  Butuh `ANTHROPIC_API_KEY`, dan setiap pembacaan berbayar: hanya sesi dengan baris di `user_roles` yang dilayani. Tidak tersedia →
-  hasil dari bentuk saja, dengan alasan dan cara memperbaikinya di atas laporan (mis. `API_NO_CREDIT` = saldo API habis). Yang dikirim hanya potongan glyph dan label bagiannya, bukan file aslinya.
-  `GLYPH_AI_MODEL` (opsional, server) mengganti model.
 - **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per
   baris sesuai urutan artboard / urutan baca lembar. Nama tidak dikenali → set dianggap kurang.
 - **Tier:** jumlah artboard tidak kosong terhadap `font_guidelines_rules`. Di bawah `lite` → `BELOW_MIN` (tetap masuk

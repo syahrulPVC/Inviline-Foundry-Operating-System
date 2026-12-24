@@ -3,7 +3,7 @@
  * model & Supabase Auth diganti tiruan. Jalankan: npm run check:copy
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { handleGenerateCopy } from '../server/generateCopy.js';
+import { errorReason, handleGenerateCopy } from '../server/generateCopy.js';
 import { buildCopyContext, generateFallbackCopy, normalizeCopy, LIMITS } from '../src/services/copyGenerator.js';
 
 let bad = 0;
@@ -97,6 +97,10 @@ r = await handleGenerateCopy(req({ headers: { authorization: 'Bearer t' } }), { 
 check(r.status === 403, 'COPY_API_REQUIRE_AUTH peran bukan admin/team → 403');
 r = await handleGenerateCopy(req({ headers: { authorization: 'Bearer t' } }), { ...sbEnv, COPY_API_REQUIRE_AUTH: 'true' }, { fetchImpl: fakeFetch('admin'), callModel: okModel });
 check(r.json.source === 'claude', 'COPY_API_REQUIRE_AUTH peran admin → diterima');
+
+const badRequest = (message) => new Anthropic.BadRequestError(400, { type: 'error', error: { type: 'invalid_request_error', message } }, undefined, new Headers());
+check(errorReason(badRequest('Your credit balance is too low to access the Anthropic API.')) === 'API_NO_CREDIT', 'saldo habis → API_NO_CREDIT');
+check(errorReason(badRequest('x')) === 'API_BAD_REQUEST', '400 lain → API_BAD_REQUEST');
 
 if (bad) {
   console.error(`\n${bad} uji generator copy gagal.`);

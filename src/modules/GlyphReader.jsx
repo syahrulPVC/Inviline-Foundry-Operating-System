@@ -7,7 +7,7 @@ import { SketchFields, useSketchDetection } from '../components/submissions/Sket
 import FoundryChecks from '../components/submissions/FoundryChecks.jsx';
 import { Card, Empty, PageHeader } from '../components/ui.jsx';
 
-/** Pembaca Glyph — Sketch Detector untuk semua peran. File dibaca di browser & tidak disimpan; potongan glyph yang belum pasti dibaca Claude. */
+/** Pembaca Glyph — Sketch Detector untuk semua peran. File dibaca di browser & tidak disimpan. */
 export default function GlyphReader() {
   const { t } = useI18n();
   const rules = useAsync(listGuidelines);
@@ -36,7 +36,7 @@ function ReaderForm({ rules }) {
       {progress && (
         <p role="status" className="flex items-center gap-2 text-sm text-ink-2 tabular-nums">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          {t(progress.phase === 'ai' ? 'submissions.detecting_ai' : 'submissions.detecting', { done: progress.done, total: progress.total || '…' })}
+          {t('submissions.detecting', { done: progress.done, total: progress.total || '…' })}
         </p>
       )}
       {error && <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200 ring-1 ring-rose-500/30">{errorText(error)}</p>}
