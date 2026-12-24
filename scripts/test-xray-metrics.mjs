@@ -82,10 +82,11 @@ assert.equal(full.bearings.checked, 18);
 
 // Kasus CuppyFunny di MyFonts: 22 karakter hilang + H tidak di tengah; æ punya glyph tetapi tanpa Unicode.
 const cuppy = 'ıøœšßÆØŒŠ•"\'‘’‚“”„†©®§°|';
-const bad2 = await boxFont({ drop: cuppy, noCode: 'æ', box: { H: [20, 90], O: [40, 70] } });
+const bad2 = await boxFont({ drop: cuppy, noCode: 'æ', box: { H: [20, 90], X: [40, 70], O: [50, 58] } });
 assert.deepEqual([...bad2.charset.missing].sort(), [...cuppy].sort());
 assert.deepEqual(bad2.charset.unusual, ['æ']);
-assert.deepEqual(bad2.bearings.off, [{ char: 'H', left: 20, right: 90 }]); // selisih O tepat 3% UPM: masih diterima
+assert.deepEqual(bad2.bearings.off, [{ char: 'H', left: 20, right: 90 }]); // X tepat 3% & O tepat 0,8% UPM: masih diterima
+assert.deepEqual((await boxFont({ box: { H: [1, 11] } })).bearings.off, [{ char: 'H', left: 1, right: 11 }]); // CuppyFunny-Regular asli
 assert.deepEqual(bad2.codes, ['warn:FOUNDRY_CHARSET', 'warn:SIDE_BEARING']);
 
 const italic = await boxFont({ style: 'Italic', box: { H: [20, 200] } });

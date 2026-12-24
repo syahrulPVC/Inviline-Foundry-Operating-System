@@ -21,7 +21,7 @@ import { CURRENCY, fontCaps, fontCharset, fontExtras, nonLatin, sideBearings } f
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
 
-export const XRAY_ENGINE_VERSION = 'xray-1.3.0';
+export const XRAY_ENGINE_VERSION = 'xray-1.3.1';
 const MAX_GLYPHS_RETURNED = 1500;
 
 export class FontParseError extends Error {

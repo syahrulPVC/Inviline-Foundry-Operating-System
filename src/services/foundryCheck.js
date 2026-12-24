@@ -86,14 +86,16 @@ export function fontCharset(hasChar, inkedNames) {
 
 /**
  * Huruf simetris seharusnya berada di tengah kotaknya: beda bantalan kiri & kanan maksimal `maxDelta` × UPM.
+ * H dan O memakai `strictDelta`: di 51 font rujukan selisihnya ≤ 0,4%, dan MyFonts menandai H yang selisihnya 1% (CuppyFunny).
  * @param boxOf (karakter) => { left, right } dalam unit font, atau null bila glyph tidak ada
  */
 export function sideBearings(boxOf, upm, { italic = false } = {}) {
   if (italic) return { skipped: true, checked: 0, off: [] };
-  const boxes = [...standards.sideBearing.chars].map((char) => ({ char, ...boxOf(char) })).filter((b) => Number.isFinite(b.left) && Number.isFinite(b.right));
+  const { chars, maxDelta, strict, strictDelta } = standards.sideBearing;
+  const boxes = [...chars].map((char) => ({ char, ...boxOf(char) })).filter((b) => Number.isFinite(b.left) && Number.isFinite(b.right));
   return {
     skipped: false,
     checked: boxes.length,
-    off: boxes.filter((b) => Math.abs(b.left - b.right) > upm * standards.sideBearing.maxDelta).map(({ char, left, right }) => ({ char, left: Math.round(left), right: Math.round(right) })),
+    off: boxes.filter((b) => Math.abs(b.left - b.right) > upm * (strict.includes(b.char) ? strictDelta : maxDelta)).map(({ char, left, right }) => ({ char, left: Math.round(left), right: Math.round(right) })),
   };
 }

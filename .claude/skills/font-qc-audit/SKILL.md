@@ -110,12 +110,12 @@ Kategori **PASS** bila semua karakter OK; selain itu **FAIL** dan error `CHARSET
 
 Pemindaian seluruh glyph ber-unicode untuk glyph kosong (di luar karakter wajib) → warning `GLYPH_EMPTY_SCAN`.
 
-### Pemeriksaan ala MyFonts (engine `xray-1.3.0`)
+### Pemeriksaan ala MyFonts (engine `xray-1.3.1`)
 
 Data: `foundryMinimum` & `sideBearing` di `glyphStandards.json`; logika: `src/services/foundryCheck.js`; hasil: `summary.foundry`.
 
 - Karakter minimum (186) yang MISSING/EMPTY, atau glyph-nya ada tetapi tanpa Unicode yang benar → warning `FOUNDRY_CHARSET`.
-- Huruf simetris yang beda bantalan kiri/kanannya > `maxDelta` (3%) UPM → warning `SIDE_BEARING`. Font italic/oblique dilewati.
+- Huruf simetris yang beda bantalan kiri/kanannya > `maxDelta` (3%) UPM, atau > `strictDelta` (0,8%) untuk H dan O → warning `SIDE_BEARING`. Font italic/oblique dilewati.
 - `$ € ¥ £ ¢` belum lengkap → warning `FOUNDRY_CURRENCY`. a–z menunjuk glyph kapital yang sama → warning `FOUNDRY_DOUBLE_MAPPED`.
 - Font non-Latin tanpa huruf Latin tidak dinilai dengan set Latin MyFonts (`CHARSET_*` tetap berlaku).
 
