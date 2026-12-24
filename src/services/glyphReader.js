@@ -362,7 +362,11 @@ export function readPunctuation(rows, h, ref, expected = []) {
     return bestBaseline(row, h, (b) =>
       row.map((g, i) => chars.map((c, j) => handicap(c) - bonus(g, c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
   });
-  return nameAll(cost, chars);
+  const out = nameAll(cost, chars);
+  // `-` dan `−` nyaris sama bentuknya; bila hanya ada satu, itu tanda hubung, kecuali captionnya menulis minus.
+  const minus = out.filter((g) => g.name === '−');
+  if (minus.length === 1 && !out.some((g) => g.name === '-') && !expected.some((s) => s?.some((c) => c.char === '−'))) minus[0].name = '-';
+  return out;
 }
 
 /** Badan i/j: semua baris di bawah celah kosong terakhir. */

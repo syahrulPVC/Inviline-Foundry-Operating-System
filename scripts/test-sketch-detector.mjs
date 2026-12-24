@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { extraMissing, reportSets, shapeOf, SUFFIX_EXAMPLES } from '../src/services/glyphGuide.js';
 import { assign, buildReference, readAlternates, readLigatures, readOrdered } from '../src/services/glyphReader.js';
-import { eraseGrid, isFrame, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
+import { eraseGrid, isFrame, joinPieces, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
 const char = (n, o) => parseGlyphName(n, o)?.char ?? null;
@@ -137,6 +137,13 @@ const captionText = [...'ABCDE'].map((text, i) => ({ text, x: 30 + i * 80, y: 23
 const texts = splitTexts([{ text: 'Standard ', x: 100, y: 50, size: 20 }, { text: 'Glyphs', x: 180, y: 50, size: 20 }, ...captionText]);
 assert.deepEqual([texts.labels, texts.captions.map((c) => c.items.map((i) => i.char).join(''))], [[{ text: 'Standard Glyphs', y: 50 }], ['ABCDE']]);
 assert.equal(splitTexts([...'JUDUL'].map((text, i) => ({ text, x: i * 9, y: 0, size: 10 }))).labels[0].text, 'JUDUL', 'huruf rapat tetap judul');
+// Label SVG dari Illustrator: kata dipecah pada tiap kerning, potongan pertama tanpa tspan.
+const piece = (text, x) => ({ text, x, y: 0, size: 133 });
+const word = (...list) => joinPieces(list.map(([text, x]) => piece(text, x))).map((p) => p.text);
+assert.deepEqual(word(['UPPE', 0], ['R', 293], ['C', 365], ['ASE', 442]), ['UPPERCASE']);
+assert.deepEqual(word(['A', 0], ['L', 81], ['TERN', 132], ['A', 423], ['TES G', 494], ['L', 805], ['Y', 857], ['PHS', 928]), ['ALTERNATES GLYPHS']);
+assert.deepEqual(word(['UP', 0], ['PER', null], ['CASE', 260]), ['UPPERCASE'], 'tspan tanpa x menyambung');
+assert.deepEqual(word(['A', 0], ['B', 400], ['C', 800]), ['A', 'B', 'C'], 'caption berjauhan tetap terpisah');
 const [rowA, rowB] = [line(3, 100), line(3, 300)];
 assert.deepEqual([...matchCaptions([rowA, rowB], texts.captions, 100).keys()], [rowA], 'satu caption satu baris: yang terdekat');
 // Glyph yang menempel dipisah menurut path vektornya; path bertumpuk tidak.

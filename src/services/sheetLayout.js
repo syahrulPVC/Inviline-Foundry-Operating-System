@@ -122,6 +122,26 @@ export function isFrame(s) {
   return left >= 0.95 * h && right >= 0.95 * h && top >= 0.95 * w && bottom >= 0.95 * w;
 }
 
+/**
+ * Potongan satu elemen <text> → teks utuh. Illustrator memecah kata pada tiap kerning (`UPPE` `R` `C` `ASE`);
+ * potongan yang bersambung digabung lagi, sedangkan caption yang berjauhan tetap terpisah.
+ * @param pieces [{ text, x (kiri), y, size }] urut dokumen; `x` null = menyambung potongan sebelumnya
+ */
+export function joinPieces(pieces) {
+  const out = [];
+  let from = 0; // awal potongan terakhir
+  let count = 0;
+  for (const { text, x, y, size } of pieces) {
+    const last = out.at(-1);
+    const dx = x === null ? 0 : x - from;
+    if (last && last.y === y && (x === null || (dx >= 0 && dx <= 1.1 * count * size))) last.text += text;
+    else out.push({ text, x: x ?? from, y, size });
+    from = x ?? from;
+    count = (x === null ? count : 0) + [...text].length;
+  }
+  return out.filter((p) => p.text.trim());
+}
+
 /** Minimal label satu karakter sebaris agar dianggap caption kotak. */
 const MIN_CAPTIONS = 4;
 /**
