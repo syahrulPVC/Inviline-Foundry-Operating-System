@@ -128,6 +128,27 @@ function maskGlyph(mask, w, h) {
   return parts ? { ...box, runs, parts, area } : null;
 }
 
+/** Ada ruang kosong yang terkurung tinta (cincin ˚), sekalipun cincinnya gepeng. */
+function hasHole(mask, w, h) {
+  const seen = new Uint8Array(mask);
+  const stack = [];
+  for (let x = 0; x < w; x += 1) stack.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y += 1) stack.push(y * w, y * w + w - 1);
+  while (stack.length) {
+    const c = stack.pop();
+    if (seen[c]) continue;
+    seen[c] = 1;
+    const x = c % w;
+    for (const n of [x ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) if (n >= 0 && n < seen.length && !seen[n]) stack.push(n);
+  }
+  return seen.includes(0);
+}
+/** Biaya aksen berlubang yang dibandingkan dengan aksen pejal (˚ gepeng ≈ ¯). Sebaliknya tidak: cincin yang menempel pada A bisa terbuka. */
+const HOLE_COST = 0.25;
+/** Aksen yang jarang ada di lembar (ā ă ą ő …) butuh kecocokan lebih kuat daripada Latin-1 & huruf umum. */
+const RARE_COST = 0.06;
+const COMMON_ACCENTS = /[\u00c0-\u00ffŠšŽžŸŚśŹźẼẽĨĩŨũĢģŞş]/;
+
 const PAD = 4;
 /** Toleransi baseline (piksel mask) antar glyph satu baris. */
 const SHIFT = 4;
@@ -194,7 +215,7 @@ function residue(g, L, { dx, dy }) {
     }
   const pack = (m) => {
     const c = maskGlyph(m, g.w, g.h);
-    return c && { ...features(c, CAP), area: c.area };
+    return c && { ...features(c, CAP), area: c.area, open: !hasHole(m, g.w, g.h) };
   };
   return { above: pack(above), below: pack(below), inside: inside / L.area };
 }
@@ -284,12 +305,14 @@ export function assign(cost, limit) {
 const DUPLICATE = 0.12;
 /** Batas cocok: hanya glyph yang lebih buruk dari ini diganti menjadi kembaran, dan kembarannya harus sebaik ini. */
 const SURE = 0.3;
+/** Kecocokan yang cukup untuk disebut kembaran. */
+const TWIN = 0.33;
 /** Penugasan → nama. Glyph kembar memakai nama yang sama, bukan dipaksa menjadi karakter sisa. */
 function nameAll(cost, chars) {
   return assign(cost, MAX_COST).map((j, i) => {
     const best = cost[i].indexOf(Math.min(...cost[i]));
     const own = j < 0 ? MAX_COST : cost[i][j];
-    const at = own > SURE && cost[i][best] <= SURE && cost[i][best] + DUPLICATE < own ? best : j;
+    const at = own > SURE && cost[i][best] <= TWIN && cost[i][best] + DUPLICATE < own ? best : j;
     return { name: at < 0 ? '' : chars[at], cost: at < 0 ? null : cost[i][at] };
   });
 }
@@ -349,6 +372,34 @@ export function readOrdered(glyphs, h, slots, ref) {
 /** Karakter yang tertulis di caption dekat glyph lebih mungkin benar daripada kembarannya; pengaruhnya habis setelah NEAR kotak. */
 const CAPTION_BONUS = 0.2;
 const NEAR = 6;
+/**
+ * Tanda yang bentuknya sama dan hanya berbeda ukuran dibandingkan dengan sesamanya di lembar itu:
+ * garis terpendek = `-`, titik tengah yang jelas lebih besar dari `.` = `•`. Tanda kurung sudut mengikuti pasangannya.
+ */
+function settleTwins(read, glyphs) {
+  const out = read.map((x) => ({ ...x }));
+  const width = (i) => glyphs[i].x1 - glyphs[i].x0;
+  const at = (c) => out.findIndex((x) => x.name === c);
+  const dashes = out.flatMap((x, i) => (x.name && '-–—−'.includes(x.name) ? [i] : [])).sort((a, b) => width(a) - width(b));
+  if (dashes.length > 1 && width(dashes[0]) < 0.9 * width(dashes[1]) && out[dashes[0]].name !== '-') {
+    const holder = at('-');
+    if (holder >= 0) out[holder].name = out[dashes[0]].name;
+    out[dashes[0]].name = '-';
+  }
+  const [dot, middle, bullet] = ['.', '·', '•'].map(at);
+  if (dot >= 0 && middle >= 0 && width(middle) > 1.3 * width(dot) && (bullet < 0 || out[bullet].cost > SURE)) {
+    if (bullet >= 0) out[bullet].name = '';
+    out[middle].name = '•';
+  }
+  // `‹ ›` dan `< >` selalu digambar berpasangan.
+  for (const [open, close, wrongOpen, wrongClose] of [['‹', '›', '<', '>'], ['<', '>', '‹', '›']]) {
+    const [i, j] = [at(open), at(close)];
+    if (i < 0 && j > 0 && out[j - 1].name === wrongOpen && at(wrongClose) < 0) out[j - 1].name = open;
+    if (j < 0 && i >= 0 && out[i + 1]?.name === wrongClose && at(wrongOpen) < 0) out[i + 1].name = close;
+  }
+  return out;
+}
+
 /** Tanda baca & simbol. `rows` = baris-baris glyph; hasil sejajar dengan rows.flat(). `expected` = caption tiap baris [{ char, x }]. */
 export function readPunctuation(rows, h, ref, expected = []) {
   const chars = PUNCT_CHARS.filter((c) => ref.punct.has(c));
@@ -362,11 +413,8 @@ export function readPunctuation(rows, h, ref, expected = []) {
     return bestBaseline(row, h, (b) =>
       row.map((g, i) => chars.map((c, j) => handicap(c) - bonus(g, c) + Math.min(...ref.punct.get(c).map((r, k) => shape[i][j][k] + 0.5 * Math.abs((b - g.y0) / h - r.top) + 0.5 * Math.abs((b - g.y1) / h - r.bottom))))));
   });
-  const out = nameAll(cost, chars);
-  // `-` dan `−` nyaris sama bentuknya; bila hanya ada satu, itu tanda hubung, kecuali captionnya menulis minus.
-  const minus = out.filter((g) => g.name === '−');
-  if (minus.length === 1 && !out.some((g) => g.name === '-') && !expected.some((s) => s?.some((c) => c.char === '−'))) minus[0].name = '-';
-  return out;
+  const read = nameAll(cost, chars);
+  return expected.some((s) => s?.length) ? read : settleTwins(read, rows.flat());
 }
 
 /** Badan i/j: semua baris di bawah celah kosong terakhir. */
@@ -405,7 +453,7 @@ const SPECIAL_SCALES = [1, 0.74, 1.32];
 const STRETCH_LIMIT = 0.08;
 const SPECIAL_SHAPE = 0.5;
 /** Huruf tegak & tinggi yang bentuknya tetap khas setelah diregangkan (æ œ ø tidak: saling menyerupai). */
-const STRETCHED = 'ßẞþÞðđł';
+const STRETCHED = 'ßẞþÞðđłŁ';
 /** ł selalu ramping; Æ yang diregangkan bisa menyerupainya. */
 const MAX_SLIM = 0.75;
 /** Garis setipis ini hampir selalu "cocok" setelah diregangkan, jadi tidak dinilai dengan cara itu. */
@@ -468,7 +516,7 @@ export function readMultilingual(rows, h, ref, own) {
           const mark = low ? r.below : r.above;
           if (!mark || !ref.marks.has(a.mark)) return 9;
           const extra = low ? r.above : r.below;
-          return 1.6 * r.miss + 1.2 * r.inside + 0.7 * Math.min(...ref.marks.get(a.mark).map((x) => shapeCost(mark, x))) + (extra ? 0.5 : 0);
+          return 1.6 * r.miss + 1.2 * r.inside + 0.7 * Math.min(...ref.marks.get(a.mark).map((x) => shapeCost(mark, x) + (!mark.open && x.open ? HOLE_COST : 0))) + (extra ? 0.5 : 0) + (COMMON_ACCENTS.test(c) ? 0 : RARE_COST);
         }).concat(plain);
       }), 0.1);
   };
@@ -516,7 +564,7 @@ const ACCENTED_BY = new Map(ACCENTED.map((a) => [a.char, a]));
 // Alternates & ligatur — hanya dibandingkan dengan huruf milik lembar yang sama
 // ---------------------------------------------------------------------------
 /** Biaya tertinggi agar alternate / ligatur diberi nama. */
-const ALT_COST = 0.24;
+const ALT_COST = 0.27;
 const LIGA_COST = 0.17;
 /** Bila A–Z a–z lembar tidak lengkap, huruf penyusunnya bisa jadi yang hilang → hanya yang sangat mirip. */
 const LIGA_COST_PARTIAL = 0.075;
@@ -599,7 +647,7 @@ export function readAlternates(rows, h, own, suffix) {
     return row.map((g) => {
       const f = features(g, h);
       const cols = columnsOf(toMask(g, baseline, h));
-      const one = letters.map((l) => stretchCost(cols, l.cols) + 0.5 * (1 - dot(f.v, l.f.v)) + (f.parts === l.f.parts ? 0 : 0.05) + (/\d/.test(l.c) ? 0.08 : 0));
+      const one = letters.map((l) => stretchCost(cols, l.cols) + 0.5 * (1 - dot(f.v, l.f.v)) + (f.parts === l.f.parts ? 0 : 0.05) + (/\d/.test(l.c) ? 0.12 : 0));
       return Array.from({ length: VARIANTS }, (_, k) => one.map((x) => x + k * VARIANT_COST)).flat();
     });
   });
@@ -685,6 +733,13 @@ function spell(g, letters) {
 }
 
 /** Ligatur → `f_i`; satu huruf saja → `O.liga`. */
+/** Batang paling kanan terputus di atas baseline (titik i)? */
+function dottedEnd(m) {
+  const x = m.w - PAD - 3;
+  let parts = 0;
+  for (let y = 1; y < m.up; y += 1) if (m.on[y * m.w + x] && !m.on[(y - 1) * m.w + x]) parts += 1;
+  return parts > 1;
+}
 export function readLigatures(rows, h, own) {
   const letters = lettersOf(own, h, /[A-Za-z]/);
   const cols = new Map([...letters].map(([c, m]) => [c, columnsOf(m)]));
@@ -703,6 +758,9 @@ export function readLigatures(rows, h, own) {
       };
       for (const x of common) consider(x.text, x.cols, x.text === spelled ? 0 : 0.04);
       if (spelled && !COMMON_LIGA.has(spelled)) consider(spelled, [...spelled].flatMap((c) => cols.get(c)), spelled.length > 1 ? 0.05 : 0);
+      // fi ≈ fl setelah diregangkan: bedanya hanya celah di bawah titik i.
+      const twin = /[il]$/.test(best.text) && best.text.slice(0, -1) + (dottedEnd(m) ? 'i' : 'l');
+      if (twin && COMMON_LIGA.has(twin)) best.text = twin;
       if (best.cost > limit) return { name: '', cost: best.cost };
       return { name: best.text.length > 1 ? [...best.text].join('_') : `${best.text}.liga`, cost: best.cost };
     });

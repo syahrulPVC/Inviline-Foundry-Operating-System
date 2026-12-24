@@ -136,6 +136,7 @@ assert.deepEqual(findShapes(rgba, 5, 3).map((b) => [b.x0, b.x1, b.area]).sort(),
 const captionText = [...'ABCDE'].map((text, i) => ({ text, x: 30 + i * 80, y: 230, size: 8 }));
 const texts = splitTexts([{ text: 'Standard ', x: 100, y: 50, size: 20 }, { text: 'Glyphs', x: 180, y: 50, size: 20 }, ...captionText]);
 assert.deepEqual([texts.labels, texts.captions.map((c) => c.items.map((i) => i.char).join(''))], [[{ text: 'Standard Glyphs', y: 50 }], ['ABCDE']]);
+assert.deepEqual(splitTexts([{ text: '700', x: 900, y: 51, size: 11 }, { text: 'Caps Height', x: 800, y: 51, size: 9 }, { text: 'INTERNATIONAL GLYPHS', x: 100, y: 50, size: 100 }]).labels.map((l) => l.text), ['700Caps Height', 'INTERNATIONAL GLYPHS'], 'label garis bantu yang segaris tidak menelan judul');
 assert.equal(splitTexts([...'JUDUL'].map((text, i) => ({ text, x: i * 9, y: 0, size: 10 }))).labels[0].text, 'JUDUL', 'huruf rapat tetap judul');
 // Label SVG dari Illustrator: kata dipecah pada tiap kerning, potongan pertama tanpa tspan.
 const piece = (text, x) => ({ text, x, y: 0, size: 133 });

@@ -73,6 +73,8 @@ async function verifyCaller(authHeader, c, fetchImpl) {
 }
 
 export function errorReason(err) {
+  // Saldo habis dikirim sebagai 400/402 biasa; dibedakan supaya pengguna tahu harus mengisi saldo.
+  if (err instanceof Anthropic.APIError && (err.status === 402 || /credit balance/i.test(err.message))) return 'API_NO_CREDIT';
   if (err instanceof Anthropic.AuthenticationError) return 'API_AUTH';
   if (err instanceof Anthropic.PermissionDeniedError) return 'API_PERMISSION';
   if (err instanceof Anthropic.RateLimitError) return 'API_RATE_LIMIT';

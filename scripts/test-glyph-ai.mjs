@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
+import { errorReason } from '../server/generateCopy.js';
 import { handleReadGlyphs, MAX_BODY_BYTES } from '../server/readGlyphs.js';
 import { applyReading, cleanAnswers, pageContext, PAGE_GLYPHS, pagesOf } from '../src/services/glyphAi.js';
 import { confusedEth } from '../src/services/glyphGuide.js';
@@ -45,6 +46,8 @@ assert.equal(seen.opts.apiKey, 'test-key');
 assert.deepEqual([seen.page.sections[0].to, seen.page.sections[0].label.length], [3, 80], 'input dibatasi ulang');
 await handleReadGlyphs(req(auth), { ...sb, GLYPH_AI_MODEL: 'lain' }, { callModel: model, fetchImpl: supabase('admin') });
 assert.equal(seen.opts.model, 'lain');
+assert.equal(errorReason(new Anthropic.BadRequestError(400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }, undefined, new Headers())), 'API_NO_CREDIT');
+assert.equal(errorReason(new Anthropic.BadRequestError(400, { type: 'error', error: { type: 'invalid_request_error', message: 'x' } }, undefined, new Headers())), 'API_BAD_REQUEST');
 const log = console.error;
 console.error = () => {};
 const limited = new Anthropic.RateLimitError(429, { type: 'error', error: { type: 'rate_limit_error', message: 'x' } }, 'x', new Headers());
