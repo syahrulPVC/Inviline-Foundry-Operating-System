@@ -15,6 +15,8 @@ const CAP = 40;
 export const MAX_COST = 0.62;
 
 export const PUNCT_CHARS = [...'.,:;…!¡?¿·•*#/\\-–—_()[]{}‚„“”‘’«»‹›"\'@&¶§©®™°|¦†‡+−×÷=≠<>≤≥±≈~¬^∞∫∑∏√∂%‰$¢€£¥ƒ₩₹₽₺₿`´¨¯¸˛ˆˇ˘˙˚˜˝'];
+/** Tidak ada di font bawaan aplikasi; bentuk acuannya dari src/assets/glyph-reference/symbols.woff. */
+export const SYMBOL_CHARS = [...'‡≠≤≥≈∞∫∑∏√∂‰₩₹₺˛˘˙'];
 /** Bentuknya sering kembar dengan tanda umum (^ vs ˆ, - vs −, ± vs ≤ ≥) atau jarang ada di lembar → butuh kecocokan lebih kuat. */
 const handicap = (c) => (c === 'ˆ' ? 0.06 : '´¨¯¸˛ˇ˘˙˚˜˝−'.includes(c) ? 0.03 : 'ƒ₩₹₽₺₿∞∫∑∏√∂¬'.includes(c) ? 0.25 : c === '±' ? 0.14 : 0);
 const STROKED = { Ø: 'O', ø: 'o', Ð: 'D', Đ: 'D', đ: 'd', Ħ: 'H', ħ: 'h', Ŧ: 'T', ŧ: 't', Ł: 'L', ł: 'l' };
@@ -430,6 +432,12 @@ function settleTwins(read, glyphs, h) {
     const [i, j] = [at(open), at(close)];
     if (i < 0 && j > 0 && out[j - 1].name === wrongOpen && at(wrongClose) < 0) out[j - 1].name = open;
     if (j < 0 && i >= 0 && out[i + 1]?.name === wrongClose && at(wrongOpen) < 0) out[i + 1].name = close;
+  }
+  // Setinggi & sejajar `«`, tetapi lebih ramping = `‹ ›`, bukan `< >`.
+  const [guillemet, less, greater] = ['«', '<', '>'].map(at);
+  if (guillemet >= 0 && less >= 0 && greater === less + 1 && at('‹') < 0 && at('›') < 0) {
+    const [a, b] = [glyphs[guillemet], glyphs[less]];
+    if (Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 0.1 * h && width(less) < 0.75 * width(guillemet)) [out[less].name, out[greater].name] = ['‹', '›'];
   }
   // Kutip dinilai bersama: dipakai hanya bila tiap glyph mendapat tanda yang berbeda.
   const quotes = out.flatMap((x, i) => (x.name && QUOTES.includes(x.name) ? [i] : []));

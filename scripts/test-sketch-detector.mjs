@@ -1,7 +1,9 @@
 // Uji logika murni Sketch Detector v1: nama glyph, set wajib, tier/flag, artboard kosong, path.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import opentype from 'opentype.js';
 import { extraMissing, reportSets, shapeOf, SUFFIX_EXAMPLES } from '../src/services/glyphGuide.js';
-import { assign, buildReference, readAlternates, readLigatures, readOrdered, quoteOf } from '../src/services/glyphReader.js';
+import { assign, buildReference, readAlternates, readLigatures, readOrdered, quoteOf, SYMBOL_CHARS } from '../src/services/glyphReader.js';
 import { eraseGrid, isFrame, joinPieces, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
 import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
 
@@ -217,5 +219,9 @@ const mark = (...strokes) => quoteOf({ runs: strokes.flat(), parts: strokes.leng
 const lean = (k) => [(y) => 20 + k * y, () => 14];
 assert.deepEqual([mark(stroke(...lean(0.25))), mark(stroke(...lean(-0.25))), mark(stroke(...lean(-0.25)), stroke(...lean(-0.25), 24))], ['`', "'", '"'], 'kutip lurus yang miring');
 assert.deepEqual([mark(stroke(...turned)), mark(stroke(...comma)), mark(stroke(...turned), stroke(...turned, 24)), mark(stroke(...comma), stroke(...comma, 24))], ['‘', '’', '“', '”'], 'kutip lengkung');
+
+// Bentuk acuan simbol dibawa aplikasi sendiri; tanpa ini hasil bergantung pada font sistem.
+const symbols = opentype.parse(new Uint8Array(readFileSync(new URL('../src/assets/glyph-reference/symbols.woff', import.meta.url))).buffer);
+assert.deepEqual(SYMBOL_CHARS.filter((c) => !symbols.charToGlyphIndex(c)), [], 'font simbol acuan harus lengkap');
 
 console.log('Sketch Detector OK — nama glyph, set, tier/flag, artboard kosong & path lolos.');
