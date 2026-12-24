@@ -11,8 +11,9 @@ const DOUBLE_NOTE = 'This is an all-caps font. The lowercase characters are inte
 /**
  * Pemeriksaan & anjuran MyFonts. `files` = [{ name?, foundry?, error?, family?, codepoints? }];
  * sketch tidak membawa `bearings` / `extras`, dan `codepoints` hanya ada saat file font diunggah.
+ * `charset={false}`: karakter minimum sudah tampil sebagai set wajib tier.
  */
-export default function FoundryChecks({ files }) {
+export default function FoundryChecks({ files, charset = true }) {
   const { t } = useI18n();
   const read = files.filter((f) => f.foundry);
   // Font non-Latin tanpa huruf Latin diterima MyFonts, jadi set Latin tidak dinilai.
@@ -37,7 +38,7 @@ export default function FoundryChecks({ files }) {
       ))}
       {read.length > 0 && (
         <ul className="mt-1 divide-y divide-line-soft">
-          {latin.length > 0 && (
+          {charset && latin.length > 0 && (
             <Check state={gaps.length ? 'bad' : 'ok'} title={t(gaps.length ? 'foundry.charset_bad' : 'foundry.charset_ok')} hint={t('foundry.charset_hint', { total: latin[0].foundry.charset.total })}>
               {gaps.map(({ name, foundry: { charset: c } }, i) => (
                 <File key={i} name={name} note={`${c.total - c.missing.length - c.unusual.length}/${c.total}`}>

@@ -116,8 +116,8 @@ hanya bergantung pada `user_roles`, bukan email.
 - **Pemeriksaan ala MyFonts** (`src/services/foundryCheck.js`): kumpulan karakter minimum (186: tabel Monotype Foundry Platform hanya
   menampilkan 182; `†` dari laporan validatornya, `Á Ú Ž` disimpulkan karena terlewat di tabel) dan bantalan samping huruf simetris (beda kiri/kanan > 3% UPM; font miring dilewati). Juga mata uang, huruf kecil
   kosong / double-mapping, kesamaan karakter satu family (file yang diunggah bersama), font non-Latin, dan saran fitur. Tampil di
-  laporan sketch (yang bisa dibaca dari karakter saja), di Inspector, dan di Pembaca Glyph yang juga menerima `.otf` / `.ttf` / `.woff2`. Hanya peringatan: tidak
-  mengubah tier maupun PASS/FAIL. Ambang 3% adalah aturan aplikasi ini; MyFonts tidak menerbitkan rumusnya.
+  laporan sketch (yang bisa dibaca dari karakter saja), di Inspector, dan di Pembaca Glyph yang juga menerima `.otf` / `.ttf` / `.woff2`. Set `myfonts_minimum` wajib di
+  tier Standard (kecuali ikon) tetapi tidak menahan tier; PASS/FAIL juga tidak berubah. Ambang 3% adalah aturan aplikasi ini; MyFonts tidak menerbitkan rumusnya.
 - **Opsi setoran:** edit nama / kategori / target tier, deteksi ulang, dan hapus permanen (baris, file semua versi, riwayat
   review). Designer: miliknya selama `draft` / `pending_approval` / `needs_revision`; Lead/Admin: semua kecuali `promoted`.
   Deteksi ulang tidak tersedia untuk setoran dengan banyak file artboard, karena nama file disederhanakan saat diunggah.

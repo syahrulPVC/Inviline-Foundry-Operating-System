@@ -4,6 +4,7 @@
  *
  * Aturan tier berasal dari `public.font_guidelines_rules`; di sini hanya definisi isi set.
  */
+import standards from '../data/glyphStandards.json' with { type: 'json' };
 import { PUNCT_CHARS } from './glyphReader.js';
 import { isFrame, matchCaptions, splitTouching } from './sheetLayout.js';
 
@@ -58,6 +59,7 @@ export const SET_DEFS = {
   brackets_core: chars('Brackets', '()[]{}<>'),
   latin1_supplement: chars('Latin-1 Supplement', LATIN1),
   latin_extended: chars('Latin Extended-A', LATIN_EXT),
+  myfonts_minimum: chars('MyFonts minimum', standards.foundryMinimum.chars),
   currency_core: chars('Currency core', '$€£¥¢'),
   currency_extended: chars('Currency extended', '$€£¥¢₩₹₽₺₿'),
   math_core: chars('Math core', '+−×÷=≠≤≥±≈∞√∂∑∏∫'),

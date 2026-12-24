@@ -49,6 +49,7 @@ const grouped = (chars) => {
  */
 export function reportSets(report) {
   const held = report.blocked?.sets ?? [];
+  const shown = new Set();
   const order = (g) => (g.kind === 'mark' ? 1 + MARK_IDS.indexOf(g.mark) : 0);
   const rank = (s) => (s.blocking ? 0 : s.open ? 1 : 2);
   return report.sets
@@ -66,7 +67,13 @@ export function reportSets(report) {
         guide: open ? s.missing.map(shapeOf).filter((g) => g.kind !== 'plain').sort((a, b) => order(a) - order(b)) : [],
       };
     })
-    .sort((a, b) => rank(a) - rank(b));
+    .sort((a, b) => rank(a) - rank(b))
+    .map((s) => {
+      // Satu karakter bisa kurang di beberapa set (mis. Ø di Latin-1 & MyFonts); acuannya cukup sekali.
+      const guide = s.guide.filter((g) => !shown.has(g.ch));
+      guide.forEach((g) => shown.add(g.ch));
+      return { ...s, guide };
+    });
 }
 
 /** Karakter di label lembar yang belum digambar dan tidak termasuk set wajib yang kurang. */

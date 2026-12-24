@@ -3,9 +3,9 @@
  * Logika murni; dipakai Sketch Detector dan X-Ray. Data: `foundryMinimum` & `sideBearing` di `src/data/glyphStandards.json`.
  */
 import standards from '../data/glyphStandards.json' with { type: 'json' };
-import { glyphNameOf, indexNames } from './sketchDefs.js';
+import { glyphNameOf, indexNames, SET_DEFS } from './sketchDefs.js';
 
-export const FOUNDRY_CHARS = [...standards.foundryMinimum.chars];
+export const FOUNDRY_CHARS = SET_DEFS.myfonts_minimum.chars;
 
 /** Simbol mata uang yang ketiadaannya sering membuat font ditolak MyFonts. */
 export const CURRENCY = [...'$€¥£¢'];
