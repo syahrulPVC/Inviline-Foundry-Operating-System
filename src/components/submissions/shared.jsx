@@ -6,6 +6,7 @@ import { useSession } from '../../hooks/useAuth.js';
 import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
 import { useToast } from '../Toaster.jsx';
+import GlyphSuggestions from './GlyphSuggestions.jsx';
 import { BADGE, Button, Card, cx, Empty, fmtBytes } from '../ui.jsx';
 
 export const fieldCls =
@@ -113,6 +114,7 @@ export function DetectionReport({ report, targetTier }) {
           </span>
         </p>
       ))}
+      <GlyphSuggestions report={report} />
       {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
       {report.sections?.length > 0 && (
         <div className="space-y-2 rounded-lg bg-field px-3 py-2.5 text-[13px] ring-1 ring-line">

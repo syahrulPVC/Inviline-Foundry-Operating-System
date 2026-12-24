@@ -118,6 +118,19 @@ function charOf(base) {
   return null;
 }
 
+const NAME_OF = new Map(Object.entries(NAMED).map(([name, ch]) => [ch, name]).reverse());
+const ACCENT_OF = new Map(Object.entries(ACCENTS).map(([name, mark]) => [mark, name]).reverse());
+/** Karakter / ligatur → nama ekspor yang dikenali `parseGlyphName` (`Aacute`, `Thorn`, `uni2500`, `f_i`). */
+export function glyphNameOf(ch) {
+  const cs = [...ch];
+  if (cs.length > 1) return cs.join('_');
+  if (/^[A-Za-z]$/.test(ch)) return ch;
+  if (NAME_OF.has(ch)) return NAME_OF.get(ch);
+  const [base, mark, ...rest] = [...ch.normalize('NFD')];
+  if (ACCENT_OF.has(mark) && !rest.length) return base + ('GKLNRgklnr'.includes(base) && mark === '\u0327' ? 'commaaccent' : ACCENT_OF.get(mark));
+  return `uni${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
 function parseWhole(name) {
   const dot = name.indexOf('.', 1);
   const base = dot > 0 ? name.slice(0, dot) : name;
