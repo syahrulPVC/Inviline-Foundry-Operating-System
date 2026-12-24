@@ -101,6 +101,9 @@ const dyn = {
     .concat(SORTS.map((s) => `sort_${s}`))
     .concat(SIGNAL_TONES.map((s) => `tone_${s}`))
     .concat(STEP_TARGETS.map((s) => `goto_${s}`)),
+  // Pemeriksaan ala MyFonts (src/components/submissions/FoundryChecks.jsx)
+  foundry: ['charset_ok', 'charset_bad', 'bearing_ok', 'bearing_bad', 'bearing_skip', 'bearing_italic', 'bearing_none'],
+  reader: ['files'],
   // Lompat cepat lintas modul (src/components/QuickJump.jsx)
   jump: JUMP_IDS.flatMap((s) => [`to_${s}`, `hint_${s}`]),
   // Paket data modul terpadu (src/services/workspaceService.js)

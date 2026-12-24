@@ -1,24 +1,38 @@
 import { useState } from 'react';
 import { useI18n } from '../../i18n/index.jsx';
 import { detectSketch } from '../../services/sketchDetector.js';
-import { labelOf, TIERS } from '../../services/sketchDefs.js';
+import { extOf, FONT_EXT, labelOf, TIERS } from '../../services/sketchDefs.js';
+import { xrayBuffer } from '../../services/xrayClient.js';
 import FieldSelect from '../FieldSelect.jsx';
 import { fieldCls } from './shared.jsx';
 
 const ACCEPT = '.ai,.svg,.png,.txt';
+const ACCEPT_FONTS = '.otf,.ttf,.woff2';
+const isFont = (f) => FONT_EXT.includes(extOf(f.name));
 
-/** Pilihan kategori, tier & file beserta hasil Sketch Detector. Tidak mengunggah apa pun. */
-export function useSketchDetection(rules, initial) {
+async function checkFont(file) {
+  try {
+    const { summary } = await xrayBuffer(await file.arrayBuffer(), file.name);
+    return { name: file.name, foundry: summary.foundry };
+  } catch (e) {
+    return { name: file.name, error: e };
+  }
+}
+
+/** Pilihan kategori, tier & file beserta hasil Sketch Detector. Tidak mengunggah apa pun. `withFonts`: file font ikut diperiksa (bukan ditolak). */
+export function useSketchDetection(rules, initial, { withFonts = false } = {}) {
   const categories = [...new Set(rules.map((r) => r.category))];
   const defaultTier = (c) => rules.find((r) => r.category === c && r.is_default_target)?.tier ?? 'standard';
   const [category, setCategory] = useState(initial?.category ?? categories[0]);
   const [tier, setTier] = useState(initial?.target_tier ?? defaultTier(categories[0]));
   const [picked, setPicked] = useState([]);
   const [result, setResult] = useState(null);
+  const [fonts, setFonts] = useState([]); // { name, foundry | error }
   const [error, setError] = useState(null);
   const [progress, setProgress] = useState(null); // { done, total, phase }
 
-  const detect = async (files, nextCategory, nextTier) => {
+  const detect = async (all, nextCategory, nextTier) => {
+    const files = withFonts ? all.filter((f) => !isFont(f)) : all;
     setResult(null);
     setError(null);
     if (!files.length) return;
@@ -31,7 +45,7 @@ export function useSketchDetection(rules, initial) {
     setProgress(null);
   };
   return {
-    categories, category, tier, result, error, progress,
+    categories, category, tier, result, fonts, error, progress, withFonts,
     pickCategory: (c) => {
       setCategory(c);
       setTier(defaultTier(c));
@@ -41,9 +55,16 @@ export function useSketchDetection(rules, initial) {
       setTier(x);
       detect(picked, category, x);
     },
-    pickFiles: (files) => {
+    pickFiles: async (files) => {
       setPicked(files);
-      detect(files, category, tier);
+      setFonts([]);
+      const own = withFonts ? files.filter(isFont) : [];
+      if (own.length) {
+        setProgress({ done: 0, total: own.length });
+        setFonts(await Promise.all(own.map(checkFont)));
+        setProgress(null);
+      }
+      await detect(files, category, tier);
     },
   };
 }
@@ -70,11 +91,11 @@ export function SketchFields({ sketch, disabled }) {
         />
       </div>
       <label className="block text-xs font-medium text-ink-2">
-        {t('submissions.files')}
+        {t(sketch.withFonts ? 'reader.files' : 'submissions.files')}
         <input
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={sketch.withFonts ? `${ACCEPT},${ACCEPT_FONTS}` : ACCEPT}
           disabled={disabled}
           onChange={(e) => sketch.pickFiles([...e.target.files])}
           className={`${fieldCls} mt-1.5 cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-steel file:px-2.5 file:py-1 file:text-xs file:text-ink`}
@@ -83,6 +104,7 @@ export function SketchFields({ sketch, disabled }) {
       <div className="space-y-1 text-[12.5px] leading-relaxed text-ink-3">
         <p>{t('submissions.files_hint')}</p>
         <p>{t('submissions.names_hint')}</p>
+        {sketch.withFonts && <p>{t('reader.fonts_hint')}</p>}
       </div>
     </>
   );

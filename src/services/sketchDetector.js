@@ -3,6 +3,7 @@
  * artboard), buang yang kosong/transparan, lalu nilai tier lewat sketchDefs. Satu SVG / halaman .ai
  * yang berisi banyak glyph dibaca sebagai lembar glyph.
  */
+import { sketchCharset } from './foundryCheck.js';
 import { buildReference, readAlternates, readLigatures, readMixed, readMultilingual, readOrdered, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
 import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
 import { readWithAi } from './glyphAiService.js';
@@ -332,6 +333,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
       empty: boards.length - valid.length,
       unreadable: exported.filter((b) => b.unreadable).map((b) => b.name),
       empty_names: boards.map((b, i) => (b.blank ? b.name || `#${i + 1}` : null)).filter(Boolean),
+      foundry: sketchCharset(names),
       ...result,
     },
   };

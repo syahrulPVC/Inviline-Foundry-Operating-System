@@ -23,7 +23,7 @@ npm run check:realtime # uji mesin Real-Time Database dengan server Supabase tir
 npm run check:copy     # uji endpoint generator copy AI (konteks, fallback, otorisasi) tanpa memanggil API
 npm run check:alerts   # uji deduplikasi alert QC di Shared Notes
 npm run check:fonts    # uji key/URL, validasi isi, koreksi metrik & deteksi salinan usang file font
-npm run check:xray     # uji X-Ray usWinAscent/usWinDescent yang tidak wajar
+npm run check:xray     # uji X-Ray usWinAscent/usWinDescent, karakter minimum & bantalan samping
 npm run check:sketch   # uji Sketch Detector (nama glyph, set, tier/flag, artboard kosong)
 npm run check:glyphai  # uji pembaca glyph Claude (endpoint, otorisasi, penggabungan) tanpa memanggil API
 npm run check:bundle   # pastikan password tidak pernah masuk ke build produksi
@@ -113,6 +113,10 @@ hanya bergantung pada `user_roles`, bukan email.
   `TIER_UPGRADE_BLOCKED_MISSING_SET`. Set wajib lain hanya dilaporkan. Isi set: `src/services/sketchDefs.js`.
 - **Kelengkapan set:** karakter yang kurang didaftar per set, set penahan tier lebih dulu. Glyph beraksen, bentuk khusus & ligatur
   juga mendapat gambar acuan (Inter) + cara membentuk + nama ekspor. Dihitung dari laporan tersimpan (`src/services/glyphGuide.js`), jadi setoran lama ikut mendapatkannya.
+- **Pemeriksaan ala MyFonts** (`src/services/foundryCheck.js`): kumpulan karakter minimum (183 dari 186: tabel Monotype Foundry Platform
+  hanya menampilkan 182, `†` dari laporan validatornya, 3 lainnya tidak dicantumkan) dan bantalan samping huruf simetris (beda kiri/kanan > 3% UPM; font miring dilewati). Tampil di laporan sketch
+  (karakter saja), di Inspector, dan di Pembaca Glyph yang juga menerima `.otf` / `.ttf` / `.woff2`. Hanya peringatan: tidak
+  mengubah tier maupun PASS/FAIL. Ambang 3% adalah aturan aplikasi ini; MyFonts tidak menerbitkan rumusnya.
 - **Opsi setoran:** edit nama / kategori / target tier, deteksi ulang, dan hapus permanen (baris, file semua versi, riwayat
   review). Designer: miliknya selama `draft` / `pending_approval` / `needs_revision`; Lead/Admin: semua kecuali `promoted`.
   Deteksi ulang tidak tersedia untuk setoran dengan banyak file artboard, karena nama file disederhanakan saat diunggah.

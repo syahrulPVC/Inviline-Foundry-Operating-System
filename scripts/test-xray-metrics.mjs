@@ -1,7 +1,10 @@
-/** Uji catatan X-Ray untuk usWinAscent/usWinDescent. Font uji: Inter dari @fontsource, tabel OS/2 diubah di memori. Jalankan: npm run check:xray */
+/** Uji catatan X-Ray untuk usWinAscent/usWinDescent dan pemeriksaan ala MyFonts. Font uji: Inter dari @fontsource (tabel OS/2 diubah di memori) & font kotak buatan opentype.js. Jalankan: npm run check:xray */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import opentype from 'opentype.js';
 import decompress from 'woff2-encoder/decompress';
+import { FOUNDRY_CHARS, sketchCharset } from '../src/services/foundryCheck.js';
+import { glyphNameOf } from '../src/services/sketchDefs.js';
 import { runFontXray } from '../src/workers/fontXrayWorker.js';
 
 const woff2 = readFileSync(new URL('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', import.meta.url));
@@ -47,4 +50,45 @@ assert.equal(bad.win[1].params.fields, 'usWinDescent');
 assert.deepEqual((await xray(0, 600)).codes, ['warn:METRIC_WIN_ZERO']);
 assert.deepEqual((await xray(100, 600)).codes, ['warn:METRIC_WIN_CLIP']);
 
-console.log('X-Ray metrik OK — usWinAscent/usWinDescent.');
+// --- Pemeriksaan ala MyFonts ---
+assert.equal(FOUNDRY_CHARS.length, 183);
+assert.equal(new Set(FOUNDRY_CHARS).size, 183);
+
+/** Font kotak: `drop` tidak digambar, `noCode` digambar tanpa Unicode, `box` = [kiri, kanan] per huruf. */
+async function boxFont({ drop = '', noCode = '', box = {}, style = 'Regular' } = {}) {
+  const glyph = (name, unicode, [left, right] = [50, 50]) => {
+    const path = new opentype.Path();
+    path.moveTo(left, 0);
+    path.lineTo(left + 400, 0);
+    path.lineTo(left + 400, 700);
+    path.lineTo(left, 700);
+    path.close();
+    return new opentype.Glyph({ name, unicode, advanceWidth: left + 400 + right, path });
+  };
+  const glyphs = [new opentype.Glyph({ name: '.notdef', unicode: 0, advanceWidth: 500, path: new opentype.Path() }), new opentype.Glyph({ name: 'space', unicode: 32, advanceWidth: 250, path: new opentype.Path() })];
+  for (const c of FOUNDRY_CHARS) if (!drop.includes(c)) glyphs.push(glyph(glyphNameOf(c), noCode.includes(c) ? undefined : c.codePointAt(0), box[c]));
+  const font = new opentype.Font({ familyName: 'Box', styleName: style, unitsPerEm: 1000, ascender: 800, descender: -200, glyphs });
+  const { summary } = await runFontXray(font.toArrayBuffer(), `Box-${style}.otf`);
+  return { ...summary.foundry, codes: summary.notes.filter((n) => /^(FOUNDRY_CHARSET|SIDE_BEARING)$/.test(n.code)).map((n) => `${n.level}:${n.code}`) };
+}
+const full = await boxFont();
+assert.deepEqual([full.charset.missing, full.charset.unusual, full.bearings.off, full.codes], [[], [], [], []]);
+assert.equal(full.bearings.checked, 18);
+
+// Kasus CuppyFunny di MyFonts: 22 karakter hilang + H tidak di tengah; æ punya glyph tetapi tanpa Unicode.
+const cuppy = 'ıøœšßÆØŒŠ•"\'‘’‚“”„†©®§°|';
+const bad2 = await boxFont({ drop: cuppy, noCode: 'æ', box: { H: [20, 90], O: [40, 70] } });
+assert.deepEqual([...bad2.charset.missing].sort(), [...cuppy].sort());
+assert.deepEqual(bad2.charset.unusual, ['æ']);
+assert.deepEqual(bad2.bearings.off, [{ char: 'H', left: 20, right: 90 }]); // selisih O tepat 3% UPM: masih diterima
+assert.deepEqual(bad2.codes, ['warn:FOUNDRY_CHARSET', 'warn:SIDE_BEARING']);
+
+const italic = await boxFont({ style: 'Italic', box: { H: [20, 200] } });
+assert.deepEqual([italic.bearings.skipped, italic.bearings.off], [true, []]);
+
+// Sketch: dari nama glyph; tanpa nama yang dikenali tidak dinilai.
+assert.deepEqual(sketchCharset(FOUNDRY_CHARS.map(glyphNameOf)).missing, []);
+assert.deepEqual(sketchCharset(FOUNDRY_CHARS.filter((c) => !'æ†'.includes(c))).missing, ['æ', '†']);
+assert.equal(sketchCharset(['Artboard 1', '']), null);
+
+console.log('X-Ray OK — usWinAscent/usWinDescent, karakter minimum & bantalan samping.');

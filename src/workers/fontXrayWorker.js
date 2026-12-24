@@ -16,11 +16,12 @@
 import * as opentype from 'opentype.js';
 import standards from '../data/glyphStandards.json' with { type: 'json' };
 import styleStandards from '../data/styleStandards.json' with { type: 'json' };
+import { fontCharset, sideBearings } from '../services/foundryCheck.js';
 
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
 
-export const XRAY_ENGINE_VERSION = 'xray-1.2.0';
+export const XRAY_ENGINE_VERSION = 'xray-1.3.0';
 const MAX_GLYPHS_RETURNED = 1500;
 
 export class FontParseError extends Error {
@@ -135,6 +136,33 @@ function auditGroup(font, group) {
     missing: missing.map(({ char, unicode }) => ({ char, unicode })),
     empty: empty.map(({ char, unicode }) => ({ char, unicode })),
   };
+}
+
+/** Pemeriksaan ala MyFonts: karakter minimum & bantalan samping (peringatan, tidak memengaruhi PASS/FAIL). */
+function auditFoundry(font, style, notes) {
+  const inked = new Set();
+  for (let i = 0; i < font.glyphs.length; i++) {
+    const g = font.glyphs.get(i);
+    if (g.name && glyphHasContours(g)) inked.add(g.name);
+  }
+  const charset = fontCharset((c) => checkChar(font, c).status === 'OK', inked);
+  const bearings = sideBearings(
+    (c) => {
+      const { status, glyph_index: index } = checkChar(font, c);
+      const g = status === 'OK' ? font.glyphs.get(index) : null;
+      const m = g && glyphBBox(g);
+      return m ? { left: m.xMin, right: g.advanceWidth - m.xMax } : null;
+    },
+    font.unitsPerEm,
+    { italic: style.italic },
+  );
+  const absent = [...charset.missing, ...charset.unusual];
+  if (absent.length) notes.push(note('warn', 'FOUNDRY_CHARSET', `${absent.length} dari ${charset.total} karakter minimum MyFonts hilang atau dikodekan tidak biasa: ${absent.join(' ')}`, { count: absent.length, total: charset.total, list: absent.join(' ') }));
+  if (bearings.off.length) {
+    const list = bearings.off.map((b) => `${b.char} (${b.left}/${b.right})`).join(', ');
+    notes.push(note('warn', 'SIDE_BEARING', `Bantalan kiri/kanan tidak seimbang: ${list}`, { list }));
+  }
+  return { charset, bearings };
 }
 
 // ---------------------------------------------------------------------------
@@ -714,6 +742,7 @@ export async function runFontXray(buffer, fileName = 'font') {
     }
   }
 
+  const foundry = auditFoundry(font, style, notes);
   const metrics = extractMetrics(font, notes);
   const features = extractFeatures(font);
   if (!features.has_kerning) notes.push(note('warn', 'NO_KERNING', 'Tidak ada kerning (GPOS kern / tabel kern). Periksa pasangan AV, To, WA, LT.'));
@@ -742,6 +771,7 @@ export async function runFontXray(buffer, fileName = 'font') {
       groups: coverage,
       informational,
     },
+    foundry,
     features,
     pair_kerning: pairKerning(font),
     glyph_scan: { returned: glyphs.length, truncated, empty_unicode_count: empty_unicode_glyphs.length, empty_unicode_glyphs: empty_unicode_glyphs.slice(0, 50) },

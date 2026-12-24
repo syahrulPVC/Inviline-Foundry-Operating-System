@@ -97,6 +97,9 @@ const NAMED = {
   Dcroat: 'Đ', dcroat: 'đ', Hbar: 'Ħ', hbar: 'ħ', Tbar: 'Ŧ', tbar: 'ŧ', Eng: 'Ŋ', eng: 'ŋ', dotlessi: 'ı', Idotaccent: 'İ',
   cent: '¢', sterling: '£', yen: '¥', Euro: '€', euro: '€', won: '₩', rupeeIndian: '₹', indianrupee: '₹', ruble: '₽', liraTurkish: '₺', bitcoin: '₿',
   minus: '−', multiply: '×', divide: '÷', notequal: '≠', lessequal: '≤', greaterequal: '≥', plusminus: '±', approxequal: '≈', infinity: '∞',
+  onesuperior: '¹', twosuperior: '²', threesuperior: '³', ordfeminine: 'ª', ordmasculine: 'º', endash: '–', emdash: '—', bullet: '•', ellipsis: '…',
+  quoteleft: '‘', quoteright: '’', quotesinglbase: '‚', quotedblleft: '“', quotedblright: '”', quotedblbase: '„', guilsinglleft: '‹', guilsinglright: '›',
+  guillemotleft: '«', guillemotright: '»', questiondown: '¿', exclamdown: '¡', copyright: '©', registered: '®', section: '§', degree: '°', dagger: '†',
   radical: '√', partialdiff: '∂', summation: '∑', product: '∏', integral: '∫',
 };
 const ACCENTS = {

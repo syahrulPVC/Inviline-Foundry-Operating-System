@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ScanLine, CheckCircle2, XCircle, AlertTriangle, Info, Search, Grid3x3 } from 'lucide-react';
 import { Card, Empty, QcBadge, cx, fmtBytes } from '../ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
+import FoundryChecks from '../submissions/FoundryChecks.jsx';
 
 const PAGE = 240;
 
@@ -20,6 +21,7 @@ export default function GlyphAuditPanel({ summary, runtime, metrics }) {
         <Verdict summary={summary} />
         <StyleDetection summary={summary} />
       </div>
+      {summary.foundry && <FoundryChecks files={[{ name: summary.file.name, foundry: summary.foundry }]} />}
       <Metadata summary={summary} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Coverage summary={summary} />

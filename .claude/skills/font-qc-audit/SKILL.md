@@ -110,6 +110,13 @@ Kategori **PASS** bila semua karakter OK; selain itu **FAIL** dan error `CHARSET
 
 Pemindaian seluruh glyph ber-unicode untuk glyph kosong (di luar karakter wajib) → warning `GLYPH_EMPTY_SCAN`.
 
+### Pemeriksaan ala MyFonts (engine `xray-1.3.0`)
+
+Data: `foundryMinimum` & `sideBearing` di `glyphStandards.json`; logika: `src/services/foundryCheck.js`; hasil: `summary.foundry`.
+
+- Karakter minimum (183) yang MISSING/EMPTY, atau glyph-nya ada tetapi tanpa Unicode yang benar → warning `FOUNDRY_CHARSET`.
+- Huruf simetris yang beda bantalan kiri/kanannya > `maxDelta` (3%) UPM → warning `SIDE_BEARING`. Font italic/oblique dilewati.
+
 ## 5. Fitur OpenType
 
 - Kumpulkan tag fitur dari `GSUB` dan `GPOS` (plus tabel `kern` lama) beserta tabel asalnya dan script yang didukung.
