@@ -22,7 +22,7 @@ export default function DetectionResults({ fontId: selectedId, navigate }) {
               <ul className="space-y-2">
                 {rows.map((s) => <SubmissionRow key={s.id} submission={s} active={s.id === current.id} onSelect={() => navigate('detections', s.id)} />)}
               </ul>
-              <div className="space-y-6">
+              <div className="min-w-0 space-y-6">
                 <Card title={`${current.font_name} · v${current.version_no}`} actions={<span className="flex items-center gap-2"><StatusBadge status={current.status} /><SubmissionOptions key={current.id} submission={current} onChanged={state.reload} /></span>}>
                   <DetectionReport report={current.detector_report} targetTier={current.target_tier} />
                   {current.status === 'approved' && <p className="mt-4 text-[13px] text-ink-2">{t('submissions.approved_next')}</p>}

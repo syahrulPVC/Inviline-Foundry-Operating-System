@@ -11,6 +11,7 @@ import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_
 import { ROLES, AUTH_ERRORS, AUTH_SOURCES } from '../src/services/authService.js';
 import { ADMIN_ACTIONS, REVIEW_ROLES } from '../src/services/accessPolicy.js';
 import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, REVIEW_VIEWS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
+import { MARK_IDS, SHAPE_CHARS, SUFFIX_EXAMPLES, tipCode } from '../src/services/glyphGuide.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
 import { STORAGE_BACKENDS, STORAGE_ISSUES } from '../src/lib/supabase.js';
 import { REALTIME_STATES, REALTIME_ERRORS, ROLE_SOURCES, MIGRATION_STATES } from '../src/lib/realtimeDefs.js';
@@ -153,7 +154,10 @@ const dyn = {
     .concat(SUBMISSION_STATUS.map((s) => `status_${s}`))
     .concat(REVIEW_DECISIONS.map((d) => `decision_${d}`))
     .concat(SET_STATUS.map((s) => `set_${s}`))
-    .concat(SUBMISSION_ERRORS.map((c) => `err_${c}`)),
+    .concat(SUBMISSION_ERRORS.map((c) => `err_${c}`))
+    .concat(Object.keys(SUFFIX_EXAMPLES).map((s) => `sethint_${s}`)),
+  // Saran bentuk glyph (src/services/glyphGuide.js)
+  glyphtip: MARK_IDS.map((m) => `mark_${m}`).concat(SHAPE_CHARS.map(tipCode)),
   category: PRESET_CATEGORIES.map(categoryKey),
   errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
 };
