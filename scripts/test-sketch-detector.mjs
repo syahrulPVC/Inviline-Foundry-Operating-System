@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import opentype from 'opentype.js';
 import { confusedEth, extraMissing, reportSets, shapeOf, SUFFIX_EXAMPLES } from '../src/services/glyphGuide.js';
 import { assign, buildReference, readAlternates, readLigatures, readOrdered, quoteOf, SYMBOL_CHARS } from '../src/services/glyphReader.js';
-import { eraseGrid, isFrame, joinPieces, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
-import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, submissionPrefix } from '../src/services/sketchDefs.js';
+import { alignedCells, countCells, eraseGrid, fillCells, findCells, isBorder, isDecor, isFrame, joinPieces, matchCaptions, sheetMask, splitTexts, splitTouching } from '../src/services/sheetLayout.js';
+import { SET_DEFS, TIERS, checkSet, classifyFiles, dedupeArtboardFiles, evaluateTier, findShapes, hasInk, indexNames, mergeShapes, parseGlyphName, planUploads, readSheet, rulesFor, sheetHeads, submissionPrefix } from '../src/services/sketchDefs.js';
 
 const char = (n, o) => parseGlyphName(n, o)?.char ?? null;
 assert.equal(char('A'), 'A');
@@ -219,6 +219,50 @@ const mark = (...strokes) => quoteOf({ runs: strokes.flat(), parts: strokes.leng
 const lean = (k) => [(y) => 20 + k * y, () => 14];
 assert.deepEqual([mark(stroke(...lean(0.25))), mark(stroke(...lean(-0.25))), mark(stroke(...lean(-0.25)), stroke(...lean(-0.25), 24))], ['`', "'", '"'], 'kutip lurus yang miring');
 assert.deepEqual([mark(stroke(...turned)), mark(stroke(...comma)), mark(stroke(...turned), stroke(...turned, 24)), mark(stroke(...comma), stroke(...comma, 24))], ['‘', '’', '“', '”'], 'kutip lengkung');
+
+// Template berkotak: hanya kotak berisi yang dihitung, kotak kosong dilaporkan per bagian.
+{
+  const [W, H] = [1000, 400];
+  const box = (m, x0, y0, x1, y1) => { for (let y = y0; y < y1; y += 1) m.fill(1, y * W + x0, y * W + x1); };
+  const template = (runs, ink) => {
+    const m = new Uint8Array(W * H);
+    for (const [x0, n] of runs) {
+      box(m, x0, 50, x0 + n * 50 + 1, 51);
+      box(m, x0, 110, x0 + n * 50 + 1, 111);
+      for (let i = 0; i <= n; i += 1) box(m, x0 + i * 50, 50, x0 + i * 50 + 1, 111);
+    }
+    for (const b of ink) box(m, ...b);
+    const spaces = findShapes(null, W, H, m.map((v) => 1 - v));
+    const found = findCells(spaces, W, H);
+    const drawn = findShapes(null, W, H, eraseGrid(m, W, H)).filter((s) => !isBorder(s, spaces));
+    return { found, drawn, cells: alignedCells(found, drawn) };
+  };
+  const runs = [[100, 5], [400, 4]]; // Ligature, celah selebar satu kotak, Alternate
+  const texts = [{ text: 'Ligature', x: 125, y: 40, size: 10 }, { text: 'Alternate', x: 425, y: 40, size: 10 }, { text: 'ﬀ', x: 125, y: 120, size: 6 }, { text: 'ﬁ', x: 175, y: 120, size: 6 }];
+  const heads = sheetHeads(splitTexts(texts).labels);
+  assert.deepEqual(heads.map((l) => l.text), ['Ligature', 'Alternate'], 'judul sebaris dipisah');
+  // Dua coretan dalam satu kotak (½, №) = satu glyph.
+  const a = template(runs, [[110, 70, 118, 100], [130, 70, 138, 100], [415, 70, 435, 100]]);
+  assert.equal(a.cells.length, 9, 'celah antar deretan bukan kotak');
+  const filled = fillCells(a.cells, a.drawn, a.drawn, texts, mergeShapes);
+  assert.equal(filled.shapes.length, 2);
+  assert.deepEqual(countCells(a.cells, heads, texts), { total: 9, empty: 7, sections: [{ label: 'Ligature', total: 5, empty: 4, names: ['fi'] }, { label: 'Alternate', total: 4, empty: 3, names: [] }] });
+  const sheet = readSheet(filled.shapes, { width: W, height: H, labels: splitTexts(texts).labels });
+  assert.deepEqual(sheet.names, ['f_f', ''], 'nama dari label kotak');
+  assert.equal(template(runs, []).drawn.length, 0, 'template kosong = 0 glyph');
+  // Kepala halaman dan label yang bukan teks di bawah kotak bukan glyph.
+  const extra = template(runs, [[0, 180, 900, 390], [120, 116, 128, 122], [600, 70, 620, 100]]);
+  assert.deepEqual(extra.drawn.filter((s) => !isDecor(s, extra.cells)).map((s) => s.x0), [600]);
+  // Glyph yang tidak mengikuti kotak: deretannya tidak dipakai.
+  const loose = template([[100, 5]], [[110, 70, 170, 100], [180, 70, 240, 100]]);
+  assert.deepEqual([loose.found.length, loose.cells.length], [5, 0]);
+  // Teks ketikan yang tampak dihitung dengan namanya; teks di layer tersembunyi tidak.
+  for (const hidden of [false, true]) {
+    const t = template([[100, 5]], [[215, 70, 235, 100]]);
+    const r = fillCells(t.cells, [], t.drawn, [{ text: 'ß', x: 225, y: 100, size: 30, hidden }], mergeShapes);
+    assert.deepEqual([r.typed, r.shapes[0]?.char], hidden ? [0, undefined] : [1, 'ß']);
+  }
+}
 
 // Bentuk acuan simbol dibawa aplikasi sendiri; tanpa ini hasil bergantung pada font sistem.
 const symbols = opentype.parse(new Uint8Array(readFileSync(new URL('../src/assets/glyph-reference/symbols.woff', import.meta.url))).buffer);

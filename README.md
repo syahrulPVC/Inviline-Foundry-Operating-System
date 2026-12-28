@@ -101,6 +101,8 @@ hanya bergantung pada `user_roles`, bukan email.
   Bagian `LIGATURE` dan `ALTERNATES` / `STYLISTIC SET n` / `SWASH` / `CONTEXTUAL` dibandingkan dengan huruf lembar itu
   sendiri, jadi A–Z a–z harus lengkap. Hasilnya `f_i` dan `a.alt` / `a.ss01` / `a.swsh` / `a.calt`. Hanya `.ss01`–`.ss99`
   dan `.calt` yang memenuhi set `calt_or_ss`. Label harus berupa teks, bukan outline.
+- **Template berkotak:** satu kotak = satu glyph. Hanya kotak berisi yang dihitung; kotak kosong dilaporkan per bagian (`report.boxes`).
+  Label kecil di bawah kotak dipakai sebagai nama. Baris yang gambarnya melewati garis kotak dibaca tanpa kotak.
 - **Font acuan** dibawa aplikasi, jadi hasil bacaan bentuk tidak bergantung pada font sistem. Simbol yang tidak ada di font
   bawaan (`SYMBOL_CHARS`) diambil dari potongan Inter di `src/assets/glyph-reference/` (lisensi OFL).
 - **Nama glyph** menentukan set karakter: nama ekspor (`Aacute`, `uni00C1`, `f_i`, `a.ss01`) atau `.txt` satu nama per

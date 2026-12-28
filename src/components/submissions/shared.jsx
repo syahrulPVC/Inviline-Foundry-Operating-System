@@ -90,7 +90,7 @@ export function DetectionReport({ report, targetTier }) {
     [t('submissions.target_tier'), <TierBadge key="t" tier={targetTier} />],
     [t('submissions.detected_tier'), <TierBadge key="d" tier={report.detected_tier} />],
     [t('submissions.valid_glyphs'), report.glyphs],
-    [t('submissions.empty_artboards'), report.empty],
+    report.boxes ? [t('submissions.empty_boxes'), t('submissions.empty_boxes_of', report.boxes)] : [t('submissions.empty_artboards'), report.empty],
   ];
   return (
     <div className="space-y-4">
@@ -122,6 +122,22 @@ export function DetectionReport({ report, targetTier }) {
       <RequiredSets report={report} />
       {report.foundry && <FoundryChecks files={[{ foundry: report.foundry }]} charset={!report.sets.some((s) => s.id === 'myfonts_minimum')} />}
       {confusedEth(report) && <p className="text-[13px] text-amber-200">{t('submissions.hint_eth')}</p>}
+      {report.boxes?.empty > 0 && (
+        <div className="rounded-lg bg-field px-3 py-2.5 text-[13px] ring-1 ring-line">
+          <p className="font-semibold text-ink">{t('submissions.boxes_title', { count: report.boxes.empty })}</p>
+          <p className="mt-0.5 text-ink-2">{t('submissions.boxes_hint')}</p>
+          <ul className="mt-2 space-y-1.5">
+            {report.boxes.sections.filter((s) => s.empty > 0).map((s, i) => (
+              <li key={i} className="text-ink">
+                {s.label || t('submissions.sheet_unlabeled')} <span className="font-mono text-ink-2 tabular-nums">{t('submissions.empty_boxes_of', s)}</span>
+                {s.names.length > 0 && <span className="block font-mono leading-6 break-words text-ink-2">{s.names.map((n, j) => <span key={j} className="mr-2 inline-block">{n}</span>)}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {report.boxes?.skipped > 0 && <p className="text-[13px] text-ink-3">{t('submissions.boxes_skipped', { count: report.boxes.skipped })}</p>}
+      {report.boxes?.typed > 0 && <p className="text-[13px] text-amber-200">{t('submissions.boxes_typed', { count: report.boxes.typed })}</p>}
       {report.ai_failed && <p className="text-[13px] text-ink-3">{t('submissions.note_ai_failed')}</p>}
       {report.cut > 0 && <p className="text-[13px] text-amber-200">{t('submissions.sheet_cut', { count: report.cut })}</p>}
       {report.sections?.length > 0 && (
