@@ -104,6 +104,151 @@ function thinCross(mask, width, height, i) {
   return empty >= 2;
 }
 
+/** Minimal kotak bersebelahan agar dianggap baris template, bukan bingkai lepas. */
+const MIN_CELLS = 4;
+/**
+ * Kotak template (satu kotak = satu glyph) dari daerah kosong tertutup pada mask sebelum garisnya dihapus.
+ * @param spaces bentuk daerah kosong: findShapes pada kebalikan mask
+ * @returns [{ x0, y0, x1, y1, run }] urut baris lalu kiri ke kanan; `run` = nomor deretan yang bersambung
+ */
+export function findCells(spaces, width, height) {
+  const boxes = spaces.filter((s) => {
+    const w = s.x1 - s.x0;
+    const h = s.y1 - s.y0;
+    if (w < 20 || h < 20 || w > 0.1 * width || h > 0.2 * height || w > 3 * h || h > 4 * w || s.area < 0.4 * w * h) return false;
+    const edge = (y) => s.runs.reduce((n, r) => n + (r.y0 === y ? r.x1 - r.x0 : 0), 0) >= 0.9 * w;
+    return edge(s.y0) && edge(s.y1 - 1);
+  });
+  const rows = [];
+  for (const b of boxes) {
+    const row = rows.find((r) => Math.abs(r[0].y0 - b.y0) <= LINE && Math.abs(r[0].y1 - b.y1) <= LINE);
+    if (row) row.push(b);
+    else rows.push([b]);
+  }
+  const runs = [];
+  for (const row of rows) {
+    row.sort((a, b) => a.x0 - b.x0);
+    const wide = row.map((b) => b.x1 - b.x0).sort((a, b) => a - b)[row.length >> 1];
+    let run = [];
+    for (const b of row) {
+      const last = run.at(-1);
+      const gap = last ? b.x0 - last.x1 : 0;
+      // Glyph selebar kotak membelah daerah kosongnya: kotak yang hilang diisi dari jarak tetangganya.
+      const lost = Math.round(gap / (wide + LINE));
+      const pieces = () => spaces.some((s) => s.x0 >= last.x1 - LINE && s.x1 <= b.x0 + LINE && s.y1 > b.y0 && s.y0 < b.y1 && s.y0 >= b.y0 - LINE && s.y1 <= b.y1 + LINE);
+      if (last && gap > 2 * LINE && !(pieces() && lost >= 1 && lost <= 2 && Math.abs(gap - lost * wide) <= (lost + 1) * 2 * LINE)) {
+        runs.push(run);
+        run = [];
+      } else if (last && gap > 2 * LINE) for (let k = 0; k < lost; k += 1) run.push({ x0: last.x1 + (gap * k) / lost, x1: last.x1 + (gap * (k + 1)) / lost, y0: b.y0, y1: b.y1 });
+      run.push(b);
+    }
+    runs.push(run);
+  }
+  const good = runs.filter((r) => r.length >= MIN_CELLS);
+  // Garis bantu membelah kotak menjadi lajur bertumpuk yang tingginya berbeda: bukan satu kotak per glyph.
+  const tall = (r) => r[0].y1 - r[0].y0;
+  const banded = (r) => good.some((o) => o !== r && Math.min(Math.abs(o[0].y0 - r[0].y1), Math.abs(r[0].y0 - o[0].y1)) <= 2 * LINE && Math.min(o.at(-1).x1, r.at(-1).x1) > Math.max(o[0].x0, r[0].x0) && Math.abs(tall(o) - tall(r)) > 0.05 * tall(r));
+  return good.filter((r) => !banded(r)).sort((a, b) => a[0].y0 - b[0].y0 || a[0].x0 - b[0].x0).flatMap((r, run) => r.map(({ x0, y0, x1, y1 }) => ({ x0, y0, x1, y1, run })));
+}
+/** `ﬁ` dan sejenisnya ditulis sebagai huruf-hurufnya. */
+const plainText = (t) => t.text.trim().replace(/[\uFB00-\uFB06]/g, (c) => c.normalize('NFKC'));
+/** Label kecil sekolom dengan kotak, tepat di bawah atau di dalamnya. */
+const captionOf = (c, texts) => {
+  const near = texts.filter((t) => t.x > c.x0 && t.x < c.x1 && t.y > c.y0 && t.y - t.size < c.y1 + 0.3 * (c.y1 - c.y0) && [...plainText(t)].length <= 4);
+  return near.length ? plainText(near.reduce((a, b) => (b.size < a.size ? b : a))) : '';
+};
+const inside = (c, x, y) => x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1;
+const centerIn = (c, s) => inside(c, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2);
+/** Bukan glyph di lembar berkotak: kepala halaman, panel metrik di samping baris, label kecil di bawah kotak. */
+export function isDecor(s, cells) {
+  if (!cells.length) return false;
+  const h = cells[0].y1 - cells[0].y0;
+  const [x, tall] = [(s.x0 + s.x1) / 2, s.y1 - s.y0];
+  if (tall > 3 * h || (tall >= 0.9 * h && isFrame(s))) return true;
+  return tall < 0.3 * h && cells.some((c) => x > c.x0 && x < c.x1 && s.y0 >= c.y1 && s.y1 <= c.y1 + 0.5 * h);
+}
+/** Sisa garis kotak: setipis garis, menempel di tepi daerah kosong berbentuk kotak, dan setinggi kotak itu. */
+export function isBorder(s, spaces) {
+  const h = s.y1 - s.y0;
+  return s.x1 - s.x0 <= LINE && h >= 20 && spaces.some((b) => Math.abs(b.y1 - b.y0 - h) <= 2 * LINE && Math.abs(b.y0 - s.y0) <= 2 * LINE && Math.min(Math.abs(b.x0 - s.x1), Math.abs(s.x0 - b.x1)) <= 1 && b.area >= 0.4 * (b.x1 - b.x0) * h);
+}
+/**
+ * Buang deretan kotak yang tidak diikuti gambarnya: glyph melewati garis atau keluar dari deretan, sehingga
+ * satu kotak bukan lagi satu glyph. Deretan kosong atau yang glyph-nya duduk di kotaknya dipertahankan.
+ */
+export function alignedCells(cells, shapes) {
+  const bad = new Set();
+  for (const run of new Set(cells.map((c) => c.run))) {
+    const row = cells.filter((c) => c.run === run);
+    const slack = 0.1 * (row[0].x1 - row[0].x0);
+    const near = shapes.filter((s) => (s.y0 + s.y1) / 2 > row[0].y0 && (s.y0 + s.y1) / 2 < row[0].y1 && s.x1 > row[0].x0 && s.x0 < row.at(-1).x1);
+    const over = near.filter((s) => !row.some((c) => s.x0 >= c.x0 - slack && s.x1 <= c.x1 + slack));
+    if (over.length > 0.1 * near.length) bad.add(run);
+  }
+  return cells.filter((c) => !bad.has(c.run));
+}
+/**
+ * Satu kotak = paling banyak satu glyph: semua coretan di dalamnya disatukan. Kotak tanpa gambar tetapi berisi
+ * teks ketikan yang tampak memakai teks itu sebagai nama (`char`).
+ * @param shapes bentuk yang digambar; `inked` semua bentuk termasuk teks; `texts` [{ text, x, y, size, hidden }]
+ * @returns {{ shapes: object[], typed: number }} `cell.filled` diisi di tempat
+ */
+export function fillCells(cells, shapes, inked, texts, merge) {
+  const left = new Set(shapes);
+  const out = [];
+  const seen = new Set();
+  // Bentuk yang menutupi lebih dari satu kotak: beberapa glyph yang menempel.
+  const spans = (s) => cells.filter((c) => s.y0 < c.y1 && s.y1 > c.y0 && Math.min(s.x1, c.x1) - Math.max(s.x0, c.x0) > 0.4 * (c.x1 - c.x0)).length > 1;
+  const wide = shapes.filter(spans);
+  let typed = 0;
+  const textIn = (c) => texts.find((t) => !t.hidden && t.size >= 0.25 * (c.y1 - c.y0) && [...t.text.trim()].length <= 4 && inside(c, t.x, t.y - 0.3 * t.size));
+  // PDF Illustrator kadang mencatat huruf kecil sebagai kapitalnya (ç → Ç): kembaran di baris huruf kecil = huruf kecil.
+  const lower = (c, char, nameOf) => {
+    const row = seen.has(char) ? cells.filter((o) => o.run === c.run).map(nameOf).filter(Boolean) : [];
+    seen.add(char);
+    return row.filter((t) => t !== t.toUpperCase()).length > row.length / 2 ? char.toLowerCase() : char;
+  };
+  for (const c of cells) {
+    const drawn = shapes.filter((s) => left.has(s) && centerIn(c, s) && !spans(s));
+    drawn.forEach((s) => left.delete(s));
+    // Glyph bertetangga yang menempel dipisah belakangan (splitTouching), tetapi kotaknya sudah terisi.
+    const covered = wide.some((s) => Math.min(s.x1, c.x1) - Math.max(s.x0, c.x0) > 0.4 * (c.x1 - c.x0) && s.y0 < c.y1 && s.y1 > c.y0);
+    if (drawn.length) out.push({ ...drawn.reduce(merge), cell: true, caption: lower(c, captionOf(c, texts), (o) => captionOf(o, texts)) });
+    const text = drawn.length || covered ? null : textIn(c);
+    const ink = text ? inked.filter((s) => centerIn(c, s)) : [];
+    c.filled = drawn.length > 0 || covered || ink.length > 0;
+    if (!ink.length) continue;
+    typed += 1;
+    out.push({ ...ink.reduce(merge), cell: true, char: lower(c, plainText(text), (o) => textIn(o)?.text.trim()) });
+  }
+  return { shapes: [...left, ...out], typed };
+}
+/** Jumlah kotak & kotak kosong per bagian. `heads` = judul [{ text, y, left? }]; label kecil di bawah kotak = nama yang belum digambar. */
+export function countCells(cells, heads, texts) {
+  const sections = [];
+  for (const run of new Set(cells.map((c) => c.run))) {
+    const row = cells.filter((c) => c.run === run);
+    const head = headAt(heads, row[0].x1, (row[0].y0 + row[0].y1) / 2);
+    const label = heads[head]?.text ?? '';
+    let s = sections.find((x) => x.head === head);
+    if (!s) sections.push((s = { head, label, total: 0, empty: 0, names: [] }));
+    s.total += row.length;
+    for (const c of row.filter((x) => !x.filled)) {
+      s.empty += 1;
+      const name = captionOf(c, texts);
+      if (name) s.names.push(name);
+    }
+  }
+  return { total: cells.length, empty: cells.filter((c) => !c.filled).length, sections: sections.map(({ label, total, empty, names }) => ({ label, total, empty, names })) };
+}
+/** Indeks judul untuk titik (x, y): judul terakhir di atasnya; judul yang sebaris (punya `left`) dipilih menurut posisi. */
+export function headAt(heads, x, y) {
+  const at = heads.findLastIndex((l) => l.y <= y);
+  if (heads[at]?.left === undefined) return at;
+  const same = heads.map((l, i) => ({ l, i })).filter(({ l }) => l.y === heads[at].y);
+  return (same.findLast(({ l }) => l.left <= x) ?? same[0]).i;
+}
+
 /** Kotak kosong bergaris tipis (panduan metrik di samping baris)? */
 export function isFrame(s) {
   const w = s.x1 - s.x0;
@@ -172,9 +317,16 @@ export function splitTexts(items) {
       if (same) same.push(i);
       else bySize.push([i]);
     }
-    for (const group of bySize) labels.push({ text: group.map((i) => i.text).join(''), y: group[0].y });
+    for (const group of bySize) labels.push({ text: group.map((i) => i.text).join(''), y: group[0].y, ...(isApart(group) && { items: group }) });
   }
   return { labels, captions };
+}
+
+/** Potongan sebaris yang berjauhan = judul berbeda (Ligature … Alternate), bukan satu judul yang terpecah. */
+function isApart(group) {
+  const half = (i) => 0.3 * [...i.text].length * i.size;
+  const row = [...group].sort((a, b) => a.x - b.x);
+  return row.length > 1 && row.slice(1).every((i, k) => i.x - half(i) - row[k].x - half(row[k]) > 3 * i.size);
 }
 
 /** Pasangkan tiap baris caption dengan baris glyph terdekat (paling jauh 1,5 tinggi huruf). */

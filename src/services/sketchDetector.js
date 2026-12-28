@@ -6,8 +6,8 @@
 import symbolFont from '../assets/glyph-reference/symbols.woff?url';
 import { sketchFoundry } from './foundryCheck.js';
 import { buildReference, readAlternates, readLigatures, readMixed, readMultilingual, readOrdered, readPunctuation, REFERENCE_CHARS } from './glyphReader.js';
-import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, submissionError } from './sketchDefs.js';
-import { eraseGrid, FAINT_LINES, sheetMask, joinPieces, splitTexts } from './sheetLayout.js';
+import { classifyFiles, dedupeArtboardFiles, evaluateTier, extOf, findShapes, hasInk, MAX_ARTBOARDS, mergeShapes, readSheet, rulesFor, SHEET_MIN_GLYPHS, sheetHeads, submissionError } from './sketchDefs.js';
+import { alignedCells, countCells, eraseGrid, FAINT_LINES, fillCells, findCells, isBorder, isDecor, sheetMask, joinPieces, splitTexts } from './sheetLayout.js';
 
 export const DETECTOR_VERSION = 'sketch-v1';
 const SIZE = 256;
@@ -15,6 +15,8 @@ const SIZE = 256;
 const SHEET_SIZE = 4096;
 /** Dokumen .ai dengan lebih banyak halaman = satu artboard per glyph. */
 const MAX_SHEETS = 12;
+/** Garis kotak 0,1 pt pada SVG nyaris tak terlihat; cukup untuk menemukan kotaknya, bukan untuk membaca glyph. */
+const HAIRLINE = 3;
 const SHAPES = 'path,polygon,polyline,rect,circle,ellipse,use';
 
 function makeCanvas(w, h) {
@@ -75,12 +77,19 @@ async function sheetFrom({ canvas, ctx }, texts, { textBoxes = [], paths = [], s
   const inText = (s) => textBoxes.some((t) => (s.x0 + s.x1) / 2 > t.x0 && (s.x0 + s.x1) / 2 < t.x1 && (s.y0 + s.y1) / 2 > t.y0 && (s.y0 + s.y1) / 2 < t.y1);
   const { data } = ctx.getImageData(0, 0, width, height);
   const layout = splitTexts(texts);
-  const mask = eraseGrid(sheetMask(data, width, height, svg && layout.captions.length ? FAINT_LINES : undefined), width, height);
-  const shapes = findShapes(data, width, height, mask).filter((s) => !inText(s));
+  const mask = sheetMask(data, width, height, svg && layout.captions.length ? FAINT_LINES : undefined);
+  const spaces = findShapes(data, width, height, (svg ? sheetMask(data, width, height, HAIRLINE) : mask).map((v) => 1 - v));
+  eraseGrid(mask, width, height);
+  const inked = findShapes(data, width, height, mask).filter((s) => !isBorder(s, spaces));
+  const drawn = inked.filter((s) => !inText(s));
+  const found = findCells(spaces, width, height);
+  const cells = alignedCells(found, drawn);
+  const { shapes, typed } = fillCells(cells, drawn.filter((s) => !isDecor(s, cells)), inked, texts, mergeShapes);
   // Path yang hasil akhirnya tertutup / sewarna latar bukan glyph.
   const visible = paths.filter((p) => p.runs.reduce((n, r) => n + mask[r.y0 * width + ((r.x0 + r.x1) >> 1)], 0) > 0.5 * p.runs.length);
   const sheet = readSheet(shapes, { width, height, ...layout, paths: visible, reader });
-  return sheet.names.length >= SHEET_MIN_GLYPHS ? sheet : null;
+  if (sheet.names.length < SHEET_MIN_GLYPHS && cells.length < SHEET_MIN_GLYPHS) return null;
+  return { ...sheet, boxes: cells.length ? { ...countCells(cells, sheetHeads(layout.labels), texts), typed, skipped: found.length - cells.length } : null };
 }
 
 /** Terlalu banyak path = ilustrasi, bukan lembar glyph. */
@@ -131,7 +140,7 @@ function pathShapes(fills, width, height) {
 }
 
 /** Halaman .ai → lembar. Bentuk di dalam kotak teks (label) tidak dihitung. */
-async function aiSheet(page, base) {
+async function aiSheet(page, base, optionalContent) {
   const viewport = page.getViewport({ scale: SHEET_SIZE / Math.max(base.width, base.height) });
   const c = makeCanvas(viewport.width, viewport.height);
   const fills = recordFills(c.ctx);
@@ -139,12 +148,18 @@ async function aiSheet(page, base) {
   delete c.ctx.fill;
   const texts = [];
   const textBoxes = [];
-  for (const i of (await page.getTextContent()).items) {
+  // Teks di layer tersembunyi tetap dibaca sebagai judul & label, tetapi tidak menutupi gambar di atasnya.
+  const layers = await optionalContent;
+  const open = [];
+  for (const i of (await page.getTextContent({ includeMarkedContent: true })).items) {
+    if (i.type?.startsWith('begin')) open.push(!i.id || layers.isVisible({ type: 'OCG', id: i.id }));
+    else if (i.type === 'endMarkedContent') open.pop();
     if (!i.str?.trim()) continue;
+    const hidden = open.includes(false);
     const [x, y] = viewport.convertToViewportPoint(i.transform[4], i.transform[5]);
     const size = i.height * viewport.scale;
-    textBoxes.push({ x0: x - 2, x1: x + i.width * viewport.scale + 2, y0: y - size, y1: y + size * 0.3 });
-    texts.push({ text: i.str, x: x + (i.width * viewport.scale) / 2, y, size });
+    if (!hidden) textBoxes.push({ x0: x - 2, x1: x + i.width * viewport.scale + 2, y0: y - size, y1: y + size * 0.3 });
+    texts.push({ text: i.str, x: x + (i.width * viewport.scale) / 2, y, size, hidden });
   }
   return sheetFrom(c, texts, { textBoxes, paths: pathShapes(fills, c.canvas.width, c.canvas.height) });
 }
@@ -172,7 +187,7 @@ async function readAi(file, onProgress) {
       const c = makeCanvas(viewport.width, viewport.height);
       await page.render({ canvasContext: c.ctx, canvas: c.canvas, viewport, background: 'rgba(0,0,0,0)' }).promise;
       const blank = !inked(c);
-      const sheet = !blank && doc.numPages <= MAX_SHEETS ? await aiSheet(page, base) : null;
+      const sheet = !blank && doc.numPages <= MAX_SHEETS ? await aiSheet(page, base, doc.getOptionalContentConfig()) : null;
       out.push({ name: labels?.[n - 1] ?? '', blank, sheet });
       page.cleanup();
       onProgress?.(n, doc.numPages);
@@ -298,6 +313,8 @@ async function readImage(file) {
   }
 }
 
+/** Kotak template dari semua lembar; null bila tidak ada. */
+const joinBoxes = (list) => (list.length ? { total: list.reduce((n, b) => n + b.total, 0), empty: list.reduce((n, b) => n + b.empty, 0), typed: list.reduce((n, b) => n + b.typed, 0), skipped: list.reduce((n, b) => n + b.skipped, 0), sections: list.flatMap((b) => b.sections) } : null);
 /** Artboard berupa lembar diganti dengan glyph-glyph di dalamnya. */
 const expandSheets = (boards) => boards.flatMap((b) => (b.sheet ? b.sheet.names.map((name) => ({ name, blank: false })) : [b]));
 
@@ -334,6 +351,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
   const listed = files.names ? (await files.names.text()).split(/\r?\n/) : [];
   const sections = boards.flatMap((b) => b.sheet?.sections ?? []);
   const cut = boards.reduce((n, b) => n + (b.sheet?.cut ?? 0), 0);
+  const boxes = joinBoxes(boards.map((b) => b.sheet?.boxes).filter(Boolean));
   const artboards = boards.length;
   boards = expandSheets(boards);
   if (boards.length > MAX_ARTBOARDS) throw submissionError('TOO_MANY', { max: MAX_ARTBOARDS });
@@ -352,6 +370,7 @@ export async function detectSketch(fileList, { rules, category, targetTier, onPr
       ai_failed: aiFailed,
       artboards,
       sections,
+      ...(boxes && { boxes }),
       cut,
       unnamed: valid.filter((b) => !b.name).length,
       auto_named: listed.some((n) => n.trim()) ? 0 : sections.reduce((n, s) => n + (s.read ?? []).filter(Boolean).length, 0),

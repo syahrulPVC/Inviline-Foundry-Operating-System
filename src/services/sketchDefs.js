@@ -6,7 +6,7 @@
  */
 import standards from '../data/glyphStandards.json' with { type: 'json' };
 import { PUNCT_CHARS } from './glyphReader.js';
-import { isFrame, matchCaptions, splitTouching } from './sheetLayout.js';
+import { headAt, isFrame, matchCaptions, splitTouching } from './sheetLayout.js';
 
 export const TIERS = ['lite', 'standard', 'pro', 'extended'];
 export const SUBMISSION_FLAGS = ['BELOW_MIN', 'TIER_UPGRADE_BLOCKED_MISSING_SET'];
@@ -344,6 +344,11 @@ function suffixOf(label) {
 }
 /** Label garis bantu ("Ascender 750", "X-Height") dan angka bukan judul bagian. */
 const isHeading = (text) => /\p{L}{3}|^\s*ss\s*\d{1,2}\b/iu.test(text) && !/ascender|descender|x[\s-]*height|caps?[\s-]*height|base\s*line/i.test(text);
+/** Judul bagian urut dari atas. Beberapa judul sebaris (Ligature … Alternate) dipisah dan diberi tepi kiri (`left`). */
+export function sheetHeads(labels) {
+  const split = labels.flatMap((l) => (l.items?.every((i) => isHeading(i.text)) && l.items.length > 1 ? l.items.map((i) => ({ text: i.text.trim(), y: l.y, left: i.x - 0.35 * [...i.text].length * i.size })) : [l]));
+  return split.filter((l) => isHeading(l.text)).sort((a, b) => a.y - b.y || (a.left ?? 0) - (b.left ?? 0));
+}
 
 /**
  * Bagian-bagian satu glyph (titik i, aksen, `=`, `%`, `…`, `“`)? `h` = tinggi huruf besar lembar ini,
@@ -383,11 +388,11 @@ export function readSheet(shapes, { width, height, labels = [], captions = [], p
   // Garis bantu pendek: sangat tipis dan jauh lebih panjang dari `—`.
   parts = parts.filter((s) => !(s.x1 - s.x0 > 3 * h && s.y1 - s.y0 < 0.08 * h));
   // Logo / hiasan jauh lebih tinggi dari huruf; kotak panduan metrik di samping baris.
-  parts = parts.filter((s) => s.y1 - s.y0 <= 3 * h && !(s.y1 - s.y0 > 1.3 * h && isFrame(s)));
-  const heads = labels.filter((l) => isHeading(l.text)).sort((a, b) => a.y - b.y);
+  parts = parts.filter((s) => s.y1 - s.y0 <= 3 * h && !((s.y1 - s.y0 > 1.3 * h || s.x1 - s.x0 > 3 * h) && isFrame(s)));
+  const heads = sheetHeads(labels);
   const groups = new Map();
   for (const s of parts) {
-    const at = heads.findLastIndex((l) => l.y <= (s.y0 + s.y1) / 2);
+    const at = headAt(heads, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2);
     groups.set(at, [...(groups.get(at) ?? []), s]);
   }
   const found = [];
@@ -401,7 +406,7 @@ export function readSheet(shapes, { width, height, labels = [], captions = [], p
     const read = kinds.includes('liga') && kinds.includes('alt') ? 'mixed' : kinds[0];
     const variant = ['alt', 'liga', 'mixed'].includes(read);
     // Ligatur boleh tersusun dari beberapa path berdampingan, jadi tidak dipisah.
-    if (paths.length && !variant) groups.set(at, groups.get(at).flatMap((s) => splitTouching(s, paths, h, mergeShapes, read === 'multi')));
+    if (paths.length && !variant) groups.set(at, groups.get(at).flatMap((s) => s.cell ? [s] : splitTouching(s, paths, h, mergeShapes, read === 'multi')));
     const rows = [];
     for (const s of groups.get(at).sort((a, b) => a.y0 - b.y0)) {
       const row = rows.at(-1);
@@ -468,6 +473,17 @@ export function readSheet(shapes, { width, height, labels = [], captions = [], p
       s.missing = expect.filter((c) => !s.names.includes(c));
     }
   }
+  // Di kotak template, teks ketikan atau label kecil di bawah kotak sudah menyebut namanya; label varian hanya huruf dasarnya.
+  for (const s of found) {
+    const variant = SECTION_READ.some(([kind, re]) => ['alt', 'liga'].includes(kind) && re.test(s.label));
+    const typed = s.lines.flat().map((g) => {
+      const name = g.char || g.caption;
+      return name && (g.char || !variant || [...name].length > 1) ? [...name].join('_') : '';
+    });
+    if (!typed.some(Boolean)) continue;
+    s.names = s.names.map((n, i) => typed[i] || n);
+    s.missing = s.missing?.filter((c) => !s.names.includes(c));
+  }
   return { names: found.flatMap((s) => s.names), cut, sections: found.map(({ label, count, auto, names, missing }) => ({ label, count, ...(auto && { read: names }), ...(missing?.length && { missing }) })) };
 }
 /** Baca glyph berurutan terhadap `slots` ({ char, x? }); huruf yang dikenali masuk `own`. */
@@ -512,11 +528,11 @@ function joinRow(items, h, tall) {
 function joinParts(items, h, near, tall = 0.75) {
   const uf = unionFind();
   items.forEach(uf.add);
-  items.forEach((a, i) => items.forEach((b, j) => { if (j > i && sameGlyph(a, b, h, near, tall)) uf.join(i, j); }));
+  items.forEach((a, i) => items.forEach((b, j) => { if (j > i && !(a.cell && b.cell) && sameGlyph(a, b, h, near, tall)) uf.join(i, j); }));
   // Dua titik yang mengapit batang tipis (ï Ï): tidak menimpa batangnya, tetapi tetap satu glyph.
   items.forEach((a, i) => items.forEach((b, j) => {
     const ha = a.y1 - a.y0;
-    if (b.x0 < a.x1 || b.x0 - a.x1 > 0.45 * h || ha > 0.35 * h || Math.abs(a.y0 - b.y0) > 0.05 * h || Math.abs(ha - (b.y1 - b.y0)) > 0.05 * h) return;
+    if ((a.cell && b.cell) || b.x0 < a.x1 || b.x0 - a.x1 > 0.45 * h || ha > 0.35 * h || Math.abs(a.y0 - b.y0) > 0.05 * h || Math.abs(ha - (b.y1 - b.y0)) > 0.05 * h) return;
     const stem = items.findIndex((c) => Math.abs(c.x0 + c.x1 - a.x0 - b.x1) < 0.12 * h && c.y0 >= a.y1 && c.y1 - c.y0 > 0.4 * h);
     if (stem >= 0) {
       uf.join(stem, i);
@@ -524,7 +540,7 @@ function joinParts(items, h, near, tall = 0.75) {
     }
   }));
   // Tiga titik sama besar berjarak sama = `…`.
-  const dots = items.map((s, i) => ({ s, i })).filter(({ s }) => s.y1 - s.y0 < 0.35 * h && s.x1 - s.x0 < 0.35 * h).sort((a, b) => a.s.x0 - b.s.x0);
+  const dots = items.map((s, i) => ({ s, i })).filter(({ s }) => !s.cell && s.y1 - s.y0 < 0.35 * h && s.x1 - s.x0 < 0.35 * h).sort((a, b) => a.s.x0 - b.s.x0);
   for (let k = 0; k + 2 < dots.length; k += 1) {
     const [a, b, c] = dots.slice(k, k + 3).map((d) => d.s);
     const gap = b.x0 - a.x1;
