@@ -92,7 +92,7 @@ export default function MarketAnalytics({ navigate }) {
               <p className="text-xs text-ink-3">{month(data.from)} – {month(data.to)}{currencies.length > 1 && `. ${t('mkt.currency_note', { currency: data.currency })}`}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-4 max-lg:[&>:last-child]:col-span-2 lg:grid-cols-5">
               <Stat label={t('mkt.m_revenue')} value={money(data.totals.revenue)} hint={change('revenue')} />
               <Stat label={t('mkt.m_sales')} value={n(data.totals.sales)} hint={change('sales')} />
               <Stat label={t('mkt.m_average')} value={money(data.totals.average)} />

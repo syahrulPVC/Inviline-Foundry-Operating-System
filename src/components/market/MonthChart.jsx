@@ -28,7 +28,7 @@ export default function MonthChart({ rows, currency }) {
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-[auto_1fr] gap-x-2">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
         <div className="flex h-44 flex-col justify-between text-right text-[11px] text-ink-4 tabular-nums" aria-hidden="true">
           {[max, max / 2, 0].map((v) => <span key={v} className="-my-2">{fmt(v)}</span>)}
         </div>
@@ -58,7 +58,7 @@ export default function MonthChart({ rows, currency }) {
         </div>
         <span />
         <div className="mt-1.5 flex text-[11px] text-ink-4" aria-hidden="true">
-          {rows.map((r, i) => <span key={r.month} className="min-w-0 flex-1 text-center whitespace-nowrap">{(rows.length - 1 - i) % every === 0 ? short(r.month) : ''}</span>)}
+          {rows.map((r, i) => <span key={r.month} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{(rows.length - 1 - i) % every === 0 && <span className={(rows.length - 1 - i) % (every * 3) ? 'hidden sm:inline' : undefined}>{short(r.month)}</span>}</span>)}
         </div>
       </div>
       <details className="mt-3 text-xs">
