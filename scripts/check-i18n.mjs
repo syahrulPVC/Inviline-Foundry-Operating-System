@@ -111,7 +111,7 @@ const dyn = {
   // Analitik kanal (src/services/marketCsv.js, marketService.js)
   mkt: COLUMN_ROLES.map((k) => `role_${k}`)
     .concat(MARKET_KINDS.map((k) => `kind_${k}`))
-    .concat(Object.values(KIND_METRICS).flat().filter((k) => k !== 'gross').concat('conversion', 'average').map((k) => `m_${k}`))
+    .concat(Object.values(KIND_METRICS).flat().concat('conversion', 'average').map((k) => `m_${k}`))
     .concat(DATE_ORDERS.map((k) => `order_${k}`))
     .concat(SKIP_REASONS.map((k) => `skip_${k}`))
     .concat(IMPORT_MODES.map((k) => `mode_${k}`))

@@ -8,7 +8,8 @@ import Dialog, { Field, inputCls } from '../Dialog.jsx';
 import { useToast } from '../Toaster.jsx';
 import { BADGE, Button, cx } from '../ui.jsx';
 
-const NUMBER_KEYS = Object.values(KIND_METRICS).flat().filter((k) => k !== 'revenue' && k !== 'gross');
+const MONEY_KEYS = ['revenue', 'gross', 'taxes'];
+const NUMBER_KEYS = Object.values(KIND_METRICS).flat().filter((k) => !MONEY_KEYS.includes(k));
 const note = 'flex items-start gap-2 rounded-lg bg-field px-3 py-2 text-xs text-ink-2 ring-1 ring-line-strong';
 
 /** Pratinjau satu file CSV: jenis data, kanal, arti kolom, dan pasangan font — semua bisa dikoreksi. */
@@ -17,10 +18,7 @@ export default function ImportDialog({ file, step, onDone, onClose }) {
   const toast = useToast();
   const fonts = useEntity('fonts');
   const metrics = useEntity(MARKET_ENTITY);
-  const saved = useMemo(() => {
-    const m = readMapping(file.signature);
-    return m && Object.values(m.columns ?? {}).every((i) => i < file.headers.length) ? m : null;
-  }, [file]);
+  const saved = useMemo(() => readMapping(file), [file]);
   const [channel, setChannel] = useState(file.channel ?? saved?.channel ?? '');
   const [month, setMonth] = useState(file.month ?? '');
   const [opts, setOpts] = useState(() => (saved ? { ...guessOptions(file, saved.columns), countRows: saved.countRows } : { columns: file.columns, order: file.order, ambiguous: file.ambiguous, countRows: file.countRows }));
@@ -137,6 +135,7 @@ export default function ImportDialog({ file, step, onDone, onClose }) {
             <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-4">
               <Item label={t('mkt.period')} value={plan.months.length > 1 ? `${monthLabel(plan.months[0])} – ${monthLabel(plan.months.at(-1))}` : monthLabel(plan.months[0])} />
               {Object.entries(plan.revenue).map(([c, v]) => <Item key={c} label={t('mkt.m_revenue')} value={formatMoney(v, c, locale)} />)}
+              {Object.keys(plan.revenue).length === 1 && ['gross', 'taxes'].filter((k) => plan.totals[k]).map((k) => <Item key={k} label={t(`mkt.m_${k}`)} value={formatMoney(plan.totals[k], Object.keys(plan.revenue)[0], locale)} />)}
               {NUMBER_KEYS.filter((k) => plan.totals[k]).map((k) => <Item key={k} label={t(`mkt.m_${k}`)} value={plan.totals[k].toLocaleString(locale)} />)}
             </dl>
             {skipped.length > 0 && <p className="mt-2 text-xs text-ink-3">{t('mkt.skipped')} {skipped.map(([k, n]) => t(`mkt.skip_${k}`, { n })).join(', ')}.</p>}

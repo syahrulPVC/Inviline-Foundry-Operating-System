@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { ArrowRight, BarChart3, FileUp } from 'lucide-react';
 import { useEntity } from '../../hooks/useStore.js';
 import { useI18n } from '../../i18n/index.jsx';
-import { analyzeMarket, channelName, formatMoney, MARKET_ENTITY } from '../../services/marketService.js';
+import { analyzeMarket, channelName, formatMoney, MARKET_ENTITY, resolveFonts } from '../../services/marketService.js';
 import { Button, Card } from '../ui.jsx';
 
 const linkCls = 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-2 transition-colors duration-180 hover:bg-steel hover:text-ink';
@@ -12,7 +12,7 @@ export default function MarketSummaryCard({ navigate }) {
   const { t, locale } = useI18n();
   const fonts = useEntity('fonts');
   const metrics = useEntity(MARKET_ENTITY);
-  const data = useMemo(() => analyzeMarket(metrics), [metrics]);
+  const data = useMemo(() => analyzeMarket(resolveFonts(metrics, fonts)), [metrics, fonts]);
   const n = (v) => v.toLocaleString(locale);
   const money = (v) => formatMoney(v, data.currency, locale);
 

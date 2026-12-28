@@ -11,6 +11,7 @@ import storage from './storageService.js';
 
 export const MARKET_ENTITY = 'market_metrics_monthly';
 const MAPPING_PREF = 'market_mapping';
+const MAPPING_VERSION = 2;
 const ALL_METRICS = Object.values(KIND_METRICS).flat();
 /** Bila data bulan yang sama sudah ada → kunci i18n `mkt.mode_<id>`. */
 export const IMPORT_MODES = ['replace', 'add'];
@@ -30,8 +31,9 @@ export function channelOptions(fonts = []) {
 export const channelName = (key) => CHANNEL_PRESETS.find((p) => p.key === key)?.name ?? key;
 
 export function formatMoney(amount, currency, locale) {
+  const digits = Math.abs(amount) >= 1000 || Number.isInteger(amount) ? 0 : 2;
   try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: Math.abs(amount) >= 1000 || Number.isInteger(amount) ? 0 : 2 }).format(amount ?? 0);
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount ?? 0);
   } catch {
     return `${currency} ${(amount ?? 0).toFixed(2)}`;
   }
@@ -95,8 +97,16 @@ function withParts(record, parts) {
     const own = Object.values(parts).filter((p) => p.m[k] != null);
     totals[k] = own.length ? round(own.reduce((a, p) => a + p.m[k], 0)) : null;
   }
+  const licenses = {};
+  for (const p of Object.values(parts)) {
+    for (const [name, v] of Object.entries(p.l ?? {})) {
+      const l = (licenses[name] ??= { sales: 0, revenue: 0 });
+      l.sales += v.sales;
+      l.revenue = round(l.revenue + v.revenue);
+    }
+  }
   const last = Object.values(parts).sort((a, b) => a.at.localeCompare(b.at)).pop();
-  return { ...record, ...totals, parts, source_file: last?.file ?? null };
+  return { ...record, ...totals, licenses: Object.keys(licenses).length ? licenses : null, parts, source_file: last?.file ?? null };
 }
 
 /**
@@ -107,10 +117,12 @@ export function planMarketImport(groups, { channel, hash, links = {} }, { fonts 
   const index = fontIndex(fonts, metrics);
   const byFont = new Map(fonts.map((f) => [f.id, f]));
   const byId = new Map(metrics.map((r) => [r.id, r]));
+  const noFont = new Set(metrics.filter((r) => r.no_font).map((r) => normText(r.product)));
   const items = groups.map((g) => {
     const key = normText(g.product);
-    const font = key in links ? byFont.get(links[key]) ?? null : matchFont(g.product, g.sku, index);
-    return { ...g, id: recordId(g, channel), font };
+    const no_font = key in links ? links[key] === '' : noFont.has(key);
+    const font = no_font ? null : key in links ? byFont.get(links[key]) ?? null : matchFont(g.product, g.sku, index);
+    return { ...g, id: recordId(g, channel), font, no_font };
   });
   const products = new Map();
   for (const i of items) if (i.product) products.set(normText(i.product), { product: i.product, font: i.font });
@@ -143,8 +155,8 @@ export function applyMarketImport(plan, { channel, hash, file, mode = 'replace' 
   }
   for (const i of plan.items) {
     const prev = rows.get(i.id);
-    const parts = { ...(mode === 'add' ? prev?.parts : null), [hash]: { file, at, m: i.metrics } };
-    const base = { id: i.id, created_at: prev?.created_at ?? at, updated_at: at, month: i.month, marketplace: channel, kind: i.kind, currency: i.currency, product: i.product, font_id: i.font?.id ?? null, tracking_code: i.font?.tracking_code ?? null };
+    const parts = { ...(mode === 'add' ? prev?.parts : null), [hash]: { file, at, m: i.metrics, ...(i.licenses ? { l: i.licenses } : null) } };
+    const base = { id: i.id, created_at: prev?.created_at ?? at, updated_at: at, month: i.month, marketplace: channel, kind: i.kind, currency: i.currency, product: i.product, no_font: i.no_font || null, font_id: i.font?.id ?? null, tracking_code: i.font?.tracking_code ?? null };
     rows.set(i.id, withParts(base, parts));
   }
   storage.replaceAll(MARKET_ENTITY, [...rows.values()]);
@@ -185,14 +197,39 @@ export function linkProduct(product, fontId) {
   const at = new Date().toISOString();
   storage.replaceAll(
     MARKET_ENTITY,
-    storage.list(MARKET_ENTITY).map((r) => (normText(r.product) === key ? { ...r, font_id: font?.id ?? null, tracking_code: font?.tracking_code ?? null, updated_at: at } : r)),
+    storage.list(MARKET_ENTITY).map((r) => (normText(r.product) === key ? { ...r, no_font: font ? null : true, font_id: font?.id ?? null, tracking_code: font?.tracking_code ?? null, updated_at: at } : r)),
   );
 }
 
+/**
+ * Hubungkan data ke katalog saat ini: font yang baru ditambahkan langsung dikenali tanpa unggah ulang CSV,
+ * dan font yang sudah dihapus tidak lagi menahan datanya. Pilihan "Tanpa font" dari user dihormati.
+ */
+export function resolveFonts(metrics, fonts) {
+  if (!fonts.length) return metrics;
+  const index = fontIndex(fonts, metrics);
+  const ids = new Set(fonts.map((f) => f.id));
+  const seen = new Map();
+  return metrics.map((r) => {
+    if (!r.product || r.no_font || ids.has(r.font_id)) return r;
+    const key = normText(r.product);
+    if (!seen.has(key)) seen.set(key, matchFont(r.product, '', index)?.id ?? null);
+    return seen.get(key) === (r.font_id ?? null) ? r : { ...r, font_id: seen.get(key) };
+  });
+}
+
 /** Ingat susunan kolom yang dikoreksi user untuk file berformat sama (hanya di browser ini). */
-export const readMapping = (signature) => storage.getPref(MAPPING_PREF, {})?.[signature] ?? null;
+export function readMapping(file) {
+  const m = storage.getPref(MAPPING_PREF, {})?.[file.signature];
+  if (!m || !Object.values(m.columns ?? {}).every((i) => i < file.headers.length)) return null;
+  if (m.v === MAPPING_VERSION) return m;
+  // Disimpan sebelum kolom pajak & lisensi dikenali: lengkapi dari tebakan, pilihan lain tetap.
+  const used = new Set(Object.values(m.columns));
+  const extra = ['taxes', 'license'].filter((k) => file.columns[k] != null && m.columns[k] == null && !used.has(file.columns[k]));
+  return { ...m, columns: { ...m.columns, ...Object.fromEntries(extra.map((k) => [k, file.columns[k]])) } };
+}
 export function rememberMapping(signature, mapping) {
-  const all = Object.entries({ ...storage.getPref(MAPPING_PREF, {}), [signature]: mapping });
+  const all = Object.entries({ ...storage.getPref(MAPPING_PREF, {}), [signature]: { ...mapping, v: MAPPING_VERSION } });
   storage.setPref(MAPPING_PREF, Object.fromEntries(all.slice(-40)));
 }
 
@@ -232,7 +269,23 @@ function totalsOf(rows, currency, pairs) {
   const sales = sum(rows, 'sales');
   const paidSales = sum(paid, 'sales');
   const revenue = round(sum(paid, 'revenue'));
-  return { sales, revenue, average: paidSales && revenue ? revenue / paidSales : null, views: sum(rows, 'views'), clicks: sum(rows, 'clicks'), likes: sum(rows, 'likes'), downloads: sum(rows, 'downloads'), refunds: sum(rows, 'refunds'), conversion: conversionOf(rows, pairs).rate };
+  return { sales, revenue, average: paidSales && revenue ? revenue / paidSales : null, views: sum(rows, 'views'), clicks: sum(rows, 'clicks'), likes: sum(rows, 'likes'), gross: round(sum(paid, 'gross')), taxes: round(sum(paid, 'taxes')), downloads: sum(rows, 'downloads'), refunds: sum(rows, 'refunds'), conversion: conversionOf(rows, pairs).rate };
+}
+
+/** Penjualan per jenis lisensi, persis seperti namanya di CSV ('' = baris tanpa nama lisensi). */
+function licensesOf(rows, currency) {
+  const out = new Map();
+  for (const r of rows) {
+    if (r.currency !== currency) continue;
+    for (const [name, v] of Object.entries(r.licenses ?? {})) {
+      const x = out.get(name) ?? { name, sales: 0, revenue: 0 };
+      out.set(name, { name, sales: x.sales + v.sales, revenue: round(x.revenue + v.revenue) });
+    }
+  }
+  return [...out.values()]
+    .filter((x) => x.sales || x.revenue)
+    .map((x) => ({ ...x, average: x.sales ? x.revenue / x.sales : null }))
+    .sort((a, b) => b.sales - a.sales || b.revenue - a.revenue);
 }
 
 /** Ringkasan untuk halaman Analitik & dashboard. `months` = lebar periode (0 = semua). */
@@ -278,6 +331,7 @@ export function analyzeMarket(metrics, { channel = '', months = 12, currency = n
       const t = totalsOf(own, cur, pairs);
       return { id, ...t, verdict: verdictOf(own, t) };
     }).sort(rank),
+    byLicense: licensesOf(rows, cur),
     unlinked: group((r) => (r.font_id || !r.product ? null : normText(r.product))).map(([key, own]) => ({ key, product: own[0].product, ...totalsOf(own, cur, pairs) })).sort(rank),
   };
 }
