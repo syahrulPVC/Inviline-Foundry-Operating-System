@@ -1,26 +1,22 @@
-import { useEffect, useRef } from 'react';
-import { FileSpreadsheet, Activity, AlertTriangle, ArrowRight, Cpu, UploadCloud, CalendarClock, Store } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Cpu, CalendarClock, Store } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
-import { STAGE_STATUS, ENTITIES } from '../data/schema.js';
+import { STAGE_STATUS } from '../data/schema.js';
 import { CHANNEL_PRESETS } from '../data/channelPresets.js';
 import { openQcAlerts } from '../services/qcAlerts.js';
 import { scheduleHealth, SCHEDULE_HEALTH } from '../utils/schedule.js';
-import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_BAR, PhaseBadge, QcBadge, cx } from '../components/ui.jsx';
+import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_BAR, QcBadge, cx } from '../components/ui.jsx';
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
+import MarketSummaryCard from '../components/market/MarketSummaryCard.jsx';
+import ReleaseOverviewCard from '../components/release/ReleaseOverviewCard.jsx';
 import { listCategories, categoryLabel } from '../data/categories.js';
 
-export default function ControlRoom({ navigate, view }) {
+export default function ControlRoom({ navigate }) {
   const { t, fmtDate, fmtDateTime } = useI18n();
   const fonts = useEntity('fonts');
   const releases = useEntity('font_releases_and_xray');
   const notes = useEntity('handover_notes');
   const jobs = useEntity('jobs');
-  const analyticsRef = useRef(null);
-  // #/control/-/analytics (menu Analytics) → gulir ke blok cakupan kanal & kategori.
-  useEffect(() => {
-    if (view === 'analytics') analyticsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [view]);
 
   const byStage = Object.fromEntries(STAGE_STATUS.map((s) => [s, fonts.filter((f) => f.stage_status === s)]));
   const xrayed = releases.filter((r) => r.source === 'UPLOAD');
@@ -46,13 +42,16 @@ export default function ControlRoom({ navigate, view }) {
       <PageHeader index={1} title={t('nav.control')} subtitle={t('control.subtitle')} actions={<UploadXrayButton onDone={(f) => navigate('catalog', f.id)} />} />
       <div className="space-y-6 p-8">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-          <Stat label={t('control.stat_fonts')} value={fonts.length} hint={t('control.stat_fonts_hint', { styles: totalStyles, files: fonts.filter((f) => f.has_binary).length })} />
-          <Stat label={t('stage.PUBLISHED')} value={byStage.PUBLISHED.length} tone="emerald" />
-          <Stat label={t('control.stat_needs_fix')} value={byStage.NEEDS_FIX.length} tone="rose" />
-          <Stat label={t('control.stat_pass_rate')} value={passRate == null ? '—' : `${passRate}%`} hint={t('control.stat_pass_rate_hint', { count: xrayed.length })} tone="sky" />
-          <Stat label={t('control.stat_alerts')} value={openAlerts.length} tone={openAlerts.length ? 'amber' : 'zinc'} />
-          <Stat label={t('control.stat_schedule_risk')} value={atRisk} tone={atRisk ? 'rose' : 'zinc'} hint={t('control.stat_schedule_risk_hint')} />
+          <Stat label={t('control.stat_fonts')} value={fonts.length} hint={t('control.stat_fonts_hint', { styles: totalStyles, files: fonts.filter((f) => f.has_binary).length })} onClick={() => navigate('catalog')} />
+          <Stat label={t('stage.PUBLISHED')} value={byStage.PUBLISHED.length} tone="emerald" onClick={() => navigate('tracking')} />
+          <Stat label={t('control.stat_needs_fix')} value={byStage.NEEDS_FIX.length} tone="rose" onClick={() => navigate('readiness')} />
+          <Stat label={t('control.stat_pass_rate')} value={passRate == null ? '—' : `${passRate}%`} hint={t('control.stat_pass_rate_hint', { count: xrayed.length })} tone="sky" onClick={() => navigate('tracking')} />
+          <Stat label={t('control.stat_alerts')} value={openAlerts.length} tone={openAlerts.length ? 'amber' : 'zinc'} onClick={() => navigate('notes')} />
+          <Stat label={t('control.stat_schedule_risk')} value={atRisk} tone={atRisk ? 'rose' : 'zinc'} hint={t('control.stat_schedule_risk_hint')} onClick={() => navigate('tracking', null, 'calendar')} />
         </div>
+
+        <ReleaseOverviewCard navigate={navigate} />
+        <MarketSummaryCard navigate={navigate} />
 
         {/* Pipeline board */}
         <Card title={t('control.pipeline')} icon={Activity} bodyClassName="p-0">
@@ -83,7 +82,7 @@ export default function ControlRoom({ navigate, view }) {
           </div>
         </Card>
 
-        <div ref={analyticsRef} id="analytics" className="grid scroll-mt-6 gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <Card
             title={t('control.schedule')}
             icon={CalendarClock}
@@ -249,33 +248,6 @@ export default function ControlRoom({ navigate, view }) {
                   ))}
               </tbody>
             </table>
-          </div>
-        </Card>
-
-        {/* Fase 2 placeholder */}
-        <Card title={t('control.csv_title')} icon={FileSpreadsheet} actions={<PhaseBadge phase={2} />} className="border-dashed">
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-            <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-panel-2 p-8 text-center">
-              <UploadCloud className="mb-2 size-8 text-steel-4" />
-              <p className="text-sm font-medium text-ink-3">{t('control.csv_drop')}</p>
-              <p className="mt-1 text-xs text-ink-4">{t('control.csv_drop_hint')}</p>
-            </div>
-            <div>
-              <p className="mb-2 text-xs font-semibold text-ink-2">{t('control.csv_contract')}</p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <tbody className="divide-y divide-line-soft">
-                    {Object.entries(ENTITIES.market_metrics_monthly.fields).map(([k, v]) => (
-                      <tr key={k}>
-                        <td className="py-1.5 pr-3 font-mono font-semibold">{k}</td>
-                        <td className="py-1.5 text-ink-3">{v}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-3 text-[11px] text-ink-4">{t('control.csv_widgets')}</p>
-            </div>
           </div>
         </Card>
       </div>

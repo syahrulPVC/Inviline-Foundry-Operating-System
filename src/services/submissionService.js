@@ -7,6 +7,8 @@
  */
 import { getSession } from './authService.js';
 import { canReview } from './accessPolicy.js';
+import { RULES_PREF } from './releaseGate.js';
+import storage from './storageService.js';
 import { getSupabase, isSupabaseConfigured, supabaseConfig } from '../lib/supabase.js';
 import { canEditSubmission, DESIGNER_EDITABLE, extOf, planUploads, submissionError as fail, submissionPrefix, TIERS } from './sketchDefs.js';
 
@@ -38,7 +40,10 @@ const unwrap = ({ data, error }) => {
 
 export async function listGuidelines() {
   const { client } = await connect();
-  return unwrap(await client.from('font_guidelines_rules').select('id,category,tier,min_glyphs,required_sets,recommended_sets,preview_spec,is_default_target').order('category').order('min_glyphs'));
+  const rules = unwrap(await client.from('font_guidelines_rules').select('id,category,tier,min_glyphs,required_sets,recommended_sets,preview_spec,is_default_target').order('category').order('min_glyphs'));
+  // Salinan lokal untuk gerbang rilis, yang menilai tier tanpa menunggu jaringan.
+  if (JSON.stringify(storage.getPref(RULES_PREF, null)) !== JSON.stringify(rules)) storage.setPref(RULES_PREF, rules);
+  return rules;
 }
 
 /**

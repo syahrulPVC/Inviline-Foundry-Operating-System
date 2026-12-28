@@ -148,7 +148,10 @@ export default function CsvDataPanel() {
   return (
     <div className="space-y-6">
       <Card title={t('csv.pick_title')} icon={FileSpreadsheet}>
-        <p className="mb-3 text-sm text-ink-3">{t('csv.pick_hint')}</p>
+        <p className="mb-3 text-sm text-ink-3">
+          {t('csv.pick_hint')} {t('csv.market_hint')}{' '}
+          <a href="#/analytics" className="text-ink underline underline-offset-2">{t('csv.market_link')}</a>
+        </p>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label={t('csv.pick_title')}>
           {CSV_DATASETS.map((d) => {
             const Icon = ICONS[d.id] ?? Table2;

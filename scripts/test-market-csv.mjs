@@ -1,0 +1,133 @@
+/** Uji pembaca CSV analitik kanal & evaluasinya (src/services/marketCsv.js, marketService.js). Jalankan: npm run check:market */
+import assert from 'node:assert/strict';
+
+const mem = new Map();
+globalThis.window = { localStorage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) }, addEventListener() {} };
+const { default: storage } = await import('../src/services/storageService.js');
+const C = await import('../src/services/marketCsv.js');
+const M = await import('../src/services/marketService.js');
+
+const read = (text, name = 'x.csv', extra = {}) => {
+  const a = C.analyzeCsv(text, name);
+  return { a, r: C.aggregate(a, { ...a, ...extra }) };
+};
+const pick = (groups, kind, month, product = null) => groups.find((g) => g.kind === kind && g.month === month && (product == null || g.product === product))?.metrics;
+
+// --- angka & tanggal
+for (const [s, comma, n] of [['US$1,234.50', false, 1234.5], ['(12.00)', false, -12], ['-$5', false, -5], ['1.234,50 €', true, 1234.5], ['—', false, null], ['', false, null], ['1,234', false, 1234]]) assert.equal(C.parseNumber(s, comma), n, s);
+assert.equal(C.usesCommaDecimal(['12,50', '3,00']), true);
+assert.equal(C.usesCommaDecimal(['1,234', '20']), false);
+assert.equal(C.usesCommaDecimal(['1.234', '980'], true), true);
+for (const [s, o, m] of [['2026-11-03T10:00:00Z', 'MDY', '2026-11'], ['20261103', 'MDY', '2026-11'], ['03/11/2026', 'DMY', '2026-11'], ['03/11/2026', 'MDY', '2026-03'], ['Nov 3, 2026', 'MDY', '2026-11'], ['3 Agustus 2026', 'MDY', '2026-08'], ['Nov-26', 'MDY', '2026-11'], ['11/2026', 'MDY', '2026-11'], ['99', 'MDY', null], ['Regular', 'MDY', null], ['2026-13-01', 'MDY', null]]) assert.equal(C.parseMonth(s, o), m, s);
+assert.equal(C.parseMonth('November', 'MDY', '2026'), '2026-11');
+assert.deepEqual(C.detectDateOrder(['03/11/2026', '25/11/2026']), { order: 'DMY', ambiguous: false });
+assert.equal(C.detectDateOrder(['03/11/2026']).ambiguous, true);
+assert.equal(C.monthFromName('earnings_november_2026.csv'), '2026-11');
+assert.equal(C.monthFromName('sales-2026-07.csv'), '2026-07');
+assert.equal(C.monthFromName('laporan.csv'), null);
+
+// --- daftar pesanan: satu baris = satu penjualan; $0 = unduhan gratis; refund tidak dihitung; data pembeli dibuang
+let { a, r } = read(`Purchase ID,Item Name,Buyer Name,Purchase Email,Purchase Date,Sale Price ($),Fees ($),Net Total ($),Refunded?
+1,Cuppy Funny - Playful Display Font,Budi,budi@contoh.com,2026-11-02,30,3,27,0
+2,Cuppy Funny - Playful Display Font,Ani,ani@contoh.com,2026-11-09,30,3,27,0
+3,Cuppy Funny Demo,Joe,joe@contoh.com,2026-11-10,0,0,0,0
+4,Leminew,Sam,sam@contoh.com,2026-12-01,30,3,27,1
+Total,,,,,,,81,
+`, 'export.csv');
+assert.equal(a.channel, 'gumroad');
+assert.deepEqual([a.countRows, C.kindsOf(a.columns, true)], [true, ['sales']]);
+assert.deepEqual(pick(r.groups, 'sales', '2026-11', 'Cuppy Funny - Playful Display Font'), { sales: 2, revenue: 54, gross: 60 });
+assert.deepEqual(pick(r.groups, 'sales', '2026-11', 'Cuppy Funny Demo'), { downloads: 1 });
+assert.deepEqual(pick(r.groups, 'sales', '2026-12'), { refunds: 1 });
+assert.equal(r.skipped.TOTAL, 1);
+assert.ok(!/contoh\.com|Budi/.test(JSON.stringify(r)), 'data pembeli tidak boleh ikut tersimpan');
+
+// --- traffic dengan baris pembuka & tab UTF-16
+const ga = '# Laporan\n# 20261101-20261130\n\nPage path\tViews\tTotal users\n/fonts/cuppy-funny\t1.250\t900\n/about\t80\t60\n';
+const utf16 = new Uint8Array(2 + ga.length * 2);
+utf16.set([0xff, 0xfe]);
+[...ga].forEach((ch, i) => { utf16[2 + i * 2] = ch.charCodeAt(0); });
+({ a, r } = read(C.decodeCsv(utf16.buffer), 'inviline-pages-2026-11.csv'));
+assert.deepEqual([a.channel, a.month, C.kindsOf(a.columns)], ['inviline_web', '2026-11', ['traffic']]);
+assert.deepEqual(pick(r.groups, 'traffic', '2026-11', '/fonts/cuppy-funny'), { views: 1250 });
+
+// --- satu file berisi traffic + penjualan, pemisah titik koma & desimal koma
+({ a, r } = read('Tanggal;Produk;Dilihat;Terjual;Pendapatan\n25/11/2026;Leminew;1.200;3;45,50\n26/11/2026;Leminew;300;0;0,00\n'));
+assert.deepEqual([a.order, C.kindsOf(a.columns)], ['DMY', ['sales', 'traffic']]);
+assert.deepEqual(pick(r.groups, 'sales', '2026-11'), { sales: 3, revenue: 45.5 });
+assert.deepEqual(pick(r.groups, 'traffic', '2026-11'), { views: 1500 });
+
+// --- "Sales" bisa berarti uang atau jumlah; mata uang dari simbol/kolom
+({ a } = read('Month,Product,Sales\n2026-11,Leminew,$45.00\n'));
+assert.deepEqual([a.columns.revenue, a.columns.sales], [2, undefined]);
+({ a } = read('Month,Product,Sales\n2026-11,Leminew,4\n'));
+assert.deepEqual([a.columns.revenue, a.columns.sales], [undefined, 2]);
+({ r } = read('Month,Product,Units,Royalty\n2026-11,Leminew,2,€10.00\n2026-11,Leminew,1,$5.00\n'));
+assert.deepEqual(r.groups.map((g) => [g.currency, g.metrics.revenue]), [['EUR', 10], ['USD', 5]]);
+({ r } = read('Bulan,Produk,Terjual,Pendapatan\n2026-11,Leminew,2,Rp 45.000\n'));
+assert.deepEqual([r.groups[0].currency, r.groups[0].metrics.revenue], ['IDR', 45000]);
+({ r } = read('Month,Year,Font,Qty,Unit Price\nNovember,2026,Leminew,3,$10.00\n'));
+assert.deepEqual(r.groups[0].metrics, { sales: 3, revenue: 30 });
+// tanpa tanggal: bulan wajib dipilih
+({ r } = read('Product,Views\nLeminew,10\n'));
+assert.deepEqual([r.groups.length, r.skipped.NO_DATE], [0, 1]);
+
+// --- file yang bukan CSV
+const code = (fn) => { try { fn(); return null; } catch (e) { return e.code; } };
+const bytes = (s) => new TextEncoder().encode(s).buffer;
+assert.equal(code(() => C.decodeCsv(bytes('PK\u0003\u0004xx'))), 'MARKET_XLSX');
+assert.equal(code(() => C.decodeCsv(bytes('<!doctype html><p>'))), 'MARKET_NOT_CSV');
+assert.equal(code(() => C.decodeCsv(bytes('  \n'))), 'MARKET_EMPTY');
+assert.equal(code(() => C.analyzeCsv('Date,Views\n')), 'MARKET_EMPTY');
+assert.equal(code(() => C.analyzeCsv('Date,Views\n"2026-11-01,5\n')), 'MARKET_BROKEN');
+
+// --- pencocokan nama produk
+const font = (id, name, extra = {}) => ({ id, name, tracking_code: `INV-${id}`, channels: [], ...extra });
+const fonts = [font('1', 'Cuppy Funny'), font('2', 'Leminew'), font('3', 'Cuppy'), font('4', 'Display'), font('5', 'Moon', { channels: [{ sku: 'MF-77', name: 'Toko Sendiri' }] })];
+const index = M.fontIndex(fonts);
+for (const [p, sku, id] of [['CuppyFunny', '', '1'], ['Cuppy Funny - Playful Display Font', '', '1'], ['/fonts/cuppy-funny/', '', '1'], ['Cuppy | Cute Font', '', '3'], ['Best Display Font', '', null], ['Leminew & Cuppy Funny Bundle', '', null], ['Under the moon', '', null], ['apa saja', 'mf-77', '5'], ['', '', null]]) assert.equal(M.matchFont(p, sku, index)?.id ?? null, id, p);
+assert.ok(M.channelOptions(fonts).some((c) => c.key === 'Toko Sendiri'));
+
+// --- impor: ganti, tambah, ulang, hapus
+storage.replaceAll('fonts', fonts);
+const load = (text, name, opts = {}) => {
+  const x = read(text, name);
+  const o = { channel: 'myfonts', hash: x.a.hash, file: name, ...opts };
+  const plan = M.planMarketImport(x.r.groups, o);
+  M.applyMarketImport(plan, o);
+  return plan;
+};
+const total = (k) => storage.list(M.MARKET_ENTITY).reduce((s, x) => s + (x[k] ?? 0), 0);
+const f1 = 'Date,Font,Units,Royalty\n2026-11-02,Cuppy Funny,2,20.00\n2026-11-03,Paket Hemat,1,9.00\n';
+load(f1, 'a.csv');
+assert.equal(load(f1, 'a.csv').repeated, true);
+assert.deepEqual([total('sales'), total('revenue')], [3, 29], 'file sama tidak dihitung dua kali');
+const f2 = 'Date,Font,Units,Royalty\n2026-11-20,Cuppy Funny,5,50.00\n';
+assert.equal(load(f2, 'b.csv', { mode: 'add' }).conflicts, 1);
+assert.equal(total('sales'), 8);
+load(f2, 'b.csv', { mode: 'replace' });
+assert.equal(total('sales'), 6);
+assert.deepEqual(M.listImports(storage.list(M.MARKET_ENTITY)).map((x) => x.file).sort(), ['a.csv', 'b.csv']);
+M.linkProduct('paket hemat', '2');
+assert.equal(load('Date,Font,Units\n2026-12-01,Paket Hemat,1\n', 'c.csv').items[0].font.id, '2', 'pasangan produk diingat');
+for (const x of M.listImports(storage.list(M.MARKET_ENTITY))) M.removeImport(x.hash);
+assert.equal(storage.list(M.MARKET_ENTITY).length, 0);
+
+// --- evaluasi
+load('Month,Font,Views,Units,Royalty\n2026-10,Cuppy Funny,100,5,50\n2026-11,Cuppy Funny,200,20,200\n2026-11,Leminew,1000,5,50\n', 'd.csv');
+load('Month,Font,Views\n2026-11,Moon,5000\n', 'e.csv', { channel: 'behance' });
+let e = M.analyzeMarket(storage.list(M.MARKET_ENTITY), { months: 1 });
+assert.deepEqual([e.totals.sales, e.totals.revenue, e.totals.views, e.previous.sales, e.totals.average], [25, 250, 6200, 5, 10]);
+assert.equal(e.totals.conversion, 25 / 1200, 'traffic tanpa laporan penjualan tidak ikut konversi');
+assert.deepEqual(e.byFont.map((f) => [f.id, f.verdict]), [['1', 'STRONG'], ['2', 'LOW_CONVERSION'], ['5', null]]);
+e = M.analyzeMarket(storage.list(M.MARKET_ENTITY), { months: 0, channel: 'myfonts' });
+assert.deepEqual(e.byMonth.map((m) => [m.month, m.sales]), [['2026-10', 5], ['2026-11', 25]]);
+assert.equal(M.analyzeMarket([]), null);
+assert.equal(M.shiftMonth('2026-01', -1), '2025-12');
+
+// --- file besar tetap cepat
+const big = `Purchase ID,Item Name,Purchase Date,Net Total ($)\n${Array.from({ length: 50000 }, (_, i) => `${i},Font ${i % 150},2026-${String((i % 12) + 1).padStart(2, '0')}-05,27`).join('\n')}`;
+const t0 = performance.now();
+assert.equal(read(big).r.groups.length, 300);
+console.log(`  50.000 baris dibaca dalam ${Math.round(performance.now() - t0)} ms`);
+console.log('CSV analitik OK — pembacaan, pencocokan font, impor ulang, dan evaluasi lolos.');

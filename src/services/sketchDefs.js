@@ -207,6 +207,25 @@ export function checkSet(id, index) {
   return { id, status: !missing.length ? 'OK' : found ? 'PARTIAL' : 'MISSING', found, total: need.length, missing };
 }
 
+/** Sufiks nama glyph yang mewakili fitur OpenType (font jadi sering memakai nama lain, mis. `A.alt1`). */
+const FEATURE_NAME = { calt: '.calt', salt: '.salt', swsh: '.swsh', fina: '.fina', tnum: '.tnum', smcp: '.smcp' };
+
+/** Status tiap set untuk font jadi: `chars` = karakter berisi, `names` = nama glyph berisi, `tags` = fitur OpenType. */
+export function fontSets({ chars: have, names, tags }) {
+  const index = { chars: new Set(have), ligas: new Set(), names: new Set(names) };
+  for (const n of names) {
+    const g = parseGlyphName(n);
+    if (g?.liga) index.ligas.add(g.liga);
+  }
+  for (const c of have) if (/[\ufb01\ufb02]/.test(c)) index.ligas.add(c.normalize('NFKD'));
+  for (const tag of tags) {
+    if (tag === 'zero') index.names.add('zero.zero');
+    const ext = /^ss\d\d$/.test(tag) ? `.${tag}` : FEATURE_NAME[tag];
+    if (ext) for (let i = 0; i < 26; i += 1) index.names.add(`g${i}${ext}`);
+  }
+  return Object.fromEntries(Object.keys(SET_DEFS).map((id) => [id, checkSet(id, index).status]));
+}
+
 // ---------------------------------------------------------------------------
 // Tier & flag
 // ---------------------------------------------------------------------------

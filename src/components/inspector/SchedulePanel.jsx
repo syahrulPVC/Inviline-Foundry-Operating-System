@@ -8,6 +8,8 @@ import { updateSchedule, addChannel, updateChannel, removeChannel, restorePreset
 import { scheduleHealth } from '../../utils/schedule.js';
 import { Card, Button, HealthBadge, CHANNEL_STATUS_META, cx } from '../ui.jsx';
 import { inputCls } from '../Dialog.jsx';
+import { useToast } from '../Toaster.jsx';
+import ReleaseGateCard from '../release/ReleaseGateCard.jsx';
 
 /** Jadwal Smart Foundry per font + daftar kanal marketplace & showcase. */
 export default function SchedulePanel({ font, navigate }) {
@@ -53,6 +55,7 @@ export default function SchedulePanel({ font, navigate }) {
         </div>
       </Card>
 
+      <ReleaseGateCard font={font} navigate={navigate} />
       <ChannelsCard font={font} />
     </div>
   );
@@ -145,8 +148,15 @@ function ChannelsCard({ font }) {
 const cellInput = 'h-7 w-full rounded border border-transparent bg-transparent px-1.5 text-xs hover:border-line focus:border-line-bright focus:bg-panel focus:outline-none';
 
 function ChannelRow({ font, channel: c }) {
-  const { t } = useI18n();
-  const save = (patch) => updateChannel(font.id, c.id, patch);
+  const { t, tError } = useI18n();
+  const toast = useToast();
+  const save = (patch) => {
+    try {
+      updateChannel(font.id, c.id, patch);
+    } catch (err) {
+      toast(tError(err), 'error');
+    }
+  };
   // Teks disimpan saat blur agar tidak menulis storage tiap ketukan.
   const text = (key, props = {}) => (
     <input key={`${c.id}-${key}-${c[key]}`} defaultValue={c[key] ?? ''} onBlur={(e) => e.target.value !== (c[key] ?? '') && save({ [key]: e.target.value })} className={cellInput} {...props} />

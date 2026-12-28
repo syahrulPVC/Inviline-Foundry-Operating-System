@@ -11,6 +11,9 @@ import { READINESS_STATUS, SIGNAL_IDS, SIGNAL_TONES, SEVERITY, STEP_CODES, STEP_
 import { ROLES, AUTH_ERRORS, AUTH_SOURCES } from '../src/services/authService.js';
 import { ADMIN_ACTIONS, REVIEW_ROLES } from '../src/services/accessPolicy.js';
 import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, REVIEW_VIEWS, SET_STATUS, SUBMISSION_ERRORS } from '../src/services/sketchDefs.js';
+import { GATE_GROUPS, GATE_ITEMS, LICENSE_FIELDS, PRICE_FIELDS, TIER_REASONS } from '../src/services/releaseGate.js';
+import { COLUMN_ROLES, DATE_ORDERS, MARKET_ERRORS, MARKET_KINDS, KIND_METRICS, SKIP_REASONS } from '../src/services/marketCsv.js';
+import { IMPORT_MODES, VERDICTS } from '../src/services/marketService.js';
 import { EXTRAS } from '../src/services/foundryCheck.js';
 import { MARK_IDS, SHAPE_CHARS, SUFFIX_EXAMPLES, tipCode } from '../src/services/glyphGuide.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
@@ -105,6 +108,21 @@ const dyn = {
   // Pemeriksaan ala MyFonts (src/components/submissions/FoundryChecks.jsx)
   foundry: ['charset_ok', 'charset_bad', 'bearing_ok', 'bearing_bad', 'bearing_skip', 'bearing_italic', 'bearing_none', 'currency_ok', 'currency_bad', 'family_ok', 'family_bad', 'script_latin', 'script_only', ...Object.keys(EXTRAS).map((x) => `extra_${x}`)],
   reader: ['files'],
+  // Analitik kanal (src/services/marketCsv.js, marketService.js)
+  mkt: COLUMN_ROLES.map((k) => `role_${k}`)
+    .concat(MARKET_KINDS.map((k) => `kind_${k}`))
+    .concat(Object.values(KIND_METRICS).flat().filter((k) => k !== 'gross').concat('conversion', 'average').map((k) => `m_${k}`))
+    .concat(DATE_ORDERS.map((k) => `order_${k}`))
+    .concat(SKIP_REASONS.map((k) => `skip_${k}`))
+    .concat(IMPORT_MODES.map((k) => `mode_${k}`))
+    .concat(VERDICTS.flatMap((k) => [`verdict_${k}`, `verdict_${k}_hint`]))
+    .concat(['need_channel', 'need_kind', 'need_month', 'need_rows']),
+  // Gerbang rilis & harga (src/services/releaseGate.js)
+  gate: GATE_ITEMS.flatMap((k) => [`item_${k}`, `state_${k}`])
+    .concat(PRICE_FIELDS.map((k) => `price_${k}`))
+    .concat(LICENSE_FIELDS.map((k) => `license_${k}`))
+    .concat(TIER_REASONS.map((k) => `tier_${k}`))
+    .concat(GATE_GROUPS.map((k) => `group_${k}`)),
   // Lompat cepat lintas modul (src/components/QuickJump.jsx)
   jump: JUMP_IDS.flatMap((s) => [`to_${s}`, `hint_${s}`]),
   // Paket data modul terpadu (src/services/workspaceService.js)
@@ -163,7 +181,7 @@ const dyn = {
   // Saran bentuk glyph (src/services/glyphGuide.js)
   glyphtip: MARK_IDS.map((m) => `mark_${m}`).concat(SHAPE_CHARS.map(tipCode)),
   category: PRESET_CATEGORIES.map(categoryKey),
-  errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'],
+  errors: ['EMPTY_FILE', 'FILE_TOO_LARGE', 'UNSUPPORTED_FORMAT', 'UNSUPPORTED_WOFF1', 'WOFF2_DECOMPRESS_FAILED', 'PARSE_FAILED', 'INVALID_INPUT', 'UNKNOWN', 'BACKUP_INVALID', 'BACKUP_NEWER', 'TRACKING_FORMAT', 'TRACKING_TAKEN', 'NAME_REQUIRED', 'NOT_FOUND', 'STYLE_NAME_REQUIRED', 'STYLE_EXISTS', 'CHANNEL_NAME_REQUIRED', 'CATEGORY_REQUIRED'].concat(MARKET_ERRORS),
 };
 for (const [ns, keys] of Object.entries(dyn)) keys.forEach((k) => used.add(`${ns}.${k}`));
 

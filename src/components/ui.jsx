@@ -187,14 +187,15 @@ export function Empty({ icon: Icon, title, children, action }) {
   );
 }
 
-export function Stat({ label, value, hint, tone = 'zinc' }) {
+export function Stat({ label, value, hint, tone = 'zinc', onClick }) {
   const tones = { zinc: 'text-ink', rose: 'text-rose-400', emerald: 'text-emerald-400', amber: 'text-amber-400', sky: 'text-sky-400' };
+  const Tag = onClick ? 'button' : 'div';
   return (
-    <div className="metal-panel min-w-0 rounded-xl border border-line bg-panel p-4">
+    <Tag {...(onClick ? { type: 'button', onClick } : {})} className={cx('metal-panel min-w-0 rounded-xl border border-line bg-panel p-4', onClick && 'cursor-pointer text-left transition-colors duration-180 hover:border-line-bright')}>
       <p className="text-xs font-medium text-ink-3">{label}</p>
       <p className={cx('mt-1 font-display text-3xl font-semibold tabular-nums tracking-tight', tones[tone])}>{value}</p>
       {hint && <p className="mt-1 text-[11px] text-ink-4">{hint}</p>}
-    </div>
+    </Tag>
   );
 }
 
