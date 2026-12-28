@@ -125,7 +125,7 @@ const cm = `Date,Status,Product,Customer,Price,Earnings,Taxes,License
 // Pilihan kolom lama (sebelum pajak & lisensi dikenali) dilengkapi, pilihan user lain tetap.
 const file = C.analyzeCsv(cm, 'Creative Market Sales (1).csv');
 storage.setPref('market_mapping', { [file.signature]: { columns: { date: 0, product: 2, revenue: 5 }, countRows: true, channel: 'creative_market' } });
-assert.deepEqual(M.readMapping(file).columns, { date: 0, product: 2, revenue: 5, taxes: 6, license: 7 });
+assert.deepEqual(M.readMapping(file).columns, { date: 0, product: 2, revenue: 5, refunded: 1, gross: 4, taxes: 6, license: 7 });
 M.rememberMapping(file.signature, { columns: { date: 0, product: 2, revenue: 5 }, countRows: true });
 assert.equal(M.readMapping(file).columns.taxes, undefined, 'kolom yang sengaja diabaikan tidak kembali');
 load(cm, 'cm.csv', { channel: 'creative_market' });
@@ -144,6 +144,21 @@ load(cm, 'cm.csv', { channel: 'creative_market' });
 assert.deepEqual([view(later).byFont.map((f) => f.id), view(later).totals.sales], [['6'], 4], 'unggah ulang tidak dobel & pilihan tetap');
 storage.replaceAll(M.MARKET_ENTITY, []);
 storage.replaceAll('fonts', fonts);
+
+// --- format MyFonts: "Fonts" = nama font, "Price paid" = harga jual, jumlah lisensi bukan jumlah terjual, refund = baris minus
+const mf = `"Order Number",Source,Date,Country,Foundry,Fonts,"Custom SkuID","External SKUId","License type","License Quantity","License Until","Price paid",Share,Earnings,"Is Refund","Note as order notes"
+1,MyFonts,11/01/2026,US,Inviline,"Cuppy Funny",11,,Desktop,1,Perpetual,15,50.00%,7.5,,
+2,MyFonts,11/25/2026,US,Inviline,"Leminew",12,01415226,,"10,000",-,30,50.00%,15,,
+3,MyFonts,11/26/2026,US,Inviline,"Leminew",12,01415226,Desktop,1,Perpetual,-30,50.00%,-15,1,
+`;
+({ a, r } = read(mf, 'laporan.csv'));
+assert.deepEqual([a.channel, a.order, a.countRows, a.headers[a.columns.product], a.columns.sales], ['myfonts', 'MDY', true, 'Fonts', undefined]);
+assert.deepEqual(pick(r.groups, 'sales', '2026-11', 'Cuppy Funny'), { sales: 1, revenue: 7.5, gross: 15 });
+assert.deepEqual(pick(r.groups, 'sales', '2026-11', 'Leminew'), { sales: 1, revenue: 0, gross: 30, refunds: 1 });
+({ a } = read('Date,Fonts,Earnings\n2026-11-01,3,9.00\n'));
+assert.equal(a.columns.product, undefined, 'kolom Fonts berisi angka bukan nama font');
+({ r } = read('Purchase ID,Item Name,Purchase Date,Net Total ($),Variants\n1,Leminew,2026-12-05,0.94,(Demo Version)\n2,Leminew,2026-12-06,20.00,(Full Version)\n'));
+assert.deepEqual(Object.keys(r.groups[0].licenses), ['Demo Version', 'Full Version']);
 
 // --- evaluasi
 load('Month,Font,Views,Units,Royalty\n2026-10,Cuppy Funny,100,5,50\n2026-11,Cuppy Funny,200,20,200\n2026-11,Leminew,1000,5,50\n', 'd.csv');

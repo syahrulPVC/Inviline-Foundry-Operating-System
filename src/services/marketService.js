@@ -11,7 +11,7 @@ import storage from './storageService.js';
 
 export const MARKET_ENTITY = 'market_metrics_monthly';
 const MAPPING_PREF = 'market_mapping';
-const MAPPING_VERSION = 2;
+const MAPPING_VERSION = 3;
 const ALL_METRICS = Object.values(KIND_METRICS).flat();
 /** Bila data bulan yang sama sudah ada → kunci i18n `mkt.mode_<id>`. */
 export const IMPORT_MODES = ['replace', 'add'];
@@ -223,9 +223,9 @@ export function readMapping(file) {
   const m = storage.getPref(MAPPING_PREF, {})?.[file.signature];
   if (!m || !Object.values(m.columns ?? {}).every((i) => i < file.headers.length)) return null;
   if (m.v === MAPPING_VERSION) return m;
-  // Disimpan sebelum kolom pajak & lisensi dikenali: lengkapi dari tebakan, pilihan lain tetap.
+  // Disimpan sebelum kolom-kolom ini dikenali: lengkapi dari tebakan, pilihan lain tetap.
   const used = new Set(Object.values(m.columns));
-  const extra = ['taxes', 'license'].filter((k) => file.columns[k] != null && m.columns[k] == null && !used.has(file.columns[k]));
+  const extra = ['product', 'gross', 'taxes', 'license', 'refunded'].filter((k) => file.columns[k] != null && m.columns[k] == null && !used.has(file.columns[k]));
   return { ...m, columns: { ...m.columns, ...Object.fromEntries(extra.map((k) => [k, file.columns[k]])) } };
 }
 export function rememberMapping(signature, mapping) {

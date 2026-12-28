@@ -34,7 +34,7 @@ export default function MarketSummaryCard({ navigate }) {
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[['revenue', money(data.totals.revenue)], ['sales', n(data.totals.sales)], ['views', n(data.totals.views)], ['conversion', data.totals.conversion == null ? '—' : `${(data.totals.conversion * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]].map(([k, v]) => (
+            {[['revenue', money(data.totals.revenue)], ['sales', n(data.totals.sales)], ['views', data.totals.views ? n(data.totals.views) : '—'], ['conversion', data.totals.conversion == null ? '—' : `${(data.totals.conversion * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%`]].map(([k, v]) => (
               <div key={k} className="rounded-lg bg-field px-3 py-2.5 ring-1 ring-line">
                 <dt className="text-xs text-ink-3">{t(`mkt.m_${k}`)}</dt>
                 <dd className="font-display text-2xl font-semibold text-ink tabular-nums">{v}</dd>
