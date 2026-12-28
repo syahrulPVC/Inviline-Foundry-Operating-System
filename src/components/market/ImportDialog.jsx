@@ -31,6 +31,7 @@ export default function ImportDialog({ file, step, onDone, onClose }) {
   const kinds = kindsOf(columns, countRows);
   const data = useMemo(() => aggregate(file, { columns, order, month: month || null, countRows }), [file, columns, order, month, countRows]);
   const plan = useMemo(() => planMarketImport(data.groups, { channel, hash: file.hash, links }, { fonts, metrics }), [data, channel, file.hash, links, fonts, metrics]);
+  const sample = (i) => file.rows.find((r) => r[i])?.[i] ?? '—';
   const roleOf = (i) => COLUMN_ROLES.find((r) => columns[r] === i) ?? '';
   const setRole = (i, role) => {
     const next = Object.fromEntries(Object.entries(columns).filter(([r, at]) => at !== i && r !== role));
@@ -95,21 +96,24 @@ export default function ImportDialog({ file, step, onDone, onClose }) {
           <h3 className="text-xs font-medium text-ink-2">{t('mkt.columns')}</h3>
           <p className="mt-0.5 mb-2 text-xs text-ink-3">{t('mkt.columns_hint')}</p>
           <div className="max-h-56 overflow-auto rounded-lg ring-1 ring-line">
-            <table className="w-full min-w-[560px] text-left text-xs">
+            <table className="w-full table-fixed text-left sm:table-auto text-xs">
               <thead className="sticky top-0 bg-panel-solid text-ink-3">
                 <tr>
                   <th className="px-3 py-1.5 font-medium">{t('mkt.col_header')}</th>
-                  <th className="px-3 py-1.5 font-medium">{t('mkt.col_sample')}</th>
+                  <th className="hidden px-3 py-1.5 font-medium sm:table-cell">{t('mkt.col_sample')}</th>
                   <th className="px-3 py-1.5 font-medium">{t('mkt.col_role')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
                 {file.headers.map((h, i) => (
                   <tr key={i}>
-                    <td className="max-w-48 truncate px-3 py-1.5 font-medium text-ink">{h || '—'}</td>
-                    <td className="max-w-56 truncate px-3 py-1.5 text-ink-3">{file.rows.find((r) => r[i])?.[i] ?? '—'}</td>
+                    <td className="max-w-48 px-3 py-1.5 font-medium text-ink">
+                      <span className="block truncate">{h || '—'}</span>
+                      <span className="block truncate font-normal text-ink-3 sm:hidden">{sample(i)}</span>
+                    </td>
+                    <td className="hidden max-w-56 truncate px-3 py-1.5 text-ink-3 sm:table-cell">{sample(i)}</td>
                     <td className="px-3 py-1.5">
-                      <select aria-label={`${t('mkt.col_role')} · ${h}`} value={roleOf(i)} onChange={(e) => setRole(i, e.target.value)} className={inputCls}>
+                      <select aria-label={`${t('mkt.col_role')} · ${h}`} value={roleOf(i)} onChange={(e) => setRole(i, e.target.value)} className={cx(inputCls, 'overflow-hidden text-ellipsis whitespace-nowrap')}>
                         <option value="">{t('mkt.role_none')}</option>
                         {COLUMN_ROLES.map((r) => <option key={r} value={r}>{t(`mkt.role_${r}`)}</option>)}
                       </select>

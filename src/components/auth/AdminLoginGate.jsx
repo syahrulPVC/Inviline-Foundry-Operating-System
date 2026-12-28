@@ -62,6 +62,7 @@ export default function AdminLoginGate({ children }) {
       // Logout: jangan ingat halaman terakhir.
       hadSession.current = false;
       returnTo.current = null;
+      history.replaceState(null, '', LOGIN_HASH);
     }
     const lock = () => {
       const target = internalHash(window.location.hash);
@@ -73,17 +74,12 @@ export default function AdminLoginGate({ children }) {
     return () => window.removeEventListener('hashchange', lock);
   }, [session]);
 
+  // Sesi aktif merender Shell sebelum `login()` selesai, jadi rute tujuan dipulihkan di sini:
+  // Shell membaca hash saat pertama dirender.
+  if (session && window.location.hash === LOGIN_HASH) history.replaceState(null, '', returnTo.current ?? HOME_HASH);
   if (session && !session.verified) return <VerifyingRole />;
   if (session) return children;
-  return (
-    <LoginScreen
-      onSuccess={() => {
-        // Ganti hash sebelum Shell dirender agar Shell langsung membaca rute tujuan.
-        history.replaceState(null, '', returnTo.current ?? HOME_HASH);
-        returnTo.current = null;
-      }}
-    />
-  );
+  return <LoginScreen />;
 }
 
 /** Menunggu peran dari `public.user_roles` sebelum modul apa pun dirender. */
@@ -96,7 +92,7 @@ function VerifyingRole() {
   );
 }
 
-function LoginScreen({ onSuccess }) {
+function LoginScreen() {
   const { t } = useI18n();
   const env = getAuthEnvironment();
 
@@ -108,7 +104,7 @@ function LoginScreen({ onSuccess }) {
     <div className="min-h-full overflow-x-hidden lg:grid lg:h-full lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
       <CoverPanel env={env} />
       <main className="flex min-w-0 items-center justify-center overflow-y-auto bg-canvas px-5 py-10 sm:px-10 lg:py-8">
-        <LoginForm onSuccess={onSuccess} />
+        <LoginForm />
       </main>
     </div>
   );
@@ -218,7 +214,7 @@ function LanguageToggle() {
 const inputBase =
   'h-10 w-full min-w-0 rounded-lg bg-field pr-3 pl-9 text-sm text-ink ring-1 ring-inset placeholder:text-ink-4 transition-[box-shadow,background-color] duration-180 focus:outline-none focus-visible:ring-2';
 
-function LoginForm({ onSuccess }) {
+function LoginForm() {
   const { t } = useI18n();
   const uid = useId();
   const [id, setId] = useState('');
@@ -244,7 +240,6 @@ function LoginForm({ onSuccess }) {
     window.setTimeout(async () => {
       try {
         await login({ id, password });
-        onSuccess();
       } catch (err) {
         const code = err instanceof AuthError ? err.code : 'NETWORK';
         setError(code);
