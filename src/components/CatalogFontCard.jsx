@@ -7,15 +7,31 @@ import { StageBadge, cx } from './ui.jsx';
 import QuickJump from './QuickJump.jsx';
 
 /** Style yang mewakili font di thumbnail: Regular (400, tegak) bila punya file, lalu style tegak terdekat ke 400. */
-function previewStyle(font) {
+export function previewStyle(font) {
   const withFile = (font.styles ?? []).filter((s) => s.binary_key);
   if (!withFile.length) return null;
   const score = (s) => (s.italic ? 1000 : 0) + Math.abs((Number(s.weight) || 400) - 400);
   return withFile.reduce((best, s) => (score(s) < score(best) ? s : best));
 }
 
+/**
+ * Face preview untuk satu font katalog. Kartu grid dan baris daftar samping memakai parameter
+ * yang sama, jadi berbagi satu entri cache (file dimuat sekali saja).
+ */
+export function useFontPreviewFace(font) {
+  const style = previewStyle(font);
+  const face = useCatalogFontFace({
+    familyName: font.family_name || font.name,
+    url: catalogFontUrl(style),
+    code: font.tracking_code,
+    fontId: font.id,
+    text: font.name,
+  });
+  return { style, ...face };
+}
+
 /** Label badge & penjelasan per alasan kegagalan (kode sama dengan registry). */
-function failureCopy(reason, t) {
+export function failureCopy(reason, t) {
   switch (reason) {
     case 'OTS':
       return { label: t('catalog.thumb_fallback'), text: t('catalog.thumb_fail_ots') };
@@ -37,14 +53,7 @@ function failureCopy(reason, t) {
 /** Kartu katalog (datar: tanpa tilt/spotlight per kartu, karena ada 134+): nama font dirender dengan file aslinya, atau font sistem bila file gagal dimuat. */
 export default function CatalogFontCard({ font: f, onSelect, navigate, selected = null }) {
   const { t } = useI18n();
-  const style = previewStyle(f);
-  const { ref, status, reason, fontFamily } = useCatalogFontFace({
-    familyName: f.family_name || f.name,
-    url: catalogFontUrl(style),
-    code: f.tracking_code,
-    fontId: f.id,
-    text: f.name,
-  });
+  const { style, ref, status, reason, fontFamily } = useFontPreviewFace(f);
   const loading = status === 'idle' || status === 'loading';
   const failed = status === 'error';
   const { label, text: failText } = failureCopy(reason, t);
