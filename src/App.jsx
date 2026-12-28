@@ -33,6 +33,8 @@ const RoyaltyLedger = lazy(() => import('./modules/RoyaltyLedger.jsx'));
 // Cek kanibalisasi internal (Produksi) & Trend Radar (Marketing) juga dimuat saat dibuka.
 const CannibalCheck = lazy(() => import('./modules/CannibalCheck.jsx'));
 const TrendRadar = lazy(() => import('./modules/TrendRadar.jsx'));
+// Analitik kanal: impor CSV marketplace + evaluasi penjualan & traffic.
+const MarketAnalytics = lazy(() => import('./modules/MarketAnalytics.jsx'));
 // Foundry Readiness & Command Overview (lintas modul) juga dimuat saat dibuka.
 const ReadinessOverview = lazy(() => import('./modules/ReadinessOverview.jsx'));
 
@@ -64,6 +66,7 @@ const MODULES = [
   { id: 'ledger', Component: RoyaltyLedger },
   { id: 'cannibal', Component: CannibalCheck },
   { id: 'trends', Component: TrendRadar },
+  { id: 'analytics', Component: MarketAnalytics },
   { id: 'guidelines', Component: GuidelinesBoard },
   { id: 'reader', Component: GlyphReader },
   { id: 'submissions', Component: DesignerSubmissions },

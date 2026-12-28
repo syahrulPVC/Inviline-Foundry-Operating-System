@@ -46,7 +46,7 @@ const SYSTEM_SUB_VIEWS = ['settings', 'shortcuts', 'csv'];
 
 /** Item lintas tim, disematkan di atas semua board. */
 export const NAV_PINNED = [
-  { id: 'overview', icon: Gauge, to: () => ['control'], active: (r) => r.mod === 'control' && r.view !== 'analytics', keywords: ['nav.control'] },
+  { id: 'overview', icon: Gauge, to: () => ['control'], active: (r) => r.mod === 'control', keywords: ['nav.control'] },
   // Kesiapan rilis lintas modul — dipakai produksi & marketing, jadi disematkan tepat di bawah Ringkasan.
   { id: 'readiness', icon: Rocket, to: () => ['readiness'], active: (r) => r.mod === 'readiness', keywords: ['nav.readiness', 'readiness.keywords'] },
 ];
@@ -117,7 +117,7 @@ export const NAV_BOARDS = [
       { id: 'listing', icon: FileText, to: () => ['listing'], active: (r) => r.mod === 'listing', keywords: ['nav.listing', 'listing.keywords'] },
       { id: 'ledger', icon: Landmark, to: () => ['ledger'], active: (r) => r.mod === 'ledger', keywords: ['nav.ledger', 'ledger.keywords'] },
       { id: 'trends', icon: Radar, to: () => ['trends'], active: (r) => r.mod === 'trends', keywords: ['nav.trends', 'trends.keywords'] },
-      { id: 'analytics', icon: BarChart3, sub: true, to: () => ['control', null, 'analytics'], active: (r) => r.mod === 'control' && r.view === 'analytics', keywords: ['control.channels', 'control.categories'] },
+      { id: 'analytics', icon: BarChart3, to: () => ['analytics'], active: (r) => r.mod === 'analytics', keywords: ['nav.analytics', 'mkt.keywords'] },
     ],
   },
   {
