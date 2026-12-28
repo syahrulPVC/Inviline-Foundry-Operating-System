@@ -51,16 +51,16 @@ const normHeader = (h) => normText(String(h ?? '').replace(/\((?:[^\p{L}]*|usd|u
 const HEADERS = {
   date: ['date', 'purchase date', 'order date', 'sale date', 'sales date', 'transaction date', 'date sold', 'sold at', 'sold on', 'paid at', 'payment date', 'created at', 'day', 'month', 'period', 'reporting period', 'report date', 'statement date', 'year month', 'month year', 'tanggal', 'bulan', 'periode'],
   year: ['year', 'tahun'],
-  product: ['product name', 'product', 'product title', 'item name', 'item', 'item title', 'font name', 'font', 'font family', 'family name', 'family', 'lineitem name', 'listing title', 'listing', 'asset name', 'asset', 'design', 'design name', 'nama produk', 'produk', 'title', 'pin title', 'post title', 'project', 'project name', 'page title', 'page title and screen name', 'page title and screen class', 'page path', 'page path and screen class', 'landing page', 'page', 'top pages', 'product url', 'url', 'name', 'description'],
+  product: ['product name', 'product', 'product title', 'item name', 'item', 'item title', 'font name', 'font', 'font family', 'family name', 'family', 'lineitem name', 'fonts', 'listing title', 'listing', 'asset name', 'asset', 'design', 'design name', 'nama produk', 'produk', 'title', 'pin title', 'post title', 'project', 'project name', 'page title', 'page title and screen name', 'page title and screen class', 'page path', 'page path and screen class', 'landing page', 'page', 'top pages', 'product url', 'url', 'name', 'description'],
   sku: ['sku', 'product sku', 'lineitem sku', 'tracking code'],
   sales: ['quantity', 'qty', 'units sold', 'units', 'net units', 'items sold', 'licenses sold', 'number of sales', 'sales count', 'qty sold', 'sale quantity', 'lineitem quantity', 'sold', 'purchases', 'orders', 'jumlah terjual', 'terjual', 'sales', 'total sales', 'penjualan'],
   revenue: ['net total', 'net revenue', 'net earnings', 'your earnings', 'author earnings', 'seller earnings', 'earnings', 'earning', 'total earnings', 'net sales', 'net amount', 'royalty amount', 'royalties', 'royalty', 'your share', 'partner share', 'amount earned', 'commission', 'payout', 'net', 'revenue', 'total revenue', 'income', 'pendapatan', 'penghasilan', 'sales', 'total sales', 'penjualan', 'subtotal', 'amount', 'total', 'sale price', 'order total', 'total price', 'price', 'harga'],
   unit_price: ['unit price', 'lineitem price', 'price per unit', 'harga satuan'],
-  gross: ['gross sales', 'gross revenue', 'gross', 'gross amount', 'sale price', 'customer paid', 'list price', 'subtotal', 'total', 'price'],
+  gross: ['gross sales', 'gross revenue', 'gross', 'gross amount', 'sale price', 'price paid', 'customer paid', 'amount paid', 'list price', 'subtotal', 'total', 'price'],
   taxes: ['taxes', 'tax', 'tax withheld', 'withholding tax', 'withholding', 'tax amount', 'pajak'],
-  license: ['license', 'licence', 'license type', 'licence type', 'license name', 'lisensi', 'jenis lisensi'],
+  license: ['license', 'licence', 'license type', 'licence type', 'license name', 'lisensi', 'jenis lisensi', 'variants', 'variant'],
   currency: ['currency', 'currency code', 'payout currency', 'mata uang'],
-  refunded: ['fully refunded', 'refunded', 'is refunded', 'financial status', 'order status', 'payment status', 'transaction status', 'status'],
+  refunded: ['fully refunded', 'refunded', 'is refunded', 'is refund', 'refund', 'financial status', 'order status', 'payment status', 'transaction status', 'status'],
   order: ['purchase id', 'order id', 'order number', 'order no', 'order', 'transaction id', 'transaction', 'sale id', 'invoice', 'invoice number', 'invoice id', 'receipt id', 'buyer', 'buyer name', 'buyer email', 'purchase email', 'customer', 'customer email', 'customer name', 'email'],
   downloads: ['downloads', 'total downloads', 'free downloads', 'download count', 'unduhan'],
   views: ['views', 'product views', 'item views', 'listing views', 'page views', 'pageviews', 'screen page views', 'total views', 'project views', 'unique views', 'impressions', 'sessions', 'visits', 'visitors', 'total users', 'users', 'reach', 'traffic', 'tayangan', 'dilihat', 'kunjungan'],
@@ -238,6 +238,8 @@ export function guessColumns(headers, rows) {
     for (const name of HEADERS[role]) {
       const i = norm.findIndex((h, k) => {
         if (h !== name || used.has(k)) return false;
+        // "Fonts" berisi nama font (MyFonts), tetapi bisa juga jumlah font.
+        if (name === 'fonts') return column(k).some((v) => /\p{L}/u.test(v ?? ''));
         if (!MONEY_OR_COUNT.has(name)) return true;
         return looksMoney(column(k)) === (role === 'revenue');
       });
@@ -262,7 +264,7 @@ const CHANNEL_HINTS = [
   ['creative_fabrica', /creative ?fabrica/],
   ['gumroad', /gumroad/],
   ['envato_elements', /envato|elements/],
-  ['myfonts', /my ?fonts|monotype/],
+  ['myfonts', /my ?fonts|monotype|external skuid/],
   ['behance', /behance|appreciations/],
   ['pinterest', /pinterest|pin (clicks|title|id)/],
   ['instagram', /instagram/],
@@ -355,7 +357,8 @@ export function aggregate(table, { columns: c, order = 'MDY', month = null, coun
       const revenue = v.revenue ?? (v.unit_price != null ? v.unit_price * (qty ?? 1) : null);
       if (refunded || (orderRow && revenue < 0)) {
         m.refunds = Math.abs(qty ?? 1);
-        if (!refunded) m.revenue = revenue;
+        // Baris refund terpisah bernilai minus dan mengurangi pendapatan; pesanan yang ditandai refund cukup tidak dihitung.
+        if (revenue < 0) m.revenue = revenue;
       } else {
         const free = orderRow && revenue === 0;
         if (qty != null) m[free ? 'downloads' : 'sales'] = qty;
@@ -382,7 +385,7 @@ export function aggregate(table, { columns: c, order = 'MDY', month = null, coun
       const g = groups.get(key) ?? { kind, month: when, product, sku: c.sku == null ? '' : r[c.sku], currency: cur, metrics: {} };
       for (const k of own) g.metrics[k] = round((g.metrics[k] ?? 0) + m[k]);
       if (kind === 'sales' && c.license != null && !m.refunds) {
-        const name = r[c.license] || '';
+        const name = r[c.license].replace(/^\((.*)\)$/, '$1');
         const l = ((g.licenses ??= {})[name] ??= { sales: 0, revenue: 0 });
         l.sales += m.sales ?? 0;
         l.revenue = round(l.revenue + (m.revenue ?? 0));

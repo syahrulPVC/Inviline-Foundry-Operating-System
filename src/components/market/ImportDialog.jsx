@@ -121,6 +121,7 @@ export default function ImportDialog({ file, step, onDone, onClose }) {
               </tbody>
             </table>
           </div>
+          {columns.product == null && <p role="status" className="mt-2 text-xs font-medium text-ink">{t('mkt.no_product')}</p>}
           {columns.sales == null && (
             <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
               <input type="checkbox" checked={countRows} onChange={(e) => setOpts((o) => ({ ...o, countRows: e.target.checked }))} />
