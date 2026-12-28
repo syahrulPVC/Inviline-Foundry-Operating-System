@@ -125,6 +125,10 @@ function Shell() {
   // Tanpa Supabase → status OFF, data tetap di fallback lokal.
   // font_designer tidak punya akses ke data workspace, jadi mesin sync tidak dijalankan.
   useEffect(() => (access.isDesigner ? undefined : startRealtime()), [access.isDesigner]);
+  // Aturan tier terbaru untuk gerbang rilis; saat offline salinan lokal terakhir yang dipakai.
+  useEffect(() => {
+    if (!access.isDesigner) import('./services/submissionService.js').then((m) => m.listGuidelines()).catch(() => {});
+  }, [access.isDesigner]);
 
   useEffect(() => {
     if (!redirectTo) return;

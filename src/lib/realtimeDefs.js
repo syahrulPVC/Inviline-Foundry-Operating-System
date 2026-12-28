@@ -33,7 +33,7 @@ export const ADMIN_ONLY_TABLES = Object.freeze([DB_TABLES.licenses, DB_TABLES.ro
  * Preferensi yang menjadi data workspace bersama (tabel foundry_workspace_settings).
  * Preferensi lain (bahasa, sidebar, hologram, penulis catatan) tetap pribadi per browser.
  */
-export const SHARED_PREF_KEYS = Object.freeze(['trend_radar', 'cannibal_reviews']);
+export const SHARED_PREF_KEYS = Object.freeze(['trend_radar', 'cannibal_reviews', 'release_policy']);
 
 /** Kunci pengaturan khusus admin (penanda migrasi satu kali). */
 export const MIGRATION_KEY = '__migration';

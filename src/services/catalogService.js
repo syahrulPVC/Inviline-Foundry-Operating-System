@@ -11,6 +11,7 @@ import { removeFontBinaries } from '../lib/foundryStorage.js';
 import { dropRuntime } from './fontRuntime.js';
 import { normalizeFont } from '../data/migrations.js';
 import { makeChannel, presetChannels } from '../data/channelPresets.js';
+import { assertChannelRelease } from './releaseGate.js';
 import styleStandards from '../data/styleStandards.json';
 
 export const TRACKING_CODE_RE = /^INV-\d{3,}$/;
@@ -244,7 +245,9 @@ export function addChannel(fontId, fields) {
   const font = storage.get('fonts', fontId);
   const name = String(fields?.name ?? '').trim();
   if (!name) throw new CatalogError('CHANNEL_NAME_REQUIRED');
-  return storage.update('fonts', fontId, { channels: [...font.channels, makeChannel({ ...fields, name })] });
+  const channel = makeChannel({ ...fields, name });
+  assertChannelRelease(font, null, channel);
+  return storage.update('fonts', fontId, { channels: [...font.channels, channel] });
 }
 
 export function updateChannel(fontId, channelId, patch) {
@@ -259,6 +262,8 @@ export function updateChannel(fontId, channelId, patch) {
     const ch = font.channels.find((c) => c.id === channelId);
     if (ch?.status === 'NOT_STARTED' || ch?.status === 'IN_PROGRESS') next.status = 'SCHEDULED';
   }
+  const current = font.channels.find((c) => c.id === channelId);
+  if (current) assertChannelRelease(font, current, { ...current, ...next });
   return storage.update('fonts', fontId, { channels: font.channels.map((c) => (c.id === channelId ? { ...c, ...next } : c)) });
 }
 

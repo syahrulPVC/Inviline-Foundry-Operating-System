@@ -24,6 +24,7 @@ import { makeStyle, sortStyles, TRACKING_CODE_RE, todayIso } from './catalogServ
 import { readListing, LISTING_TEXT_FIELDS } from './releaseKitService.js';
 import { readLedger, sanitizeLicense, sanitizeRoyalty } from './ledgerService.js';
 import { canDo } from './accessPolicy.js';
+import { assertChannelRelease } from './releaseGate.js';
 import { getSession } from './authService.js';
 import styleStandards from '../data/styleStandards.json';
 import { parseCsv, toCsv, joinMulti, splitMulti, unprotect, CsvParseError } from '../lib/csv.js';
@@ -549,6 +550,11 @@ const HANDLERS = {
         };
         // Aturan yang sama dengan catalogService.updateChannel.
         if (next.status === 'LIVE' && !next.live_date) next.live_date = todayIso();
+        try {
+          assertChannelRelease(font, existing, next, { fonts: ctx.fonts, releases: ctx.releases, kits: ctx.kits });
+        } catch (e) {
+          errors.push({ code: e.code, params: { ...e.params, field: 'status' } });
+        }
         return { next, errors, after: ROW_OF.channels(next, font) };
       },
       commit(next) {

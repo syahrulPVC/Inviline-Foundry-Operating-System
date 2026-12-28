@@ -35,6 +35,7 @@ export const CSV_ERRORS = [
   'NO_PERMISSION',
   'UNKNOWN_DATASET',
   // tingkat baris
+  'RELEASE_BLOCKED',
   'REQUIRED',
   'TOO_LONG',
   'TOO_MANY_VALUES',

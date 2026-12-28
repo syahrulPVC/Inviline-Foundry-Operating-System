@@ -7,13 +7,14 @@ import { listGuidelines } from '../services/submissionService.js';
 import { labelOf, rulesFor } from '../services/sketchDefs.js';
 import { AsyncBody } from '../components/submissions/shared.jsx';
 import RuleDialog from '../components/submissions/RuleDialog.jsx';
+import ReleasePolicyCard from '../components/release/ReleasePolicyCard.jsx';
 import { Button, cx, Empty, PageHeader } from '../components/ui.jsx';
 
 /** Board Guidelines — ruleset `public.font_guidelines_rules` per kategori & tier; Lead/Admin bisa mengubahnya. */
 export default function GuidelinesBoard() {
   const { t } = useI18n();
   const state = useAsync(listGuidelines);
-  const { canReview } = useAccess();
+  const { canReview, isDesigner } = useAccess();
   const [picked, setPicked] = useState(null);
   const [editing, setEditing] = useState(null);
   const rules = state.data ?? [];
@@ -44,6 +45,7 @@ export default function GuidelinesBoard() {
             ))}
           </div>
         </AsyncBody>
+        {!isDesigner && <ReleasePolicyCard />}
         {editing && (
           <RuleDialog
             rule={editing}

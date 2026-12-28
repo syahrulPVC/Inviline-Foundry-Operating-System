@@ -44,4 +44,15 @@ create policy storage_submissions_delete on storage.objects for delete to authen
     and not exists (select 1 from public.designer_submissions s where s.id::text = (storage.foldername(objects.name))[3])
   );
 
+
+-- Harga & syarat rilis (`release_policy` di pengaturan workspace): hanya Lead/Admin yang menulis.
+-- Policy tambahan di samping foundry_workspace_settings_* (realtime-schema.sql).
+drop policy if exists release_policy_lead_insert on public.foundry_workspace_settings;
+create policy release_policy_lead_insert on public.foundry_workspace_settings for insert to authenticated
+  with check (key = 'release_policy' and (select public.is_foundry_lead_or_admin()));
+drop policy if exists release_policy_lead_update on public.foundry_workspace_settings;
+create policy release_policy_lead_update on public.foundry_workspace_settings for update to authenticated
+  using (key = 'release_policy' and (select public.is_foundry_lead_or_admin()))
+  with check (key = 'release_policy' and (select public.is_foundry_lead_or_admin()));
+
 commit;

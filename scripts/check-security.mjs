@@ -103,7 +103,15 @@ const adminBlock = code.slice(code.indexOf(`array['${ADMIN_ONLY_TABLES[0]}'`));
 check(/foundry_role\(\)\) = 'admin'\)\$f\$, t \|\| '_select'/.test(adminBlock), 'select ledger hanya admin');
 check(/foundry_fonts_delete[\s\S]*?not public\.foundry_font_has_ledger\(id\)/.test(code), 'tim tidak bisa menghapus font yang punya ledger');
 const settingsWrite = code.match(/foundry_workspace_settings_insert[\s\S]*?;/)?.[0] ?? '';
-for (const k of SHARED_PREF_KEYS) check(settingsWrite.includes(`'${k}'`), `tim boleh menulis pengaturan ${k}`);
+for (const k of SHARED_PREF_KEYS.filter((x) => x !== 'release_policy')) check(settingsWrite.includes(`'${k}'`), `tim boleh menulis pengaturan ${k}`);
+// Harga & syarat rilis: bukan kunci tim, hanya Lead/Admin menurut user_roles.
+const leadSql = readFileSync(`${root}supabase/designer-submissions-grants.sql`, 'utf8').replace(/--[^\n]*/g, '');
+check(!settingsWrite.includes("'release_policy'"), 'release_policy bukan kunci tim');
+for (const op of ['insert', 'update']) {
+  const policy = leadSql.match(new RegExp(`create policy release_policy_lead_${op}[\\s\\S]*?;`))?.[0] ?? '';
+  const rules = policy.match(/key = 'release_policy' and \(select public\.is_foundry_lead_or_admin\(\)\)/g) ?? [];
+  check(rules.length === (op === 'insert' ? 1 : 2) && /to authenticated/.test(policy), `release_policy ${op} hanya Lead/Admin`);
+}
 check(!settingsWrite.includes(`'${MIGRATION_KEY}'`), 'penanda migrasi bukan kunci tim');
 
 // canDb (cermin klien) konsisten dengan aturan di atas.

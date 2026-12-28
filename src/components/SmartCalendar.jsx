@@ -5,6 +5,7 @@ import { collectEvents, scheduleHealth, toIso, SCHEDULE_HEALTH } from '../utils/
 import { updateSchedule, updateChannel } from '../services/catalogService.js';
 import { Card, HealthBadge, StageBadge, Button, cx } from './ui.jsx';
 import { inputCls } from './Dialog.jsx';
+import { useToast } from './Toaster.jsx';
 
 export const EVENT_META = {
   target_launch_date: { icon: Rocket, cls: 'bg-chrome text-forge' },
@@ -23,7 +24,8 @@ function monthGrid(year, month) {
 
 /** Kalender Smart Foundry: semua tanggal kunci + kanal, bisa diedit via date picker. */
 export default function SmartCalendar({ fonts, releases, navigate }) {
-  const { t, fmtMonth, fmtDate, weekdays } = useI18n();
+  const { t, tError, fmtMonth, fmtDate, weekdays } = useI18n();
+  const toast = useToast();
   const today = toIso(new Date());
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
@@ -44,7 +46,13 @@ export default function SmartCalendar({ fonts, releases, navigate }) {
   function saveDate(ev, value) {
     const v = value || null;
     if (ev.field.type === 'schedule') updateSchedule(ev.font.id, { [ev.field.key]: v });
-    else updateChannel(ev.font.id, ev.field.id, { [ev.field.key]: v });
+    else {
+      try {
+        updateChannel(ev.font.id, ev.field.id, { [ev.field.key]: v });
+      } catch (err) {
+        toast(tError(err), 'error');
+      }
+    }
     setEditing(null);
   }
 

@@ -17,6 +17,7 @@ import * as opentype from 'opentype.js';
 import standards from '../data/glyphStandards.json' with { type: 'json' };
 import styleStandards from '../data/styleStandards.json' with { type: 'json' };
 import { CURRENCY, fontCaps, fontCharset, fontExtras, nonLatin, sideBearings } from '../services/foundryCheck.js';
+import { fontSets } from '../services/sketchDefs.js';
 
 // opentype.js: ESM di browser, CJS di Node — ambil `parse` dari keduanya.
 const parseFont = opentype.parse ?? opentype.default?.parse;
@@ -138,13 +139,18 @@ function auditGroup(font, group) {
   };
 }
 
-/** Pemeriksaan ala MyFonts (peringatan, tidak memengaruhi PASS/FAIL). `codepoints` = isi cmap font. */
-function auditFoundry(font, style, features, codepoints, notes) {
+/** Nama glyph yang benar-benar berisi gambar. */
+function inkedNames(font) {
   const inked = new Set();
   for (let i = 0; i < font.glyphs.length; i++) {
     const g = font.glyphs.get(i);
     if (g.name && glyphHasContours(g)) inked.add(g.name);
   }
+  return inked;
+}
+
+/** Pemeriksaan ala MyFonts (peringatan, tidak memengaruhi PASS/FAIL). `codepoints` = isi cmap font. */
+function auditFoundry(font, style, features, codepoints, inked, notes) {
   const charset = fontCharset((c) => checkChar(font, c).status === 'OK', inked);
   const bearings = sideBearings(
     (c) => {
@@ -756,7 +762,13 @@ export async function runFontXray(buffer, fileName = 'font') {
   const metrics = extractMetrics(font, notes);
   const features = extractFeatures(font);
   const codepoints = Object.keys(font.tables.cmap?.glyphIndexMap ?? {}).map(Number);
-  const foundry = auditFoundry(font, style, features, codepoints, notes);
+  const inked = inkedNames(font);
+  const foundry = auditFoundry(font, style, features, codepoints, inked, notes);
+  const tier_sets = fontSets({
+    chars: codepoints.map((c) => String.fromCodePoint(c)).filter((c) => checkChar(font, c).status === 'OK'),
+    names: inked,
+    tags: features.list.map((f) => f.tag),
+  });
   if (!features.has_kerning) notes.push(note('warn', 'NO_KERNING', 'Tidak ada kerning (GPOS kern / tabel kern). Periksa pasangan AV, To, WA, LT.'));
   for (const tag of ['liga', 'calt']) {
     if (!features.list.some((f) => f.tag === tag)) notes.push(note('info', `FEATURE_${tag.toUpperCase()}_ABSENT`, `Fitur ${tag} (${standards.trackedFeatures[tag]}) tidak ditemukan.`, { tag }));
@@ -784,6 +796,7 @@ export async function runFontXray(buffer, fileName = 'font') {
       informational,
     },
     foundry,
+    tier_sets,
     features,
     pair_kerning: pairKerning(font),
     glyph_scan: { returned: glyphs.length, truncated, empty_unicode_count: empty_unicode_glyphs.length, empty_unicode_glyphs: empty_unicode_glyphs.slice(0, 50) },
