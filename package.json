@@ -11,13 +11,14 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:security": "node scripts/check-security.mjs",
     "check:realtime": "node scripts/test-realtime.mjs",
-    "check": "npm run check:i18n && npm run check:contrast && npm run check:security && npm run check:realtime && npm run check:copy && npm run check:alerts && npm run check:fonts && npm run check:xray && npm run check:sketch && npm run check:bundle && npm run build",
+    "check": "npm run check:i18n && npm run check:contrast && npm run check:security && npm run check:realtime && npm run check:copy && npm run check:alerts && npm run check:fonts && npm run check:xray && npm run check:sketch && npm run check:bulk && npm run check:bundle && npm run build",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:copy": "node scripts/test-copy-api.mjs",
     "check:alerts": "node scripts/test-qc-alerts.mjs",
     "check:fonts": "node scripts/test-font-binary.mjs",
     "check:xray": "node scripts/test-xray-metrics.mjs",
     "check:sketch": "node scripts/test-sketch-detector.mjs",
+    "check:bulk": "node scripts/test-bulk.mjs",
     "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {

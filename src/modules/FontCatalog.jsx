@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Search, FileType2, Filter, X, Plus, Layers } from 'lucide-react';
+import { Search, FileType2, Filter, X, Plus, Layers, ListChecks } from 'lucide-react';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { STAGE_STATUS } from '../data/schema.js';
@@ -9,7 +9,11 @@ import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import FontInspector from '../components/inspector/FontInspector.jsx';
 import CatalogFontCard from '../components/CatalogFontCard.jsx';
 import AddFontDialog from '../components/catalog/AddFontDialog.jsx';
+import BulkBar from '../components/catalog/BulkEdit.jsx';
 import { PRESET_CATEGORIES, customCategories, categoryLabel } from '../data/categories.js';
+
+/** Nilai filter mood untuk font yang belum punya mood (mood asli selalu huruf kecil). */
+const NO_MOOD = 'NONE';
 
 export default function FontCatalog({ fontId, view, navigate }) {
   const { t } = useI18n();
@@ -20,6 +24,8 @@ export default function FontCatalog({ fontId, view, navigate }) {
   const [mood, setMood] = useState('ALL');
   const [stage, setStage] = useState('ALL');
   const [adding, setAdding] = useState(false);
+  const [marked, setMarked] = useState(null); // Set id font terpilih; null = bukan mode isi massal
+  const lastMarked = useRef(null);
 
   const customs = useMemo(() => customCategories(fonts), [fonts]);
   const categoryCounts = useMemo(() => {
@@ -41,7 +47,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
         const haystack = [f.name, f.tracking_code, f.family_name, f.designer, ...(f.styles ?? []).map((s) => s.name)];
         if (term && !haystack.some((v) => String(v ?? '').toLowerCase().includes(term))) return false;
         if (category !== 'ALL' && f.category !== category) return false;
-        if (mood !== 'ALL' && !(f.mood_tags ?? []).includes(mood)) return false;
+        if (mood === NO_MOOD ? f.mood_tags?.length : mood !== 'ALL' && !(f.mood_tags ?? []).includes(mood)) return false;
         if (stage !== 'ALL' && f.stage_status !== stage) return false;
         return true;
       })
@@ -56,6 +62,19 @@ export default function FontCatalog({ fontId, view, navigate }) {
     setCategory('ALL');
     setMood('ALL');
     setStage('ALL');
+  };
+
+  // Mode isi massal: hanya font yang sedang tampil yang ikut diubah. Shift+klik memilih satu rentang.
+  const chosen = marked ? filtered.filter((f) => marked.has(f.id)) : [];
+  const toggleMark = (id, e) => {
+    const ids = filtered.map((f) => f.id);
+    const from = e?.shiftKey ? ids.indexOf(lastMarked.current) : -1;
+    const to = ids.indexOf(id);
+    const next = new Set(marked);
+    if (from >= 0) ids.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((x) => next.add(x));
+    else if (!next.delete(id)) next.add(id);
+    lastMarked.current = id;
+    setMarked(next);
   };
 
   // Memilih font (dari kartu, daftar, atau tautan) → header Inspector langsung terlihat.
@@ -111,6 +130,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
       <div className={cx('grid grid-cols-2 gap-2', !fontId && 'w-72')}>
         <select value={mood} onChange={(e) => setMood(e.target.value)} className={cx('rounded-md border border-line-strong bg-field px-2 text-xs', fontId ? 'h-8' : 'h-9')} aria-label={t('field.mood_tags')}>
           <option value="ALL">{t('catalog.all_moods')}</option>
+          <option value={NO_MOOD}>{t('bulk.no_mood')}</option>
           {allMoods.map((m) => (
             <option key={m} value={m}>
               #{m}
@@ -139,6 +159,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
           </button>
         )}
       </div>
+      {marked && !fontId && <BulkBar chosen={chosen} shown={filtered} onSelect={(ids) => setMarked(new Set(ids))} onClose={() => setMarked(null)} />}
     </div>
   );
 
@@ -150,6 +171,11 @@ export default function FontCatalog({ fontId, view, navigate }) {
         subtitle={t('catalog.subtitle')}
         actions={
           <>
+            {!fontId && !marked && fonts.length > 0 && (
+              <Button onClick={() => setMarked(new Set())}>
+                <ListChecks className="size-4" aria-hidden="true" /> {t('bulk.open')}
+              </Button>
+            )}
             <Button onClick={() => setAdding(true)}>
               <Plus className="size-4" /> {t('catalog.add_font')}
             </Button>
@@ -213,7 +239,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
           ) : fontId ? (
             <Empty icon={Search} title={t('catalog.not_found')} />
           ) : (
-            <Overview fonts={filtered} total={fonts.length} onSelect={select} navigate={navigate} onReset={resetFilters} onAdd={() => setAdding(true)} />
+            <Overview fonts={filtered} total={fonts.length} onSelect={marked ? toggleMark : (id) => select(id)} marked={marked} navigate={navigate} onReset={resetFilters} onAdd={() => setAdding(true)} />
           )}
         </div>
       </div>
@@ -221,7 +247,7 @@ export default function FontCatalog({ fontId, view, navigate }) {
   );
 }
 
-function Overview({ fonts, total, onSelect, navigate, onReset, onAdd }) {
+function Overview({ fonts, total, onSelect, marked, navigate, onReset, onAdd }) {
   const { t } = useI18n();
   if (!total)
     return (
@@ -253,10 +279,10 @@ function Overview({ fonts, total, onSelect, navigate, onReset, onAdd }) {
     );
   return (
     <div>
-      <p className="mb-4 text-sm text-ink-3">{t('catalog.overview_hint')}</p>
+      <p className="mb-4 text-sm text-ink-3">{t(marked ? 'bulk.hint' : 'catalog.overview_hint')}</p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {fonts.map((f) => (
-          <CatalogFontCard key={f.id} font={f} onSelect={onSelect} navigate={navigate} />
+          <CatalogFontCard key={f.id} font={f} onSelect={onSelect} navigate={navigate} selected={marked ? marked.has(f.id) : null} />
         ))}
       </div>
       <p className="mt-4 text-[11px] text-ink-4">{t('catalog.thumb_note')}</p>
