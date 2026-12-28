@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowRight, BarChart3, FileUp, History, Link2, Store, Trash2, Type } from 'lucide-react';
+import { ArrowRight, BarChart3, FileUp, History, Link2, ScrollText, Store, Trash2, Type } from 'lucide-react';
 import Dialog, { inputCls } from '../components/Dialog.jsx';
 import ImportDialog, { FontSelect } from '../components/market/ImportDialog.jsx';
 import { nameOf } from '../components/market/MarketSummaryCard.jsx';
@@ -9,7 +9,7 @@ import { BADGE, Button, Card, cx, Empty, PageHeader, Stat } from '../components/
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { analyzeCsv, decodeCsv, MARKET_FILE_LIMIT, MarketCsvError } from '../services/marketCsv.js';
-import { analyzeMarket, channelName, currenciesOf, formatMoney, linkProduct, listImports, MARKET_ENTITY, removeImport } from '../services/marketService.js';
+import { analyzeMarket, channelName, currenciesOf, formatMoney, linkProduct, listImports, MARKET_ENTITY, removeImport, resolveFonts } from '../services/marketService.js';
 
 const PERIODS = [3, 6, 12, 0];
 const FONT_LIMIT = 25;
@@ -20,7 +20,8 @@ export default function MarketAnalytics({ navigate }) {
   const toast = useToast();
   const input = useRef(null);
   const fonts = useEntity('fonts');
-  const metrics = useEntity(MARKET_ENTITY);
+  const stored = useEntity(MARKET_ENTITY);
+  const metrics = useMemo(() => resolveFonts(stored, fonts), [stored, fonts]);
   const [queue, setQueue] = useState({ files: [], total: 0 });
   const [drag, setDrag] = useState(false);
   const [channel, setChannel] = useState('');
@@ -103,14 +104,22 @@ export default function MarketAnalytics({ navigate }) {
             <Card title={t('mkt.by_month')} icon={BarChart3}><MonthChart rows={data.byMonth} currency={data.currency} /></Card>
 
             <Card title={t('mkt.by_channel')} icon={Store} bodyClassName="p-0">
-              <Table head={[t('mkt.channel'), t('mkt.m_revenue'), t('mkt.m_sales'), t('mkt.m_average'), t('mkt.m_views'), t('mkt.m_conversion'), t('mkt.m_downloads'), t('mkt.m_refunds')]}>
+              <Table head={[t('mkt.channel'), t('mkt.m_revenue'), t('mkt.m_sales'), t('mkt.m_average'), t('mkt.m_views'), t('mkt.m_conversion'), t('mkt.m_gross'), t('mkt.m_taxes'), t('mkt.m_downloads'), t('mkt.m_refunds')]}>
                 {data.byChannel.map((c) => (
-                  <Row key={c.key} cells={[money(c.revenue), n(c.sales), money(c.average), n(c.views), pct(c.conversion), n(c.downloads), n(c.refunds)]}>
+                  <Row key={c.key} cells={[money(c.revenue), n(c.sales), money(c.average), n(c.views), pct(c.conversion), money(c.gross), money(c.taxes), n(c.downloads), n(c.refunds)]}>
                     <button type="button" className="cursor-pointer font-medium text-ink hover:underline" onClick={() => setChannel(c.key)}>{channelName(c.key)}</button>
                   </Row>
                 ))}
               </Table>
             </Card>
+
+            {data.byLicense.length > 0 && (
+              <Card title={t('mkt.by_license')} icon={ScrollText} bodyClassName="p-0">
+                <Table head={[t('mkt.role_license'), t('mkt.m_sales'), t('mkt.m_revenue'), t('mkt.m_average')]}>
+                  {data.byLicense.map((l) => <Row key={l.name} cells={[n(l.sales), money(l.revenue), money(l.average)]}>{l.name || t('mkt.no_license')}</Row>)}
+                </Table>
+              </Card>
+            )}
 
             <Card title={t('mkt.by_font')} icon={Type} bodyClassName="p-0">
               {data.byFont.length ? (
@@ -196,7 +205,7 @@ export default function MarketAnalytics({ navigate }) {
 function Table({ head, children }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-[13px]">
+      <table className={cx('w-full text-left text-[13px]', head.length > 4 ? 'min-w-[720px]' : 'min-w-[440px]')}>
         <thead className="text-xs text-ink-3">
           <tr>{head.map((h, i) => <th key={h} className={cx('px-4 py-2 font-medium whitespace-nowrap', i && 'text-right')}>{h}</th>)}</tr>
         </thead>

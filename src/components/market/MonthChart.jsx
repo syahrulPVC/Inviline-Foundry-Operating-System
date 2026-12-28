@@ -58,7 +58,7 @@ export default function MonthChart({ rows, currency }) {
         </div>
         <span />
         <div className="mt-1.5 flex text-[11px] text-ink-4" aria-hidden="true">
-          {rows.map((r, i) => <span key={r.month} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{(rows.length - 1 - i) % every === 0 && <span className={(rows.length - 1 - i) % (every * 3) ? 'hidden sm:inline' : undefined}>{short(r.month)}</span>}</span>)}
+          {rows.map((r, i) => <span key={r.month} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{(rows.length - 1 - i) % every === 0 && <span className={rows.length > 5 && (rows.length - 1 - i) % (every * 3) ? 'hidden sm:inline' : undefined}>{short(r.month)}</span>}</span>)}
         </div>
       </div>
       <details className="mt-3 text-xs">

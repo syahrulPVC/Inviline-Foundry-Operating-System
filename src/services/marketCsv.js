@@ -14,12 +14,12 @@ export const MARKET_ROW_LIMIT = 100000;
 
 /** Angka yang disimpan, dikelompokkan per jenis data → kunci i18n `mkt.kind_<id>`. */
 export const KIND_METRICS = {
-  sales: ['sales', 'revenue', 'gross', 'downloads', 'refunds'],
+  sales: ['sales', 'revenue', 'gross', 'taxes', 'downloads', 'refunds'],
   traffic: ['views', 'clicks', 'likes'],
 };
 export const MARKET_KINDS = Object.keys(KIND_METRICS);
 /** Arti kolom yang bisa dipilih user → kunci i18n `mkt.role_<id>`. */
-export const COLUMN_ROLES = ['date', 'year', 'product', 'sku', 'sales', 'revenue', 'unit_price', 'gross', 'currency', 'refunded', 'order', 'downloads', 'views', 'clicks', 'likes'];
+export const COLUMN_ROLES = ['date', 'year', 'product', 'sku', 'sales', 'revenue', 'unit_price', 'gross', 'taxes', 'license', 'currency', 'refunded', 'order', 'downloads', 'views', 'clicks', 'likes'];
 export const DATE_ORDERS = ['DMY', 'MDY'];
 /** Kode galat → kunci i18n `errors.<code>`. */
 export const MARKET_ERRORS = ['MARKET_XLSX', 'MARKET_NOT_CSV', 'MARKET_TOO_LARGE', 'MARKET_EMPTY', 'MARKET_BROKEN'];
@@ -57,6 +57,8 @@ const HEADERS = {
   revenue: ['net total', 'net revenue', 'net earnings', 'your earnings', 'author earnings', 'seller earnings', 'earnings', 'earning', 'total earnings', 'net sales', 'net amount', 'royalty amount', 'royalties', 'royalty', 'your share', 'partner share', 'amount earned', 'commission', 'payout', 'net', 'revenue', 'total revenue', 'income', 'pendapatan', 'penghasilan', 'sales', 'total sales', 'penjualan', 'subtotal', 'amount', 'total', 'sale price', 'order total', 'total price', 'price', 'harga'],
   unit_price: ['unit price', 'lineitem price', 'price per unit', 'harga satuan'],
   gross: ['gross sales', 'gross revenue', 'gross', 'gross amount', 'sale price', 'customer paid', 'list price', 'subtotal', 'total', 'price'],
+  taxes: ['taxes', 'tax', 'tax withheld', 'withholding tax', 'withholding', 'tax amount', 'pajak'],
+  license: ['license', 'licence', 'license type', 'licence type', 'license name', 'lisensi', 'jenis lisensi'],
   currency: ['currency', 'currency code', 'payout currency', 'mata uang'],
   refunded: ['fully refunded', 'refunded', 'is refunded', 'financial status', 'order status', 'payment status', 'transaction status', 'status'],
   order: ['purchase id', 'order id', 'order number', 'order no', 'order', 'transaction id', 'transaction', 'sale id', 'invoice', 'invoice number', 'invoice id', 'receipt id', 'buyer', 'buyer name', 'buyer email', 'purchase email', 'customer', 'customer email', 'customer name', 'email'],
@@ -312,18 +314,18 @@ const TOTAL = /^((grand |sub ?)?totals?|jumlah)\s*:?$/i;
 const round = (n) => Math.round(n * 100) / 100;
 
 /**
- * Ringkas baris → [{ kind, month, product, sku, currency, metrics }] + jumlah baris terlewati.
+ * Ringkas baris → [{ kind, month, product, sku, currency, metrics, licenses? }] + jumlah baris terlewati.
  * Transaksi Rp0/$0 dihitung sebagai unduhan gratis, bukan penjualan.
  */
 export function aggregate(table, { columns: c, order = 'MDY', month = null, countRows = false }) {
   const { rows } = table;
   const skipped = Object.fromEntries(SKIP_REASONS.map((k) => [k, 0]));
   const comma = {};
-  for (const k of ['sales', 'revenue', 'unit_price', 'gross', 'downloads', 'views', 'clicks', 'likes']) {
+  for (const k of ['sales', 'revenue', 'unit_price', 'gross', 'taxes', 'downloads', 'views', 'clicks', 'likes']) {
     if (c[k] == null) continue;
     const values = rows.map((r) => r[c[k]]);
     // Hitungan & rupiah tidak punya desimal, jadi "45.000" = empat puluh lima ribu.
-    const whole = !['revenue', 'unit_price', 'gross'].includes(k) || /\b(idr|rp)\b/i.test(table.headers[c[k]]) || values.some((v) => /rp/i.test(v)) || (c.currency != null && rows.every((r) => /^idr$/i.test(r[c.currency])));
+    const whole = !['revenue', 'unit_price', 'gross', 'taxes'].includes(k) || /\b(idr|rp)\b/i.test(table.headers[c[k]]) || values.some((v) => /rp/i.test(v)) || (c.currency != null && rows.every((r) => /^idr$/i.test(r[c.currency])));
     comma[k] = usesCommaDecimal(values, whole);
   }
   const num = (r, k) => (c[k] == null ? null : parseNumber(r[c[k]], comma[k]));
@@ -359,6 +361,7 @@ export function aggregate(table, { columns: c, order = 'MDY', month = null, coun
         if (qty != null) m[free ? 'downloads' : 'sales'] = qty;
         if (revenue != null) m.revenue = revenue;
         if (v.gross != null) m.gross = v.gross;
+        if (v.taxes != null) m.taxes = Math.abs(v.taxes);
         if (v.downloads != null) m.downloads = (m.downloads ?? 0) + v.downloads;
       }
     }
@@ -378,6 +381,12 @@ export function aggregate(table, { columns: c, order = 'MDY', month = null, coun
       const key = JSON.stringify([kind, when, normText(product), cur]);
       const g = groups.get(key) ?? { kind, month: when, product, sku: c.sku == null ? '' : r[c.sku], currency: cur, metrics: {} };
       for (const k of own) g.metrics[k] = round((g.metrics[k] ?? 0) + m[k]);
+      if (kind === 'sales' && c.license != null && !m.refunds) {
+        const name = r[c.license] || '';
+        const l = ((g.licenses ??= {})[name] ??= { sales: 0, revenue: 0 });
+        l.sales += m.sales ?? 0;
+        l.revenue = round(l.revenue + (m.revenue ?? 0));
+      }
       groups.set(key, g);
     }
   }

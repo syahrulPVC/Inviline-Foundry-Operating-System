@@ -88,6 +88,8 @@ const index = M.fontIndex(fonts);
 for (const [p, sku, id] of [['CuppyFunny', '', '1'], ['Cuppy Funny - Playful Display Font', '', '1'], ['/fonts/cuppy-funny/', '', '1'], ['Cuppy | Cute Font', '', '3'], ['Best Display Font', '', null], ['Leminew & Cuppy Funny Bundle', '', null], ['Under the moon', '', null], ['apa saja', 'mf-77', '5'], ['', '', null]]) assert.equal(M.matchFont(p, sku, index)?.id ?? null, id, p);
 assert.ok(M.channelOptions(fonts).some((c) => c.key === 'Toko Sendiri'));
 
+assert.deepEqual([24.5, 126, 1430.4].map((x) => M.formatMoney(x, 'USD', 'en-US')), ['$24.50', '$126', '$1,430']);
+
 // --- impor: ganti, tambah, ulang, hapus
 storage.replaceAll('fonts', fonts);
 const load = (text, name, opts = {}) => {
@@ -112,6 +114,36 @@ M.linkProduct('paket hemat', '2');
 assert.equal(load('Date,Font,Units\n2026-12-01,Paket Hemat,1\n', 'c.csv').items[0].font.id, '2', 'pasangan produk diingat');
 for (const x of M.listImports(storage.list(M.MARKET_ENTITY))) M.removeImport(x.hash);
 assert.equal(storage.list(M.MARKET_ENTITY).length, 0);
+
+// --- format Creative Market: lisensi, pajak, harga jual; font yang ditambahkan belakangan terhubung sendiri
+const cm = `Date,Status,Product,Customer,Price,Earnings,Taxes,License
+2026-12-27,,"Everyday Motion - Handwritten Script",a1,50.00,17.50,7.50,"Webfont: 100K pageviews/month"
+2026-12-27,,"Everyday Motion - Handwritten Script",a1,25.00,7.44,3.18,Desktop
+2026-12-10,,"Regalia Noire Script Pro Regular",b2,12.00,4.20,1.80,Desktop
+2026-11-30,,"Dreadglyph – Metal Horror Typeface",c3,45.00,22.50,0.00,Desktop
+`;
+// Pilihan kolom lama (sebelum pajak & lisensi dikenali) dilengkapi, pilihan user lain tetap.
+const file = C.analyzeCsv(cm, 'Creative Market Sales (1).csv');
+storage.setPref('market_mapping', { [file.signature]: { columns: { date: 0, product: 2, revenue: 5 }, countRows: true, channel: 'creative_market' } });
+assert.deepEqual(M.readMapping(file).columns, { date: 0, product: 2, revenue: 5, taxes: 6, license: 7 });
+M.rememberMapping(file.signature, { columns: { date: 0, product: 2, revenue: 5 }, countRows: true });
+assert.equal(M.readMapping(file).columns.taxes, undefined, 'kolom yang sengaja diabaikan tidak kembali');
+load(cm, 'cm.csv', { channel: 'creative_market' });
+const view = (list) => M.analyzeMarket(M.resolveFonts(storage.list(M.MARKET_ENTITY), list));
+let v = view(fonts);
+assert.deepEqual([v.totals.sales, v.totals.revenue, v.totals.gross, v.totals.taxes], [4, 51.64, 132, 12.48]);
+assert.deepEqual(v.byLicense.map((l) => [l.name, l.sales, l.revenue]), [['Desktop', 3, 34.14], ['Webfont: 100K pageviews/month', 1, 17.5]]);
+assert.deepEqual([v.byFont.length, v.unlinked.length], [0, 3]);
+const later = [...fonts, font('6', 'Regalia Noire'), font('7', 'Dreadglyph')];
+v = view(later);
+assert.deepEqual([v.byFont.map((f) => f.id).sort(), v.unlinked.length], [['6', '7'], 1]);
+storage.replaceAll('fonts', later);
+M.linkProduct('Dreadglyph – Metal Horror Typeface', null);
+assert.deepEqual(view(later).byFont.map((f) => f.id), ['6'], 'pilihan Tanpa font dihormati');
+load(cm, 'cm.csv', { channel: 'creative_market' });
+assert.deepEqual([view(later).byFont.map((f) => f.id), view(later).totals.sales], [['6'], 4], 'unggah ulang tidak dobel & pilihan tetap');
+storage.replaceAll(M.MARKET_ENTITY, []);
+storage.replaceAll('fonts', fonts);
 
 // --- evaluasi
 load('Month,Font,Views,Units,Royalty\n2026-10,Cuppy Funny,100,5,50\n2026-11,Cuppy Funny,200,20,200\n2026-11,Leminew,1000,5,50\n', 'd.csv');
