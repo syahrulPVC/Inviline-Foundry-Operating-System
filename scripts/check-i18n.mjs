@@ -14,6 +14,7 @@ import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, REVIEW_VI
 import { GATE_GROUPS, GATE_ITEMS, LICENSE_FIELDS, PRICE_FIELDS, TIER_REASONS } from '../src/services/releaseGate.js';
 import { COLUMN_ROLES, DATE_ORDERS, MARKET_ERRORS, MARKET_KINDS, KIND_METRICS, SKIP_REASONS } from '../src/services/marketCsv.js';
 import { IMPORT_MODES, VERDICTS } from '../src/services/marketService.js';
+import { LINK_ROW_STATUS, PLAIN_COLUMNS, linkColumns } from '../src/services/inventoryService.js';
 import { EXTRAS } from '../src/services/foundryCheck.js';
 import { MARK_IDS, SHAPE_CHARS, SUFFIX_EXAMPLES, tipCode } from '../src/services/glyphGuide.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
@@ -39,13 +40,14 @@ for (const f of files) {
 }
 
 const dyn = {
+  inv: [...PLAIN_COLUMNS, ...linkColumns([]).filter((c) => c.kind === 'field').map((c) => c.id)].map((c) => `col_${c}`).concat(LINK_ROW_STATUS.map((s) => `row_${s}`)),
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
-  nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger', 'cannibal', 'trends', 'readiness', 'guidelines', 'reader', 'submissions', 'detections', 'review'],
+  nav: ['control', 'catalog', 'inventory', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger', 'cannibal', 'trends', 'readiness', 'guidelines', 'reader', 'submissions', 'detections', 'review'],
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
   sidebar: ['general', 'production', 'designer', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
     .concat(['production', 'designer', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts', 'guidelines', 'reader', 'submissions', 'detections', 'review'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+    .concat(['overview', 'readiness', 'catalog', 'inventory', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts', 'guidelines', 'reader', 'submissions', 'detections', 'review'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),

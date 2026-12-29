@@ -3,6 +3,7 @@ import {
   LibraryBig,
   ScanSearch,
   Shapes,
+  Table2,
   ShieldAlert,
   ClipboardCheck,
   MessagesSquare,
@@ -52,6 +53,7 @@ export const NAV_BOARDS = [
     id: 'production',
     items: [
       { id: 'catalog', icon: LibraryBig, to: () => ['catalog'], active: (r) => r.mod === 'catalog' && !r.fontId, keywords: ['nav.catalog'] },
+      { id: 'inventory', icon: Table2, to: () => ['inventory'], active: (r) => r.mod === 'inventory', keywords: ['nav.inventory', 'inv.keywords'] },
       {
         id: 'lab',
         icon: ScanSearch,

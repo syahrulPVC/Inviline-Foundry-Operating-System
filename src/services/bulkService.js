@@ -23,7 +23,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pick = (row, patch) => Object.fromEntries(Object.keys(patch).map((k) => [k, row[k] ?? null]));
 
 /** `patchOf(row)` → field yang berubah, atau null bila baris dibiarkan. */
-function writeMany(entity, patchOf) {
+export function writeMany(entity, patchOf) {
   const at = new Date().toISOString();
   const rows = [];
   const next = storage.list(entity).map((row) => {
