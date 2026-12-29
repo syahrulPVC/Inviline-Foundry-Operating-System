@@ -14,7 +14,7 @@ import { Button, cx, Empty, PageHeader } from '../components/ui.jsx';
 export default function GuidelinesBoard() {
   const { t } = useI18n();
   const state = useAsync(listGuidelines);
-  const { canReview, isDesigner } = useAccess();
+  const { canReview, isLimited } = useAccess();
   const [picked, setPicked] = useState(null);
   const [editing, setEditing] = useState(null);
   const rules = state.data ?? [];
@@ -45,7 +45,7 @@ export default function GuidelinesBoard() {
             ))}
           </div>
         </AsyncBody>
-        {!isDesigner && <ReleasePolicyCard />}
+        {!isLimited && <ReleasePolicyCard />}
         {editing && (
           <RuleDialog
             rule={editing}

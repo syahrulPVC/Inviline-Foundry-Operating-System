@@ -23,7 +23,7 @@ import { CHANNEL_PRESETS, makeChannel, presetChannels } from '../data/channelPre
 import { makeStyle, sortStyles, TRACKING_CODE_RE, todayIso } from './catalogService.js';
 import { readListing, LISTING_TEXT_FIELDS } from './releaseKitService.js';
 import { readLedger, sanitizeLicense, sanitizeRoyalty } from './ledgerService.js';
-import { canDo } from './accessPolicy.js';
+import { canDo, isLimited } from './accessPolicy.js';
 import { assertChannelRelease } from './releaseGate.js';
 import { getSession } from './authService.js';
 import styleStandards from '../data/styleStandards.json';
@@ -52,7 +52,7 @@ const CLEAR = Symbol('clear');
 /** Boleh ekspor/impor dataset ini? Semua peran yang login untuk dataset kerja; Ledger khusus admin. */
 export function canCsv(role, datasetId) {
   const ds = csvDataset(datasetId);
-  if (!ds || !role || role === 'font_designer') return false;
+  if (!ds || !role || isLimited(role)) return false;
   return ds.admin ? canDo(role, 'ledger') : true;
 }
 
