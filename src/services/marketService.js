@@ -241,7 +241,7 @@ export const shiftMonth = (month, by) => {
   const d = new Date(Date.UTC(y, m - 1 + by, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
-const monthRange = (from, to) => {
+export const monthRange = (from, to) => {
   const out = [];
   for (let m = from; m <= to && out.length < 240; m = shiftMonth(m, 1)) out.push(m);
   return out;
@@ -288,16 +288,18 @@ function licensesOf(rows, currency) {
     .sort((a, b) => b.sales - a.sales || b.revenue - a.revenue);
 }
 
-/** Ringkasan untuk halaman Analitik & dashboard. `months` = lebar periode (0 = semua). */
-export function analyzeMarket(metrics, { channel = '', months = 12, currency = null } = {}) {
+/** Ringkasan untuk halaman Analitik & dashboard. `months` = lebar periode (0 = semua); `range` { from, to } = bulan pilihan sendiri. */
+export function analyzeMarket(metrics, { channel = '', months = 12, range = null, currency = null } = {}) {
   const data = metrics.filter((r) => /^\d{4}-\d{2}$/.test(r.month ?? '') && (!channel || r.marketplace === channel));
   if (!data.length) return null;
   const cur = currency ?? currenciesOf(data)[0] ?? 'USD';
   const all = [...new Set(data.map((r) => r.month))].sort();
-  const to = all[all.length - 1];
-  const from = months ? shiftMonth(to, 1 - months) : all[0];
-  const rows = data.filter((r) => r.month >= from);
-  const before = months ? data.filter((r) => r.month < from && r.month >= shiftMonth(from, -months)) : [];
+  const to = range?.to ?? all[all.length - 1];
+  const from = range?.from ?? (months ? shiftMonth(to, 1 - months) : all[0]);
+  const start = range ? from : all.find((m) => m >= from);
+  const width = range ? monthRange(from, to).length : months;
+  const rows = data.filter((r) => r.month >= from && r.month <= to);
+  const before = width ? data.filter((r) => r.month < from && r.month >= shiftMonth(from, -width)) : [];
   const has = (kind) => new Set(data.filter((r) => r.kind === kind).map((r) => `${r.marketplace}|${r.month}`));
   const traffic = has('traffic');
   const pairs = new Set([...has('sales')].filter((k) => traffic.has(k)));
@@ -320,12 +322,12 @@ export function analyzeMarket(metrics, { channel = '', months = 12, currency = n
     return !t.sales && t.downloads >= MIN_FREE ? 'FREE_ONLY' : null;
   };
   return {
-    from: all.find((m) => m >= from),
+    from: start,
     to,
     currency: cur,
     totals,
     previous: before.length ? totalsOf(before, cur, pairs) : null,
-    byMonth: monthRange(all.find((m) => m >= from), to).map((month) => ({ month, ...totalsOf(rows.filter((r) => r.month === month), cur, pairs) })),
+    byMonth: monthRange(start, to).map((month) => ({ month, ...totalsOf(rows.filter((r) => r.month === month), cur, pairs) })),
     byChannel: group((r) => r.marketplace).map(([key, own]) => ({ key, ...totalsOf(own, cur, pairs) })).sort(rank),
     byFont: group((r) => r.font_id).map(([id, own]) => {
       const t = totalsOf(own, cur, pairs);
