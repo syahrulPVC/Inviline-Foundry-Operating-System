@@ -226,14 +226,30 @@ export async function deleteSubmission(submission) {
   return { leftover: paths.length - removed };
 }
 
-export async function downloadSubmissionFile(path) {
+const isAi = (path) => extOf(path) === '.ai';
+/** Path file .ai versi terakhir; null bila designer hanya mengirim SVG/PNG. */
+export const aiPathOf = (submission) => (submission.detector_report?.source_files ?? []).find(isAi) ?? null;
+
+/** Unduh .ai satu versi untuk tim convert, dengan nama font + versi + kode setoran agar tidak tertukar. */
+export async function downloadAi(submission, version = submission.version_no) {
+  let path = version === submission.version_no ? aiPathOf(submission) : null;
+  if (!path) {
+    const { client } = await connect();
+    path = (await filesUnder(client, submissionPrefix(submission.designer_id, submission.id, version))).map((f) => f.path).find(isAi);
+  }
+  if (!path) throw fail('NO_AI');
+  const font = submission.font_name.replace(/[\s\\/:*?"<>|\p{Cc}]+/gu, ' ').trim();
+  await downloadSubmissionFile(path, `${font} v${version} ${submission.submission_code}.ai`);
+}
+
+export async function downloadSubmissionFile(path, name = path.split('/').pop()) {
   const { client } = await connect();
   const { data, error } = await client.storage.from(supabaseConfig.bucket).download(path);
   if (error) throw mapError(error);
   const url = URL.createObjectURL(data);
   const a = document.createElement('a');
   a.href = url;
-  a.download = path.split('/').pop();
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

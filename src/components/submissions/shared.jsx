@@ -3,7 +3,7 @@ import { ChevronDown, CircleCheck, Download, Loader2, RefreshCw, ShieldAlert, Tr
 import { useI18n } from '../../i18n/index.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useSession } from '../../hooks/useAuth.js';
-import { downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
+import { downloadAi, downloadSubmissionFile, listSubmissionFiles, updateReviewNotes } from '../../services/submissionService.js';
 import { confusedEth } from '../../services/glyphGuide.js';
 import { labelOf, SUBMISSION_ERRORS } from '../../services/sketchDefs.js';
 import { useToast } from '../Toaster.jsx';
@@ -164,6 +164,29 @@ export function DetectionReport({ report, targetTier }) {
       {!report.sections?.length && report.glyphs > 0 && report.recognized === 0 && <p className="text-[13px] text-amber-200">{t('submissions.note_no_names')}</p>}
       {report.unreadable.length > 0 && <p className="text-[13px] break-words text-amber-200">{t('submissions.note_unreadable', { names: report.unreadable.slice(0, 10).join(', '), count: report.unreadable.length })}</p>}
     </div>
+  );
+}
+
+/** Tombol unduh .ai satu versi (bawaan: versi terakhir). */
+export function AiDownload({ submission: s, version = s.version_no, children, ...rest }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const errorText = useSubmissionError();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      await downloadAi(s, version);
+    } catch (e) {
+      toast(errorText(e), 'error');
+    }
+    setBusy(false);
+  };
+  const Icon = busy ? Loader2 : Download;
+  return (
+    <Button size="sm" disabled={busy} aria-label={t('submissions.ai_download_label', { name: s.font_name, n: version })} onClick={run} {...rest}>
+      <Icon className={cx('size-3.5', busy && 'animate-spin')} aria-hidden="true" /> {children ?? t('submissions.ai_download')}
+    </Button>
   );
 }
 

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, ClipboardPenLine, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, ClipboardPenLine, FileDown, RefreshCw, Search } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { useAsync } from '../hooks/useAsync.js';
 import { useSession } from '../hooks/useAuth.js';
-import { listSubmissions, reviewSubmission } from '../services/submissionService.js';
+import { aiPathOf, listSubmissions, reviewSubmission } from '../services/submissionService.js';
 import { labelOf, REVIEW_VIEWS, TIERS } from '../services/sketchDefs.js';
-import { AsyncBody, DetectionReport, fieldCls, FilesCard, FlagList, ReviewHistory, StatusBadge, SubmissionRow, TierBadge, useSubmissionError } from '../components/submissions/shared.jsx';
+import { AiDownload, AsyncBody, DetectionReport, fieldCls, FilesCard, FlagList, ReviewHistory, StatusBadge, SubmissionRow, TierBadge, useSubmissionError } from '../components/submissions/shared.jsx';
 import { SubmissionOptions } from '../components/submissions/SubmissionOptions.jsx';
 import { useToast } from '../components/Toaster.jsx';
 import { BADGE, Button, Card, cx, Empty, PageHeader } from '../components/ui.jsx';
@@ -19,7 +19,7 @@ const matches = (s, filter, query) => {
 };
 
 /**
- * Review setoran: Antrean → Triage → Keputusan.
+ * Review setoran: Antrean → Triage → Keputusan, lalu File AI untuk tim convert.
  *
  * Tampilan & aksi identik untuk semua peran review (`reviewer`, `creative_director`, `admin`); tidak ada
  * cabang per peran atau per email. Yang menentukan boleh/tidaknya hanya `user_roles` milik sesi Supabase:
@@ -29,10 +29,14 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
   const { t } = useI18n();
   const session = useSession();
   const state = useAsync(() => listSubmissions());
-  const [filter, setFilter] = useState('pending_approval');
   const [query, setQuery] = useState('');
   // Tautan lama `#/review/<id>` membuka setoran itu di Triage.
   const view = REVIEW_VIEWS.includes(routeView) ? routeView : selectedId ? 'triage' : 'queue';
+  // Tim convert bekerja dari setoran yang disetujui; tahap review dari yang menunggu. Filternya diingat terpisah.
+  const isFiles = view === 'files';
+  const [filters, setFilters] = useState({ review: 'pending_approval', files: 'approved' });
+  const filter = filters[isFiles ? 'files' : 'review'];
+  const setFilter = (f) => setFilters((x) => ({ ...x, [isFiles ? 'files' : 'review']: f }));
   const all = state.data ?? [];
   const rows = useMemo(() => (state.data ?? []).filter((s) => matches(s, filter, query)), [state.data, filter, query]);
   const current = all.find((s) => s.id === selectedId) ?? rows[0];
@@ -71,7 +75,7 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
                   key={v}
                   type="button"
                   aria-current={v === view ? 'page' : undefined}
-                  onClick={() => open(v === 'queue' ? null : current?.id ?? null, v)}
+                  onClick={() => open(v === 'queue' || v === 'files' || isFiles ? null : current?.id ?? null, v)}
                   className={cx('h-8 cursor-pointer rounded-md px-3 text-[13px] font-semibold', v === view ? 'bg-ink text-forge' : 'text-ink-3 hover:text-ink')}
                 >
                   {t(`submissions.view_${v}`)}
@@ -92,6 +96,8 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
           </div>
           {view === 'queue' ? (
             <QueueTable rows={rows} onOpen={open} />
+          ) : isFiles ? (
+            <AiFilesTable rows={rows} />
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
               {rows.length ? (
@@ -154,6 +160,36 @@ function QueueTable({ rows, onOpen }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** File .ai setoran untuk tim convert: versi terakhir di depan, versi lama tetap bisa diambil. */
+function AiFilesTable({ rows }) {
+  const { t, fmtDateTime } = useI18n();
+  if (!rows.length) return <Empty icon={FileDown} title={t('submissions.queue_empty')}>{t('submissions.ai_empty_hint')}</Empty>;
+  return (
+    <section aria-label={t('submissions.view_files')} className="space-y-3">
+      <p className="text-[13px] text-ink-3">{t('submissions.ai_hint')}</p>
+      <ul className="divide-y divide-line-soft rounded-xl border border-line bg-panel">
+        {rows.map((s) => {
+          const path = aiPathOf(s);
+          return (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 text-[13px]">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="flex items-center gap-2"><span className="truncate font-semibold text-ink">{s.font_name}</span> <StatusBadge status={s.status} /></p>
+                <p className="truncate font-mono text-[11px] text-ink-3">{s.submission_code} · v{s.version_no} · {labelOf(s.category)} · {fmtDateTime(s.updated_at)}</p>
+                {path && <p className="mt-0.5 truncate text-xs text-ink-3" title={path.split('/').pop()}>{path.split('/').pop()}</p>}
+              </div>
+              <span className="flex items-center gap-2 text-ink-3"><TierBadge tier={s.detector_report.override?.tier ?? s.detected_tier} /> {t('submissions.ai_glyphs', { n: s.detected_glyph_count })}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                {Array.from({ length: s.version_no - 1 }, (_, i) => s.version_no - 1 - i).slice(0, 3).map((n) => <AiDownload key={n} submission={s} version={n} variant="ghost">v{n}</AiDownload>)}
+                {path ? <AiDownload submission={s} variant="primary" /> : <span className="text-xs text-ink-3">{t('submissions.ai_none')}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -223,6 +259,7 @@ function ReviewPanel({ submission: s, view, onOpen, onChanged }) {
           <span>{t('submissions.valid_glyphs')} <span className="font-mono font-semibold text-ink tabular-nums">{s.detected_glyph_count}</span></span>
           <FlagList flags={s.flags} />
           <Button size="sm" variant="ghost" onClick={() => onOpen(s.id, 'triage')}>{t('submissions.view_result')}</Button>
+          {aiPathOf(s) && <AiDownload submission={s} variant="ghost" />}
         </div>
       </Card>
       <Card title={t('submissions.decision_title')}>
