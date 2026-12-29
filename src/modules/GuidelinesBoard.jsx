@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpenCheck, Eye, Pencil } from 'lucide-react';
+import { BookOpenCheck, Download, Eye, Pencil } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { useAsync } from '../hooks/useAsync.js';
 import { useAccess } from '../hooks/useAuth.js';
@@ -8,10 +8,12 @@ import { labelOf, rulesFor } from '../services/sketchDefs.js';
 import { AsyncBody } from '../components/submissions/shared.jsx';
 import RuleDialog from '../components/submissions/RuleDialog.jsx';
 import ReleasePolicyCard from '../components/release/ReleasePolicyCard.jsx';
+import { CopyButton } from '../components/release/shared.jsx';
+import { demoChars, demoLabel, readDemo, withheldLabel, withheldSets } from '../services/demoStandard.js';
 import { Button, cx, Empty, PageHeader } from '../components/ui.jsx';
 
 /** Board Guidelines — ruleset `public.font_guidelines_rules` per kategori & tier; Lead/Admin bisa mengubahnya. */
-export default function GuidelinesBoard() {
+export default function GuidelinesBoard({ view }) {
   const { t } = useI18n();
   const state = useAsync(listGuidelines);
   const { canReview, isDesigner } = useAccess();
@@ -19,7 +21,7 @@ export default function GuidelinesBoard() {
   const [editing, setEditing] = useState(null);
   const rules = state.data ?? [];
   const categories = [...new Set(rules.map((r) => r.category))];
-  const category = picked ?? categories[0];
+  const category = picked ?? (categories.includes(view) ? view : categories[0]);
 
   return (
     <div>
@@ -39,6 +41,7 @@ export default function GuidelinesBoard() {
               </button>
             ))}
           </div>
+          <p className="max-w-3xl text-[13px] text-ink-3">{t('guidelines.demo_note')}</p>
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
             {rulesFor(rules, category).map((r) => (
               <TierCard key={r.tier} rule={r} onEdit={canReview ? () => setEditing(r) : null} />
@@ -64,7 +67,7 @@ export default function GuidelinesBoard() {
 
 function TierCard({ rule, onEdit }) {
   const { t } = useI18n();
-  const { markets = [], ...spec } = rule.preview_spec ?? {};
+  const { markets = [], demo: _demo, ...spec } = rule.preview_spec ?? {};
   return (
     <section className={cx('metal-panel flex min-w-0 flex-col gap-4 rounded-xl border bg-panel p-4', rule.is_default_target ? 'border-lime-400/50' : 'border-line')}>
       <header>
@@ -81,6 +84,7 @@ function TierCard({ rule, onEdit }) {
       </header>
       <SetList title={t('guidelines.required')} items={rule.required_sets} cls="bg-steel text-ink ring-line-strong" />
       <SetList title={t('guidelines.recommended')} items={rule.recommended_sets} cls="bg-field text-ink-3 ring-line" />
+      <DemoStandard rule={rule} />
       <div className="mt-auto border-t border-line-soft pt-3">
         <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-2">
           <Eye className="size-3.5 text-ink-4" aria-hidden="true" /> {t('guidelines.preview')}
@@ -98,14 +102,43 @@ function TierCard({ rule, onEdit }) {
   );
 }
 
-function SetList({ title, items, cls }) {
+/** Isi versi demo untuk jenis & tier ini: jumlah, karakter yang boleh ada, dan yang disimpan untuk versi penuh. */
+function DemoStandard({ rule }) {
+  const { t } = useI18n();
+  const demo = readDemo(rule);
+  const chars = demoChars(demo.sets);
+  const withheld = withheldSets(rule, demo);
+  return (
+    <section aria-label={t('guidelines.demo')} className="space-y-3 rounded-lg bg-field p-3 ring-1 ring-line">
+      <div>
+        <h3 className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
+          <Download className="size-3.5 text-ink-4" aria-hidden="true" /> {t('guidelines.demo')}
+        </h3>
+        <p className="mt-1 text-[13px] text-ink-3">
+          <span className="font-display text-xl font-semibold text-ink tabular-nums">{demo.glyphs}</span> {t('guidelines.demo_glyphs', { pct: Math.round((demo.glyphs / rule.min_glyphs) * 100) })}
+        </p>
+      </div>
+      <SetList title={t('guidelines.demo_included')} items={demo.sets} cls="bg-steel text-ink ring-line-strong" label={demoLabel} />
+      {withheld.length > 0 && <SetList title={t('guidelines.demo_withheld')} items={withheld} cls="bg-panel text-ink-3 ring-line" label={(id) => withheldLabel(id, demo)} />}
+      {chars.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs text-ink-3 hover:text-ink">{t('guidelines.demo_chars', { count: chars.length })}</summary>
+          <p className="mt-2 font-mono text-[13px] leading-6 break-all text-ink">{chars.join('')}</p>
+          <CopyButton text={chars.join('')} className="-ml-1.5" />
+        </details>
+      )}
+    </section>
+  );
+}
+
+function SetList({ title, items, cls, label = labelOf }) {
   return (
     <div>
       <h3 className="mb-1.5 text-xs font-medium text-ink-2">{title}</h3>
       <ul className="flex flex-wrap gap-1.5">
         {items.map((id) => (
           <li key={id} title={id} className={cx('rounded px-1.5 py-0.5 text-xs ring-1', cls)}>
-            {labelOf(id)}
+            {label(id)}
           </li>
         ))}
       </ul>

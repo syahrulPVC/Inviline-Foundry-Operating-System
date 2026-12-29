@@ -140,6 +140,12 @@ export function fontTier(font, { releases = [], rules = [] } = {}) {
   return { ...lowest, reason: lowest.tier ? null : 'BELOW_LITE' };
 }
 
+/** Aturan guidelines yang berlaku untuk satu font; tier belum diketahui → target utama jenisnya. */
+export function guidelineRule(font, tier, rules) {
+  const own = rules.filter((r) => r.category === guidelineCategory(font.category));
+  return own.find((r) => r.tier === tier) ?? own.find((r) => r.is_default_target) ?? null;
+}
+
 /** Font lama (sebelum aturan berlaku). Tanpa tanggal buat = dianggap baru. */
 export const isLegacyFont = (font, policy) => Boolean(font.created_at) && String(font.created_at).slice(0, 10) < policy.applies_from;
 
