@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { canEditSubmission } from '../src/services/sketchDefs.js';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { canDo, canAccessRoute, canReview, appRoleOf, ADMIN_ACTIONS, DESIGNER_MODULES } from '../src/services/accessPolicy.js';
+import { canDo, canAccessRoute, appRoleOf, ADMIN_ACTIONS, DESIGNER_MODULES } from '../src/services/accessPolicy.js';
 import { canStorage } from '../src/lib/foundryStorage.js';
 import { isSecretKey } from '../src/lib/supabase.js';
 import { ALL_DB_TABLES, ADMIN_ONLY_TABLES, CONFIG_TABLE, DB_TABLES, SHARED_PREF_KEYS, MIGRATION_KEY, canDb } from '../src/lib/realtimeDefs.js';
@@ -59,12 +59,6 @@ for (const r of ['reviewer', 'creative_director', 'admin']) check(canAccessRoute
 for (const r of [null, 'font_designer']) check(!canAccessRoute('admin', { mod: 'review' }, r), 'review butuh peran Lead/Admin dari user_roles');
 check(appRoleOf(undefined) === 'font_designer' && appRoleOf('superuser') === 'font_designer', 'peran kosong/tak dikenal → font_designer');
 check(appRoleOf('admin') === 'admin' && appRoleOf('creative_director') === 'team' && appRoleOf('reviewer') === 'team', 'pemetaan user_roles → peran aplikasi');
-// convert: hanya File AI (modul review), tanpa hak review, data workspace, storage umum, CSV, atau aksi admin.
-check(appRoleOf('convert') === 'convert' && !canReview('convert'), 'convert bukan peran review');
-for (const mod of ALL_MODULES) check(canAccessRoute('convert', { mod }, 'convert') === (mod === 'review'), `convert: akses rute ${mod}`);
-for (const a of [...ADMIN_ACTIONS, 'apa pun']) check(!canDo('convert', a), `convert TIDAK boleh ${a}`);
-for (const p of ['fonts/a/b', 'releases/a', 'backups']) for (const a of ['read', 'upload', 'overwrite', 'delete']) check(!canStorage('convert', a, p), `convert tidak boleh ${a} ${p}`);
-for (const t of ALL_DB_TABLES) check(!canDb('convert', t, 'select'), `convert tidak membaca ${t}`);
 const subSvc = readFileSync(`${root}src/services/submissionService.js`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 check(!/fonts\/|quarantine|foundry_fonts|promoted/.test(subSvc), 'setoran tidak menyentuh fonts/, quarantine-hold/, atau katalog');
 const subSql = readFileSync(`${root}supabase/designer-submissions-grants.sql`, 'utf8').replace(/--[^\n]*/g, '');

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, ClipboardPenLine, FileDown, RefreshCw, Search } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { useAsync } from '../hooks/useAsync.js';
-import { useAccess, useSession } from '../hooks/useAuth.js';
+import { useSession } from '../hooks/useAuth.js';
 import { aiPathOf, listSubmissions, reviewSubmission } from '../services/submissionService.js';
 import { labelOf, REVIEW_VIEWS, TIERS } from '../services/sketchDefs.js';
 import { AiDownload, AsyncBody, DetectionReport, fieldCls, FilesCard, FlagList, ReviewHistory, StatusBadge, SubmissionRow, TierBadge, useSubmissionError } from '../components/submissions/shared.jsx';
@@ -21,7 +21,6 @@ const matches = (s, filter, query) => {
 /**
  * Review setoran: Antrean → Triage → Keputusan, lalu File AI untuk tim convert.
  *
- * Peran `convert` hanya mendapat File AI tanpa tahap review; server hanya mengirim setoran yang disetujui.
  * Tampilan & aksi identik untuk semua peran review (`reviewer`, `creative_director`, `admin`); tidak ada
  * cabang per peran atau per email. Yang menentukan boleh/tidaknya hanya `user_roles` milik sesi Supabase:
  * rute dijaga `canReview`, tiap aksi dicek ulang di submissionService dan di RLS `is_foundry_lead_or_admin()`.
@@ -29,15 +28,14 @@ const matches = (s, filter, query) => {
 export default function SubmissionReview({ fontId: selectedId, view: routeView, navigate }) {
   const { t } = useI18n();
   const session = useSession();
-  const { canReview } = useAccess();
   const state = useAsync(() => listSubmissions());
   const [query, setQuery] = useState('');
   // Tautan lama `#/review/<id>` membuka setoran itu di Triage.
-  const view = !canReview ? 'files' : REVIEW_VIEWS.includes(routeView) ? routeView : selectedId ? 'triage' : 'queue';
+  const view = REVIEW_VIEWS.includes(routeView) ? routeView : selectedId ? 'triage' : 'queue';
   // Tim convert bekerja dari setoran yang disetujui; tahap review dari yang menunggu. Filternya diingat terpisah.
   const isFiles = view === 'files';
   const [filters, setFilters] = useState({ review: 'pending_approval', files: 'approved' });
-  const filter = !canReview ? 'all' : filters[isFiles ? 'files' : 'review'];
+  const filter = filters[isFiles ? 'files' : 'review'];
   const setFilter = (f) => setFilters((x) => ({ ...x, [isFiles ? 'files' : 'review']: f }));
   const all = state.data ?? [];
   const rows = useMemo(() => (state.data ?? []).filter((s) => matches(s, filter, query)), [state.data, filter, query]);
@@ -55,11 +53,11 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
     <div>
       <PageHeader
         index="18"
-        title={t(canReview ? 'nav.review' : 'submissions.view_files')}
-        subtitle={t(canReview ? 'submissions.review_subtitle' : 'submissions.ai_subtitle')}
+        title={t('nav.review')}
+        subtitle={t('submissions.review_subtitle')}
         actions={
           <>
-            {canReview && (
+            {session?.foundryRole && (
               <span className={cx('max-w-full truncate rounded px-2 py-1 font-mono text-[11px]', BADGE.outline)}>
                 {t(`auth.foundry_role_${session.foundryRole}`)} · {session.email}
               </span>
@@ -69,9 +67,8 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
         }
       />
       <div className="space-y-5 p-4 sm:p-8">
-        <AsyncBody state={state} empty={<Empty icon={ClipboardPenLine} title={t(canReview ? 'submissions.queue_empty' : 'submissions.ai_none_yet')} />}>
+        <AsyncBody state={state} empty={<Empty icon={ClipboardPenLine} title={t('submissions.queue_empty')} />}>
           <div className="flex flex-wrap items-center gap-3">
-            {canReview && (<>
             <nav aria-label={t('submissions.views')} className="flex gap-1 rounded-lg bg-field p-1 ring-1 ring-line">
               {REVIEW_VIEWS.map((v) => (
                 <button
@@ -92,7 +89,6 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
                 </option>
               ))}
             </select>
-            </>)}
             <label className="relative block w-full sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-4" aria-hidden="true" />
               <input type="search" className={cx(fieldCls, 'pl-9!')} value={query} onChange={(e) => narrow(filter, e.target.value)} placeholder={t('submissions.search')} aria-label={t('submissions.search')} />
@@ -101,7 +97,7 @@ export default function SubmissionReview({ fontId: selectedId, view: routeView, 
           {view === 'queue' ? (
             <QueueTable rows={rows} onOpen={open} />
           ) : isFiles ? (
-            <AiFilesTable rows={rows} canReview={canReview} />
+            <AiFilesTable rows={rows} />
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
               {rows.length ? (
@@ -168,12 +164,12 @@ function QueueTable({ rows, onOpen }) {
 }
 
 /** File .ai setoran untuk tim convert: versi terakhir di depan, versi lama tetap bisa diambil. */
-function AiFilesTable({ rows, canReview }) {
+function AiFilesTable({ rows }) {
   const { t, fmtDateTime } = useI18n();
-  if (!rows.length) return <Empty icon={FileDown} title={t('submissions.queue_empty')}>{canReview && t('submissions.ai_empty_hint')}</Empty>;
+  if (!rows.length) return <Empty icon={FileDown} title={t('submissions.queue_empty')}>{t('submissions.ai_empty_hint')}</Empty>;
   return (
     <section aria-label={t('submissions.view_files')} className="space-y-3">
-      {canReview && <p className="text-[13px] text-ink-3">{t('submissions.ai_hint')}</p>}
+      <p className="text-[13px] text-ink-3">{t('submissions.ai_hint')}</p>
       <ul className="divide-y divide-line-soft rounded-xl border border-line bg-panel">
         {rows.map((s) => {
           const path = aiPathOf(s);
