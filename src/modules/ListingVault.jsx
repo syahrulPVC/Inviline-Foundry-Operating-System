@@ -4,6 +4,7 @@ import storage from '../services/storageService.js';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { useToast } from '../components/Toaster.jsx';
+import { OpenLink } from '../components/catalog/cells.jsx';
 import { PageHeader, Card, Empty, StageBadge, Button, CHANNEL_STATUS_META, cx } from '../components/ui.jsx';
 import { CopyButton, ProgressBar, FontPicker, BundleStateBadge, ASSET_STATUS_META } from '../components/release/shared.jsx';
 import {
@@ -353,6 +354,7 @@ function ChannelAssets({ font, listing, progress, navigate }) {
                 <div className="mb-2 flex items-center gap-2">
                   <span className={cx('size-1.5 shrink-0 rounded-full', ready ? 'bg-emerald-400' : 'bg-steel-4')} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">{c.name || '—'}</span>
+                  <OpenLink url={c.url} label={c.name} />
                   {ready && <span className="text-[10.5px] font-semibold text-emerald-300">{t('listing.channel_ready')}</span>}
                   <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', CHANNEL_STATUS_META[c.status])}>{t(`channel_status.${c.status}`)}</span>
                 </div>

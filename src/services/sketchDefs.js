@@ -33,7 +33,7 @@ export const MAX_ARTBOARDS = 1500;
 /** Kode error detector/setoran → kunci i18n `submissions.err_<code>`. */
 export const SUBMISSION_ERRORS = [
   'AI_PARSE_FAILED', 'NO_ARTBOARDS', 'FONT_FILE', 'FILE_TYPE', 'FILE_TOO_LARGE', 'TOO_MANY', 'MULTIPLE_AI', 'NO_RULES',
-  'REDETECT_NAMES', 'RULE_ORDER', 'NO_AI', 'NOT_CONFIGURED', 'NO_SESSION', 'POLICY', 'CONFLICT', 'NETWORK', 'UNKNOWN',
+  'REDETECT_NAMES', 'RULE_ORDER', 'DEMO_RANGE', 'NO_AI', 'NOT_CONFIGURED', 'NO_SESSION', 'POLICY', 'CONFLICT', 'NETWORK', 'UNKNOWN',
 ];
 export const submissionError = (code, params, cause) => Object.assign(new Error(code), { code, params, cause });
 

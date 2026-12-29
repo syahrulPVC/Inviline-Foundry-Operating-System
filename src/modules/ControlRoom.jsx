@@ -9,6 +9,7 @@ import { PageHeader, Card, Stat, StageBadge, HealthBadge, STAGE_BAR, QcBadge, cx
 import UploadXrayButton from '../components/UploadXrayButton.jsx';
 import MarketSummaryCard from '../components/market/MarketSummaryCard.jsx';
 import ReleaseOverviewCard from '../components/release/ReleaseOverviewCard.jsx';
+import DataCompletenessCard from '../components/catalog/DataCompletenessCard.jsx';
 import { listCategories, categoryLabel } from '../data/categories.js';
 
 export default function ControlRoom({ navigate }) {
@@ -140,6 +141,8 @@ export default function ControlRoom({ navigate }) {
             </p>
           </Card>
         </div>
+
+        <DataCompletenessCard fonts={fonts} navigate={navigate} />
 
         <div className="grid gap-6 lg:grid-cols-3">
           <Card title={t('control.categories')}>

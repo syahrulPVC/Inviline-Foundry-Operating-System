@@ -10,6 +10,7 @@ import { canReview } from './accessPolicy.js';
 import { RULES_PREF } from './releaseGate.js';
 import storage from './storageService.js';
 import { getSupabase, isSupabaseConfigured, supabaseConfig } from '../lib/supabase.js';
+import { checkDemo } from './demoStandard.js';
 import { canEditSubmission, DESIGNER_EDITABLE, extOf, planUploads, submissionError as fail, submissionPrefix, TIERS } from './sketchDefs.js';
 
 const CONCURRENCY = 6;
@@ -55,6 +56,7 @@ export async function updateGuideline(rule, patch, rules) {
   if (!canReview(session.foundryRole)) throw fail('POLICY');
   const mins = TIERS.map((x) => (x === rule.tier ? patch.min_glyphs : rules.find((r) => r.category === rule.category && r.tier === x)?.min_glyphs)).filter((n) => n != null);
   if (mins.some((n, i) => !Number.isInteger(n) || n < 1 || (i && n <= mins[i - 1]))) throw fail('RULE_ORDER');
+  if (patch.preview_spec?.demo) checkDemo(patch.preview_spec.demo, patch.min_glyphs);
   const table = () => client.from('font_guidelines_rules');
   const at = new Date().toISOString();
   if (!unwrap(await table().update({ ...patch, updated_at: at }).eq('id', rule.id).select('id')).length) throw fail('POLICY');

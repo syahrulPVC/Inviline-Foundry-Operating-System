@@ -12,7 +12,7 @@ import { dropRuntime } from './fontRuntime.js';
 import { normalizeFont } from '../data/migrations.js';
 import { makeChannel, presetChannels } from '../data/channelPresets.js';
 import { assertChannelRelease } from './releaseGate.js';
-import styleStandards from '../data/styleStandards.json';
+import styleStandards from '../data/styleStandards.json' with { type: 'json' };
 
 export const TRACKING_CODE_RE = /^INV-\d{3,}$/;
 

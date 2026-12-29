@@ -26,7 +26,7 @@ import { readLedger, sanitizeLicense, sanitizeRoyalty } from './ledgerService.js
 import { canDo } from './accessPolicy.js';
 import { assertChannelRelease } from './releaseGate.js';
 import { getSession } from './authService.js';
-import styleStandards from '../data/styleStandards.json';
+import styleStandards from '../data/styleStandards.json' with { type: 'json' };
 import { parseCsv, toCsv, joinMulti, splitMulti, unprotect, CsvParseError } from '../lib/csv.js';
 import { CSV_DATASETS, CSV_FILE_LIMIT, CSV_ROW_LIMIT, CSV_MODES, CSV_EMPTY_POLICIES, csvDataset, normalizeHeader } from './csvDefs.js';
 
@@ -80,6 +80,9 @@ const ROW_OF = {
     target_launch_date: f.schedule?.target_launch_date ?? '',
     qc_pass_date: f.schedule?.qc_pass_date ?? '',
     update_date: f.schedule?.update_date ?? '',
+    has_demo: f.has_demo === true,
+    asset_url: f.asset_url ?? '',
+    thumbnail_url: f.thumbnail_url ?? '',
     style_count: (f.styles ?? []).length,
     updated_at: f.updated_at ?? '',
   }),
@@ -438,6 +441,9 @@ const HANDLERS = {
           current_version: pick('current_version', existing?.current_version, null),
           mood_tags: pick('mood_tags', existing?.mood_tags, [], { empty: [] }),
           description: pick('description', existing?.description, '', { empty: '' }),
+          has_demo: pick('has_demo', existing?.has_demo, null),
+          asset_url: pick('asset_url', existing?.asset_url, null),
+          thumbnail_url: pick('thumbnail_url', existing?.thumbnail_url, null),
           schedule: {
             ...sched,
             target_launch_date: pick('target_launch_date', sched.target_launch_date ?? null, null),

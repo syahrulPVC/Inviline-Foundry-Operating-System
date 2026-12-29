@@ -14,6 +14,7 @@ import { TIERS, SUBMISSION_FLAGS, SUBMISSION_STATUS, REVIEW_DECISIONS, REVIEW_VI
 import { GATE_GROUPS, GATE_ITEMS, LICENSE_FIELDS, PRICE_FIELDS, TIER_REASONS } from '../src/services/releaseGate.js';
 import { COLUMN_ROLES, DATE_ORDERS, MARKET_ERRORS, MARKET_KINDS, KIND_METRICS, SKIP_REASONS } from '../src/services/marketCsv.js';
 import { IMPORT_MODES, VERDICTS } from '../src/services/marketService.js';
+import { LINK_ROW_STATUS, PLAIN_COLUMNS, linkColumns } from '../src/services/inventoryService.js';
 import { EXTRAS } from '../src/services/foundryCheck.js';
 import { MARK_IDS, SHAPE_CHARS, SUFFIX_EXAMPLES, tipCode } from '../src/services/glyphGuide.js';
 import { STORAGE_ACTIONS, STORAGE_ERRORS } from '../src/lib/foundryStorage.js';
@@ -39,6 +40,8 @@ for (const f of files) {
 }
 
 const dyn = {
+  catalog: ['cards', 'table'].map((x) => `layout_${x}`),
+  inv: [...PLAIN_COLUMNS, ...linkColumns([]).filter((c) => c.kind === 'field').map((c) => c.id)].map((c) => `col_${c}`).concat(LINK_ROW_STATUS.map((s) => `row_${s}`)),
   stage: ['DRAFT', 'QC_PASSED', 'NEEDS_FIX', 'READY_FOR_MARKETING', 'PUBLISHED'],
   health: ['LAUNCHED', 'OVERDUE', 'BLOCKED', 'AT_RISK', 'ON_TRACK', 'NO_DATE'].flatMap((h) => [h, `${h}_hint`]),
   nav: ['control', 'catalog', 'tracking', 'marketing', 'notes', 'watchdog', 'system', 'bundle', 'listing', 'coverage', 'ledger', 'cannibal', 'trends', 'readiness', 'guidelines', 'reader', 'submissions', 'detections', 'review'],
