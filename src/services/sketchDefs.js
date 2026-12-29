@@ -12,7 +12,7 @@ export const TIERS = ['lite', 'standard', 'pro', 'extended'];
 export const SUBMISSION_FLAGS = ['BELOW_MIN', 'TIER_UPGRADE_BLOCKED_MISSING_SET'];
 export const SUBMISSION_STATUS = ['draft', 'pending_approval', 'needs_revision', 'approved', 'promoted', 'hold_internal'];
 /** Tahap modul review → rute `#/review/<id|->/<view>`. */
-export const REVIEW_VIEWS = ['queue', 'triage', 'decision'];
+export const REVIEW_VIEWS = ['queue', 'triage', 'decision', 'files'];
 export const REVIEW_DECISIONS = ['approve', 'request_revision', 'override_tier', 'hold', 'reopen'];
 /** Status yang masih boleh diubah / dihapus designer pemiliknya. */
 export const DESIGNER_EDITABLE = ['draft', 'needs_revision', 'pending_approval'];
@@ -33,7 +33,7 @@ export const MAX_ARTBOARDS = 1500;
 /** Kode error detector/setoran → kunci i18n `submissions.err_<code>`. */
 export const SUBMISSION_ERRORS = [
   'AI_PARSE_FAILED', 'NO_ARTBOARDS', 'FONT_FILE', 'FILE_TYPE', 'FILE_TOO_LARGE', 'TOO_MANY', 'MULTIPLE_AI', 'NO_RULES',
-  'REDETECT_NAMES', 'RULE_ORDER', 'NOT_CONFIGURED', 'NO_SESSION', 'POLICY', 'CONFLICT', 'NETWORK', 'UNKNOWN',
+  'REDETECT_NAMES', 'RULE_ORDER', 'NO_AI', 'NOT_CONFIGURED', 'NO_SESSION', 'POLICY', 'CONFLICT', 'NETWORK', 'UNKNOWN',
 ];
 export const submissionError = (code, params, cause) => Object.assign(new Error(code), { code, params, cause });
 

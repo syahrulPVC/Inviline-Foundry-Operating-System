@@ -12,9 +12,6 @@ import {
   DatabaseBackup,
   Settings2,
   Keyboard,
-  Factory,
-  Megaphone,
-  Cog,
   PackageCheck,
   FileText,
   Languages,
@@ -23,7 +20,6 @@ import {
   Radar,
   Rocket,
   FileSpreadsheet,
-  PenTool,
   BookOpenCheck,
   FileUp,
   ScanLine,
@@ -38,7 +34,6 @@ import {
  *
  *  - `to(ctx)`     → argumen navigate(mod, fontId, view)
  *  - `active(r)`   → apakah item aktif untuk rute r = { mod, fontId, view }
- *  - `sub: true`   → sub-panel dari modul lain (ditandai chevron `>` redup)
  *  - `keywords`    → kunci i18n tambahan untuk Quick Find
  */
 const INSPECTOR_SIDE_TABS = ['styles', 'schedule'];
@@ -51,21 +46,15 @@ export const NAV_PINNED = [
   { id: 'readiness', icon: Rocket, to: () => ['readiness'], active: (r) => r.mod === 'readiness', keywords: ['nav.readiness', 'readiness.keywords'] },
 ];
 
-/**
- * Board = wadah per area kerja tim. `accent` menentukan warna penanda board
- * (garis kiri, ikon header, titik di hasil Quick Find).
- */
+/** Board = kelompok menu per area kerja tim. */
 export const NAV_BOARDS = [
   {
     id: 'production',
-    icon: Factory,
-    accent: 'lime',
     items: [
       { id: 'catalog', icon: LibraryBig, to: () => ['catalog'], active: (r) => r.mod === 'catalog' && !r.fontId, keywords: ['nav.catalog'] },
       {
         id: 'lab',
         icon: ScanSearch,
-        sub: true,
         needsFont: true,
         to: (ctx) => (ctx.fontId ? ['catalog', ctx.fontId, 'glyphs'] : ['catalog']),
         active: (r) => r.mod === 'catalog' && !!r.fontId && !INSPECTOR_SIDE_TABS.includes(r.view),
@@ -74,7 +63,6 @@ export const NAV_BOARDS = [
       {
         id: 'styles',
         icon: Shapes,
-        sub: true,
         needsFont: true,
         to: (ctx) => (ctx.fontId ? ['catalog', ctx.fontId, 'styles'] : ['catalog']),
         active: (r) => r.mod === 'catalog' && !!r.fontId && r.view === 'styles',
@@ -91,8 +79,6 @@ export const NAV_BOARDS = [
   {
     // Setoran sketch font designer. `scoped` = disembunyikan (bukan digembok) bila sesi tidak berhak.
     id: 'designer',
-    icon: PenTool,
-    accent: 'sky',
     items: [
       { id: 'guidelines', icon: BookOpenCheck, to: () => ['guidelines'], active: (r) => r.mod === 'guidelines', keywords: ['nav.guidelines'] },
       { id: 'reader', icon: ScanText, to: () => ['reader'], active: (r) => r.mod === 'reader', keywords: ['nav.reader', 'reader.keywords'] },
@@ -103,8 +89,6 @@ export const NAV_BOARDS = [
   },
   {
     id: 'marketing',
-    icon: Megaphone,
-    accent: 'violet',
     items: [
       {
         id: 'schedule',
@@ -122,10 +106,8 @@ export const NAV_BOARDS = [
   },
   {
     id: 'system',
-    icon: Cog,
-    accent: 'steel',
     items: [
-      { id: 'settings', icon: Settings2, to: () => ['system', null, 'settings'], active: (r) => r.mod === 'system' && r.view === 'settings', keywords: ['lang.label'], badge: 'lang' },
+      { id: 'settings', icon: Settings2, to: () => ['system', null, 'settings'], active: (r) => r.mod === 'system' && r.view === 'settings', keywords: ['lang.label'] },
       { id: 'backup', icon: DatabaseBackup, to: () => ['system', null, 'backup'], active: (r) => r.mod === 'system' && !SYSTEM_SUB_VIEWS.includes(r.view), keywords: ['backup.export', 'backup.import'] },
       { id: 'csv', icon: FileSpreadsheet, to: () => ['system', null, 'csv'], active: (r) => r.mod === 'system' && r.view === 'csv', keywords: ['csv.keywords'] },
       { id: 'shortcuts', icon: Keyboard, to: () => ['system', null, 'shortcuts'], active: (r) => r.mod === 'system' && r.view === 'shortcuts', keywords: ['system.shortcuts', 'sidebar.find'] },
