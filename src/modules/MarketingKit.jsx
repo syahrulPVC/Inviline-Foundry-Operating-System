@@ -5,6 +5,8 @@ import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { buildFactBullets, coverageLabel } from '../utils/techFacts.js';
 import CopyGeneratorPanel from '../components/marketing/CopyGeneratorPanel.jsx';
+import FontMaterialsCard from '../components/catalog/FontMaterialsCard.jsx';
+import { OpenLink } from '../components/catalog/cells.jsx';
 import { PageHeader, Card, Empty, StageBadge, QcBadge, CHANNEL_STATUS_META, cx } from '../components/ui.jsx';
 
 export default function MarketingKit({ fontId, navigate }) {
@@ -45,6 +47,32 @@ export default function MarketingKit({ fontId, navigate }) {
     }
   }
 
+  const channelCards = font && (
+    <>
+      <Card title={t('marketing.channels')} icon={Store}>
+        <ul className="space-y-1.5 text-xs">
+          {(font.channels ?? []).map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="truncate">{c.name}</span>
+                <OpenLink url={c.url} label={c.name} />
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="font-mono text-[10px] text-ink-4">{c.live_date ? fmtDate(c.live_date) : c.scheduled_date ? fmtDate(c.scheduled_date) : ''}</span>
+                <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-semibold', CHANNEL_STATUS_META[c.status])}>{t(`channel_status.${c.status}`)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <button onClick={() => navigate('catalog', font.id, 'schedule')} className="mt-3 text-xs text-ink-3 underline-offset-2 hover:text-ink hover:underline">
+          {t('marketing.edit_channels')}
+        </button>
+      </Card>
+
+      <FontMaterialsCard font={font} navigate={navigate} />
+    </>
+  );
+
   return (
     <div>
       <PageHeader
@@ -78,6 +106,7 @@ export default function MarketingKit({ fontId, navigate }) {
         )}
 
         {!facts ? (
+          <>
           <Empty icon={ScanLine} title={t('marketing.no_facts')}>
             {t('marketing.no_facts_hint')}{' '}
             {font && (
@@ -86,6 +115,8 @@ export default function MarketingKit({ fontId, navigate }) {
               </button>
             )}
           </Empty>
+          {font && <div className="grid items-start gap-6 xl:grid-cols-2">{channelCards}</div>}
+          </>
         ) : (
           <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
             <Card
@@ -138,22 +169,7 @@ export default function MarketingKit({ fontId, navigate }) {
             </Card>
 
             <div className="space-y-6">
-              <Card title={t('marketing.channels')} icon={Store}>
-                <ul className="space-y-1.5 text-xs">
-                  {(font.channels ?? []).map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2">
-                      <span className="truncate">{c.name}</span>
-                      <span className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] text-ink-4">{c.live_date ? fmtDate(c.live_date) : c.scheduled_date ? fmtDate(c.scheduled_date) : ''}</span>
-                        <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-semibold', CHANNEL_STATUS_META[c.status])}>{t(`channel_status.${c.status}`)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <button onClick={() => navigate('catalog', font.id, 'schedule')} className="mt-3 text-xs text-ink-3 underline-offset-2 hover:text-ink hover:underline">
-                  {t('marketing.edit_channels')}
-                </button>
-              </Card>
+              {channelCards}
 
               <CopyGeneratorPanel font={font} kit={kit} />
             </div>

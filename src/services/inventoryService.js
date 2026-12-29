@@ -1,5 +1,5 @@
 /**
- * inventoryService — kolom, kelengkapan, dan pengisian link massal untuk Tabel Inventaris.
+ * inventoryService — kolom, kelengkapan, dan pengisian link massal untuk tampilan tabel Katalog.
  *
  * Tabel ini tidak punya data sendiri: semua sel menulis ke record font yang sama dengan Katalog,
  * Kanal Marketplace, Jadwal, dan harga rilis. Field yang hanya ada di sini (`has_demo`,
@@ -17,14 +17,14 @@ const lc = (s) => String(s ?? '').trim().toLowerCase();
 
 /** Toko & showcase bawaan yang punya kolom link; Instagram/Pinterest tetap di detail font. */
 const PRESET_KEYS = ['creative_market', 'creative_fabrica', 'gumroad', 'envato_elements', 'myfonts', 'inviline_web', 'behance'];
-const PRESET_COLUMNS = PRESET_KEYS.map((k) => {
+export const PRESET_COLUMNS = PRESET_KEYS.map((k) => {
   const p = CHANNEL_PRESETS.find((x) => x.key === k);
   return { id: k, kind: 'channel', preset_key: k, name: p.name, group: p.group };
 });
 const EXTRA_CHANNEL = '1001 Fonts';
 const customColumn = (name, group = 'MARKETPLACE') => ({ id: `name:${lc(name)}`, kind: 'channel', preset_key: null, name, group });
 /** Link milik font, bukan kanal. Label: `inv.col_<id>`. */
-const FIELD_COLUMNS = ['asset_url', 'thumbnail_url'].map((id) => ({ id, kind: 'field' }));
+export const FIELD_COLUMNS = ['asset_url', 'thumbnail_url'].map((id) => ({ id, kind: 'field' }));
 
 /** Kolom link: kanal bawaan, kanal buatan tim yang dipakai di katalog, lalu folder aset & thumbnail. */
 export function linkColumns(fonts) {

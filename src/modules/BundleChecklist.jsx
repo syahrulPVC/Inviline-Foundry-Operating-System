@@ -3,6 +3,7 @@ import { PackageCheck, ClipboardList, Rocket, FileText, MessagesSquare, CircleCh
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { useToast } from '../components/Toaster.jsx';
+import FontMaterialsCard from '../components/catalog/FontMaterialsCard.jsx';
 import { PageHeader, Card, Empty, StageBadge, Stat, Button, cx } from '../components/ui.jsx';
 import { ProgressBar, FontPicker, BundleStateBadge } from '../components/release/shared.jsx';
 import { useFocusFont, rememberFocus } from './ListingVault.jsx';
@@ -286,6 +287,8 @@ function BundleDetail({ row, releases, notes, navigate }) {
             </Button>
           </div>
         </Card>
+
+        <FontMaterialsCard font={font} navigate={navigate} />
 
         <Card title={t('bundle.note_title')} icon={StickyNote}>
           <textarea

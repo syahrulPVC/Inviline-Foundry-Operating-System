@@ -33,8 +33,6 @@ const RoyaltyLedger = lazy(() => import('./modules/RoyaltyLedger.jsx'));
 // Cek kanibalisasi internal (Produksi) & Trend Radar (Marketing) juga dimuat saat dibuka.
 const CannibalCheck = lazy(() => import('./modules/CannibalCheck.jsx'));
 const TrendRadar = lazy(() => import('./modules/TrendRadar.jsx'));
-// Tabel inventaris: semua font dalam satu tabel yang bisa diisi langsung.
-const InventoryTable = lazy(() => import('./modules/InventoryTable.jsx'));
 // Analitik kanal: impor CSV marketplace + evaluasi penjualan & traffic.
 const MarketAnalytics = lazy(() => import('./modules/MarketAnalytics.jsx'));
 // Foundry Readiness & Command Overview (lintas modul) juga dimuat saat dibuka.
@@ -58,7 +56,6 @@ const MODULES = [
   { id: 'control', Component: ControlRoom },
   { id: 'readiness', Component: ReadinessOverview },
   { id: 'catalog', Component: FontCatalog },
-  { id: 'inventory', Component: InventoryTable },
   { id: 'tracking', Component: TrackingLog },
   { id: 'marketing', Component: MarketingKit },
   { id: 'notes', Component: SharedNotes },

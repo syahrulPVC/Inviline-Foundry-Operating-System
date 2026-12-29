@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Search, FileType2, Filter, X, Plus, ListChecks } from 'lucide-react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Search, FileType2, Filter, X, Plus, ListChecks, LayoutGrid, Table2 } from 'lucide-react';
+import storage from '../services/storageService.js';
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { STAGE_STATUS } from '../data/schema.js';
@@ -12,6 +13,11 @@ import CatalogListItem from '../components/catalog/CatalogListItem.jsx';
 import AddFontDialog from '../components/catalog/AddFontDialog.jsx';
 import BulkBar from '../components/catalog/BulkEdit.jsx';
 import { PRESET_CATEGORIES, customCategories, categoryLabel } from '../data/categories.js';
+
+// Tampilan tabel (isi data langsung di sel) dimuat saat dibuka.
+const InventoryTable = lazy(() => import('../components/catalog/InventoryTable.jsx'));
+/** Tampilan terakhir (kartu/tabel) diingat, supaya kembali dari detail font tidak pindah tampilan. */
+const LAYOUT_PREF = 'catalog_layout';
 
 /** Nilai filter mood untuk font yang belum punya mood (mood asli selalu huruf kecil). */
 const NO_MOOD = 'NONE';
@@ -27,6 +33,26 @@ export default function FontCatalog({ fontId, view, navigate }) {
   const [adding, setAdding] = useState(false);
   const [marked, setMarked] = useState(null); // Set id font terpilih; null = bukan mode isi massal
   const lastMarked = useRef(null);
+  // Rute: #/catalog/-/table, atau #/catalog/-/table-<kolom> untuk font yang kolomnya masih kosong.
+  const tableRoute = !fontId && /^table(-|$)/.test(view ?? '');
+  const [layout, setLayoutState] = useState(() => (storage.getPref(LAYOUT_PREF, 'cards') === 'table' ? 'table' : 'cards'));
+  const [missing, setMissing] = useState(null);
+  const setLayout = (next) => {
+    setLayoutState(next);
+    setMissing(null);
+    setMarked(null);
+    storage.setPref(LAYOUT_PREF, next);
+  };
+  useEffect(() => {
+    if (!tableRoute) return;
+    setLayout('table');
+    setMissing(view.slice(6) || null);
+  }, [tableRoute, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const asTable = !fontId && fonts.length > 0 && (tableRoute || layout === 'table');
+  const chooseLayout = (next) => {
+    setLayout(next);
+    if (tableRoute) navigate('catalog');
+  };
 
   const customs = useMemo(() => customCategories(fonts), [fonts]);
   const categoryCounts = useMemo(() => {
@@ -63,6 +89,8 @@ export default function FontCatalog({ fontId, view, navigate }) {
     setCategory('ALL');
     setMood('ALL');
     setStage('ALL');
+    setMissing(null);
+    if (tableRoute) navigate('catalog');
   };
 
   // Mode isi massal: hanya font yang sedang tampil yang ikut diubah. Shift+klik memilih satu rentang.
@@ -165,14 +193,26 @@ export default function FontCatalog({ fontId, view, navigate }) {
   );
 
   return (
-    <div ref={rootRef} className="flex min-h-full flex-col">
+    <div ref={rootRef} className={cx('flex min-h-full flex-col', asTable && 'lg:h-full')}>
       <PageHeader
         index={2}
         title={t('nav.catalog')}
         subtitle={t('catalog.subtitle')}
         actions={
           <>
-            {!fontId && !marked && fonts.length > 0 && (
+            {!fontId && fonts.length > 0 && (
+              <div role="group" aria-label={t('catalog.layout')} className="flex rounded-lg p-0.5 ring-1 ring-line-strong">
+                {[['cards', LayoutGrid], ['table', Table2]].map(([id, Icon]) => {
+                  const on = (id === 'table') === asTable;
+                  return (
+                    <button key={id} type="button" aria-pressed={on} onClick={() => chooseLayout(id)} className={cx('flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium', on ? 'bg-steel text-ink' : 'text-ink-3 hover:text-ink')}>
+                      <Icon className="size-3.5" aria-hidden="true" /> {t(`catalog.layout_${id}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {!fontId && !asTable && !marked && fonts.length > 0 && (
               <Button onClick={() => setMarked(new Set())}>
                 <ListChecks className="size-4" aria-hidden="true" /> {t('bulk.open')}
               </Button>
@@ -205,8 +245,12 @@ export default function FontCatalog({ fontId, view, navigate }) {
         )}
 
         {/* --- Inspector / overview --- */}
-        <div className="min-w-0 flex-1 p-6">
-          {selected ? (
+        <div className={cx('min-w-0 flex-1', asTable ? 'flex min-h-0 flex-col' : 'p-6')}>
+          {asTable ? (
+            <Suspense fallback={null}>
+              <InventoryTable shown={filtered} filterKey={[q, category, mood, stage].join('\n')} missing={missing} onMissing={setMissing} onReset={resetFilters} navigate={navigate} />
+            </Suspense>
+          ) : selected ? (
             <FontInspector key={selected.id} font={selected} initialTab={view} navigate={navigate} />
           ) : fontId ? (
             <Empty icon={Search} title={t('catalog.not_found')} />

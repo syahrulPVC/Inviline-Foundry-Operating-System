@@ -1,4 +1,4 @@
-/** Uji Tabel Inventaris (src/services/inventoryService.js). Jalankan: npm run check:inventory */
+/** Uji tabel Katalog (src/services/inventoryService.js). Jalankan: npm run check:inventory */
 import assert from 'node:assert/strict';
 import storage, { setChangeHook } from '../src/services/storageService.js';
 import { presetChannels } from '../src/data/channelPresets.js';
@@ -66,4 +66,15 @@ assert.deepEqual(undoBulk(r.undo), { restored: 2, kept: 0 });
 assert.deepEqual([linkOf(f('f2'), cm), channelOf(f('f2'), cm).status], ['', 'NOT_STARTED']);
 r = applyLinks(k1001, parseLinks('https://1001.com/flux', k1001, all()));
 assert.equal(linkOf(f('f2'), k1001), 'https://1001.com/flux');
-console.log('Tabel Inventaris OK — link, pencocokan font, simpan massal, urungkan, dan sinkronisasi lolos.');
+// CSV: tiga kolom baru ikut diekspor dan bisa diimpor; file lama tanpa kolom itu tidak menghapus isinya.
+const { applyCsvImport, datasetColumns, datasetRows, planCsvImport } = await import('../src/services/csvService.js');
+const row = datasetRows('fonts').find((x) => x.font_id === 'f1');
+assert.deepEqual([row.has_demo, row.asset_url, row.thumbnail_url], [true, 'https://drive.google.com/d', 'https://a.com/t.png']);
+assert.ok(['has_demo', 'asset_url', 'thumbnail_url'].every((k) => datasetColumns('fonts').some((c) => c.key === k)));
+const opts = { dataset: 'fonts', role: 'admin' };
+applyCsvImport('tracking_code,name,designer\nINV-001,Cuppy Funny,Uji\n', opts);
+assert.deepEqual([f('f1').designer, f('f1').has_demo, f('f1').asset_url], ['Uji', true, 'https://drive.google.com/d']);
+applyCsvImport('tracking_code,name,has_demo,asset_url\nINV-002,Flux,ya,https://drive.google.com/z\n', opts);
+assert.deepEqual([f('f2').has_demo, f('f2').asset_url], [true, 'https://drive.google.com/z']);
+assert.ok(JSON.stringify(planCsvImport('tracking_code,name,asset_url\nINV-002,Flux,javascript:x\n', opts)).includes('INVALID_URL'));
+console.log('Tabel Katalog OK — link, pencocokan font, simpan massal, urungkan, dan sinkronisasi lolos.');

@@ -7,6 +7,7 @@ import { useToast } from '../Toaster.jsx';
 import { Card, Button, cx } from '../ui.jsx';
 import { Field, inputCls } from '../Dialog.jsx';
 import DeleteFontDialog from '../catalog/DeleteFontDialog.jsx';
+import FontMaterialsCard from '../catalog/FontMaterialsCard.jsx';
 import CategorySelect from '../CategorySelect.jsx';
 
 const toForm = (f) => ({
@@ -138,6 +139,7 @@ export default function DetailsPanel({ font, navigate }) {
             <dd className="font-medium">{fmtDateTime(font.created_at)}</dd>
           </dl>
         </Card>
+        <FontMaterialsCard font={font} navigate={navigate} />
         <Card title={t('details.danger')} className="border-rose-500/30">
           <p className="mb-3 text-xs text-ink-2">{t('details.danger_hint')}</p>
           <Button variant="danger" onClick={() => setDeleting(true)}>

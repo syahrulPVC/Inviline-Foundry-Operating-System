@@ -152,6 +152,8 @@ function analyzeOne(font, ctx) {
   if (bundle.done < bundle.total) steps.push(step('BUNDLE_INCOMPLETE', 'medium', ['bundle', id], { done: bundle.done, total: bundle.total }));
   else if (bundle.state !== 'RELEASE_READY') steps.push(step('BUNDLE_CONFIRM', 'low', ['bundle', id]));
   if (listing.pct < 100) steps.push(step('LISTING_INCOMPLETE', 'medium', ['listing', id], { pct: listing.pct }));
+  const noLink = (font.channels ?? []).filter((c) => c.status === 'LIVE' && !c.url).length;
+  if (noLink) steps.push(step('LINK_MISSING', 'low', ['catalog', id, 'schedule'], { n: noLink }));
   if (ledger.invoiceOverdue) steps.push(step('INVOICE_OVERDUE', 'medium', ['ledger', id, 'licenses'], { n: ledger.invoiceOverdue }));
   if (ledger.expiring) steps.push(step('LICENSE_EXPIRING', 'low', ['ledger', id, 'licenses'], { n: ledger.expiring }));
   if (ledger.handoverPending) steps.push(step('HANDOVER_PENDING', 'low', ['ledger', id, 'licenses'], { n: ledger.handoverPending }));

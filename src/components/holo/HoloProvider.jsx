@@ -22,7 +22,7 @@ export const HOLO_PREF = 'holo_mode';
  * Katalog (134+ font), antrean/karantina, dan tabel audit: tanpa WebGL, reveal panel, spotlight,
  * maupun cincin kursor, agar scroll dan baris tabel tetap ringan.
  */
-export const DENSE_MODULES = ['catalog', 'inventory', 'review', 'detections', 'tracking', 'watchdog', 'coverage', 'bundle', 'cannibal', 'ledger'];
+export const DENSE_MODULES = ['catalog', 'review', 'detections', 'tracking', 'watchdog', 'coverage', 'bundle', 'cannibal', 'ledger'];
 
 const HoloCtx = createContext({
   eco: true,
