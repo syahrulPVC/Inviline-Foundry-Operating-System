@@ -14,7 +14,7 @@ import { getSupabase, isSupabaseConfigured } from '../lib/supabase.js';
 
 export const SESSION_KEY = 'inviline.auth.session';
 /** Peran sesi aplikasi → kunci i18n `auth.role_<id>`, `auth.badge_role_<id>`, … */
-export const ROLES = ['admin', 'team', 'font_designer', 'convert'];
+export const ROLES = ['admin', 'team', 'font_designer'];
 /** Kode error login → kunci i18n `auth.err_<CODE>`. */
 export const AUTH_ERRORS = ['ID_REQUIRED', 'PASSWORD_REQUIRED', 'INVALID_CREDENTIALS', 'RATE_LIMITED', 'NOT_CONFIGURED', 'NETWORK'];
 /** Cara login yang tersedia → kunci i18n `auth.env_source_<id>`. */

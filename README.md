@@ -41,7 +41,6 @@ kode, `VITE_*`, atau bundle. Peran tidak dipilih di form:
 | --- | --- | --- |
 | `admin` | Admin | `admin` |
 | `creative_director`, `reviewer` | Tim + Review Setoran | `team` |
-| `convert` | Convert: hanya File AI (lihat & unduh `.ai` setoran yang disetujui) | kosong |
 | `font_designer` / tidak ada baris | Font Designer | kosong |
 
 - **Menambah akun:** buat user di Supabase → Authentication, lalu:
@@ -86,7 +85,7 @@ kode, `VITE_*`, atau bundle. Peran tidak dipilih di form:
 
 Akun `font_designer` hanya membuka empat modul: **Guidelines
 Board**, **Pembaca Glyph**, **Setoran Saya**, **Hasil Deteksi**; rute lain dialihkan. `reviewer`, `creative_director`, dan `admin`
-mendapat **Review Setoran**. Tahapnya `#/review/<id|->/queue|triage|decision|files`; tampilan dan aksinya sama untuk ketiga peran itu dan
+mendapat **Review Setoran**. Tahapnya `#/review/<id|->/queue|triage|decision`; tampilan dan aksinya sama untuk ketiga peran itu dan
 hanya bergantung pada `user_roles`, bukan email.
 
 - **Setup:** jalankan `supabase/designer-submissions-grants.sql` sekali, dan lagi setiap file itu berubah. Tanpa GRANT ini semua request ke tabel setoran ditolak.

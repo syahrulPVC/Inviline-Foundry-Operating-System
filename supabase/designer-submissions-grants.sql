@@ -5,9 +5,6 @@
 -- Jalankan di SQL Editor; aman dijalankan ulang. Baris tetap dibatasi RLS: policy lama ditambah policy hapus &
 -- edit catatan di bawah.
 
--- Peran tim convert. Di luar transaksi: nilai enum baru harus tersimpan sebelum dipakai policy di bawah.
-alter type public.foundry_role add value if not exists 'convert';
-
 begin;
 
 revoke all on table public.user_roles, public.font_guidelines_rules, public.designer_submissions, public.submission_reviews from anon, authenticated;
@@ -47,30 +44,6 @@ create policy storage_submissions_delete on storage.objects for delete to authen
     and not exists (select 1 from public.designer_submissions s where s.id::text = (storage.foldername(objects.name))[3])
   );
 
--- Tim convert (`convert`): hanya melihat setoran yang disetujui dan mengunduh file .ai-nya.
-drop policy if exists submissions_select_convert on public.designer_submissions;
-create policy submissions_select_convert on public.designer_submissions for select to authenticated
-  using ((select public.current_foundry_role()) = 'convert' and status in ('approved', 'promoted'));
-drop policy if exists submissions_insert_not_convert on public.designer_submissions;
-create policy submissions_insert_not_convert on public.designer_submissions as restrictive for insert to authenticated
-  with check ((select public.current_foundry_role()) <> 'convert');
-drop policy if exists storage_submissions_select_convert on storage.objects;
-create policy storage_submissions_select_convert on storage.objects for select to authenticated
-  using (
-    bucket_id = 'inviline-foundry'
-    and (select public.current_foundry_role()) = 'convert'
-    and (storage.foldername(name))[1] = 'submissions'
-    and lower(name) like '%.ai'
-    and exists (
-      select 1 from public.designer_submissions s
-      where s.id::text = (storage.foldername(objects.name))[3]
-        and s.designer_id::text = (storage.foldername(objects.name))[2]
-        and s.status in ('approved', 'promoted')
-    )
-  );
-drop policy if exists storage_insert_not_convert on storage.objects;
-create policy storage_insert_not_convert on storage.objects as restrictive for insert to authenticated
-  with check ((select public.current_foundry_role()) <> 'convert');
 
 -- Harga & syarat rilis (`release_policy` di pengaturan workspace): hanya Lead/Admin yang menulis.
 -- Policy tambahan di samping foundry_workspace_settings_* (realtime-schema.sql).

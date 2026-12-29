@@ -115,17 +115,15 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
     onClose?.();
   };
 
-  // Peran convert hanya mendapat File AI dari modul review, jadi menunya memakai nama itu.
-  const textId = (id) => (id === 'review' && access.role === 'convert' ? 'ai_files' : id);
-  const label = (id) => t(`sidebar.item_${textId(id)}`);
+  const label = (id) => t(`sidebar.item_${id}`);
   // Item yang rutenya khusus admin untuk sesi aktif (peran `team`): tetap tampil dengan gembok,
   // klik membuka layar Admin Access Required.
   const isLocked = (item) => {
     const [mod, , view = null] = item.to({ fontId: ctxFontId });
     return !access.canRoute({ mod, view });
   };
-  // font_designer & convert hanya melihat modulnya sendiri; item `scoped` hilang untuk peran yang tidak berhak.
-  const isVisible = (item) => !(access.isLimited || item.scoped) || !isLocked(item);
+  // font_designer hanya melihat modulnya sendiri; item `scoped` hilang untuk peran yang tidak berhak.
+  const isVisible = (item) => !(access.isDesigner || item.scoped) || !isLocked(item);
   const pinned = NAV_PINNED.filter(isVisible);
   const boards = NAV_BOARDS.map((b) => ({ ...b, items: b.items.filter(isVisible) })).filter((b) => b.items.length);
   const lockIcon = <LockKeyhole className="size-3 shrink-0 text-amber-300/80" aria-hidden="true" />;
@@ -137,7 +135,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
     const menu = NAV_ITEMS.filter(isVisible).filter((it) =>
       [label(it.id), t(`sidebar.board_${it.board}`), ...(it.keywords ?? []).map((k) => t(k))].some((s) => s.toLowerCase().includes(term)),
     ).map((it) => ({ kind: 'menu', key: `m-${it.id}`, item: it }));
-    const fontHits = (access.isLimited ? [] : sortedFonts)
+    const fontHits = (access.isDesigner ? [] : sortedFonts)
       .filter((f) => [f.name, f.tracking_code, f.family_name, f.designer].some((v) => String(v ?? '').toLowerCase().includes(term)))
       .slice(0, MAX_FONT_RESULTS)
       .map((f) => ({ kind: 'font', key: `f-${f.id}`, font: f }));
@@ -193,7 +191,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         <button
           onClick={() => go(item)}
           aria-current={active ? 'page' : undefined}
-          title={locked ? t('access.locked_item', { item: label(item.id) }) : rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${textId(item.id)}`)}
+          title={locked ? t('access.locked_item', { item: label(item.id) }) : rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
           aria-label={rail || locked ? (locked ? t('access.locked_item', { item: label(item.id) }) : label(item.id)) : undefined}
           className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? itemActive : itemIdle, disabled && 'opacity-75')}
         >
@@ -394,7 +392,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
       </nav>
 
       {/* ---- Status sinkron: tampil di sini hanya bila tidak Live; selalu ada di menu titik tiga. */}
-      {!access.isLimited && syncState !== 'LIVE' && (
+      {!access.isDesigner && syncState !== 'LIVE' && (
         <div className={cx('px-3 py-1.5', rail && 'flex justify-center px-1!')}>
           <StorageStatusBadge compact={rail} onClick={openSync} />
         </div>
@@ -422,7 +420,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             </span>
           </div>
         )}
-        {!access.isLimited && (
+        {!access.isDesigner && (
         <button
           onClick={() => {
             navigate('notes');
@@ -450,7 +448,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         </button>
         {menuOpen && (
           <div role="menu" className={cx('metal-panel absolute bottom-full z-50 mb-1 w-60 rounded-lg bg-panel p-1 ring-1 ring-line-strong', rail ? 'left-2' : 'right-2')}>
-            {!access.isLimited && syncState === 'LIVE' && (
+            {!access.isDesigner && syncState === 'LIVE' && (
               <div className="px-1 pt-1 pb-1.5">
                 <StorageStatusBadge onClick={menuAction(openSync)} />
               </div>
