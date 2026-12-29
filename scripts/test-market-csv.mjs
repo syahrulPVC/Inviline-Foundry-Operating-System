@@ -169,6 +169,15 @@ assert.equal(e.totals.conversion, 25 / 1200, 'traffic tanpa laporan penjualan ti
 assert.deepEqual(e.byFont.map((f) => [f.id, f.verdict]), [['1', 'STRONG'], ['2', 'LOW_CONVERSION'], ['5', null]]);
 e = M.analyzeMarket(storage.list(M.MARKET_ENTITY), { months: 0, channel: 'myfonts' });
 assert.deepEqual(e.byMonth.map((m) => [m.month, m.sales]), [['2026-10', 5], ['2026-11', 25]]);
+// rentang bulan pilihan sendiri: satu file berisi banyak bulan dipilah per bulan
+storage.replaceAll(M.MARKET_ENTITY, []);
+load('Date,Font,Units,Royalty\n2025-12-31,Leminew,1,10\n2026-01-01,Leminew,2,20\n2026-02-28,Leminew,3,30\n2026-04-01,Leminew,4,40\n', 'tahunan.csv');
+const ranged = (from, to) => M.analyzeMarket(storage.list(M.MARKET_ENTITY), { range: { from, to } });
+e = ranged('2026-01', '2026-02');
+assert.deepEqual([e.from, e.to, e.totals.sales, e.totals.revenue, e.previous.sales], ['2026-01', '2026-02', 5, 50, 1]);
+assert.deepEqual(ranged('2026-02', '2026-04').byMonth.map((m) => [m.month, m.sales]), [['2026-02', 3], ['2026-03', 0], ['2026-04', 4]]);
+assert.deepEqual([ranged('2026-03', '2026-03').totals.sales, ranged('2026-03', '2026-03').byChannel], [0, []]);
+assert.equal(M.analyzeMarket(storage.list(M.MARKET_ENTITY), { months: 1 }).totals.sales, 4);
 assert.equal(M.analyzeMarket([]), null);
 assert.equal(M.shiftMonth('2026-01', -1), '2025-12');
 

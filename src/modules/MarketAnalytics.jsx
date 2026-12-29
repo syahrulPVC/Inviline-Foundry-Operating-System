@@ -9,9 +9,9 @@ import { BADGE, Button, Card, cx, Empty, PageHeader, Stat } from '../components/
 import { useEntity } from '../hooks/useStore.js';
 import { useI18n } from '../i18n/index.jsx';
 import { analyzeCsv, decodeCsv, MARKET_FILE_LIMIT, MarketCsvError } from '../services/marketCsv.js';
-import { analyzeMarket, channelName, currenciesOf, formatMoney, linkProduct, listImports, MARKET_ENTITY, removeImport, resolveFonts } from '../services/marketService.js';
+import { analyzeMarket, channelName, currenciesOf, formatMoney, linkProduct, listImports, MARKET_ENTITY, monthRange, removeImport, resolveFonts } from '../services/marketService.js';
 
-const PERIODS = [3, 6, 12, 0];
+const PERIODS = [1, 3, 6, 12, 0];
 const FONT_LIMIT = 25;
 
 /** Analitik kanal: unggah CSV marketplace apa pun → penjualan & traffic per kanal, bulan, dan font. */
@@ -26,6 +26,7 @@ export default function MarketAnalytics({ navigate }) {
   const [drag, setDrag] = useState(false);
   const [channel, setChannel] = useState('');
   const [months, setMonths] = useState(12);
+  const [range, setRange] = useState(null);
   const [currency, setCurrency] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [allFonts, setAllFonts] = useState(false);
@@ -34,7 +35,13 @@ export default function MarketAnalytics({ navigate }) {
   const active = channels.includes(channel) ? channel : '';
   const currencies = useMemo(() => currenciesOf(metrics.filter((r) => !active || r.marketplace === active)), [metrics, active]);
   const cur = currencies.includes(currency) ? currency : null;
-  const data = useMemo(() => analyzeMarket(metrics, { channel: active, months, currency: cur }), [metrics, active, months, cur]);
+  const data = useMemo(() => analyzeMarket(metrics, { channel: active, months, range, currency: cur }), [metrics, active, months, range, cur]);
+  // Pilihan bulan: dari data paling awal sampai paling akhir di semua kanal.
+  const allMonths = useMemo(() => {
+    const own = metrics.map((r) => r.month).filter(Boolean).sort();
+    return own.length ? monthRange(own[0], own.at(-1)).reverse() : [];
+  }, [metrics]);
+  const noData = data ? (active ? [active] : channels).filter((c) => !data.byChannel.some((x) => x.key === c)) : [];
   const imports = useMemo(() => listImports(metrics), [metrics]);
 
   const n = (v) => (v ? v.toLocaleString(locale) : '—');
@@ -43,7 +50,7 @@ export default function MarketAnalytics({ navigate }) {
   const month = (m) => fmtMonth(new Date(`${m}-01T00:00:00`));
   const change = (k) => {
     const prev = data.previous?.[k];
-    if (!prev) return undefined;
+    if (!prev || !data.byChannel.length) return undefined;
     const d = Math.round(((data.totals[k] - prev) / prev) * 100);
     return t('mkt.change', { d: `${d > 0 ? '+' : ''}${d}%` });
   };
@@ -82,15 +89,35 @@ export default function MarketAnalytics({ navigate }) {
                 <option value="">{t('mkt.all_channels')}</option>
                 {channels.map((c) => <option key={c} value={c}>{channelName(c)}</option>)}
               </select>
-              <select aria-label={t('mkt.period')} value={months} onChange={(e) => setMonths(Number(e.target.value))} className={cx(inputCls, 'w-auto!')}>
-                {PERIODS.map((p) => <option key={p} value={p}>{p ? t('mkt.last_months', { n: p }) : t('mkt.all_time')}</option>)}
+              <select aria-label={t('mkt.period')} value={range ? 'custom' : months} onChange={(e) => (e.target.value === 'custom' ? setRange({ from: data.from, to: data.to }) : (setRange(null), setMonths(Number(e.target.value))))} className={cx(inputCls, 'w-auto!')}>
+                {PERIODS.map((p) => <option key={p} value={p}>{p === 1 ? t('mkt.last_month') : p ? t('mkt.last_months', { n: p }) : t('mkt.all_time')}</option>)}
+                <option value="custom">{t('mkt.custom_range')}</option>
               </select>
+              {range && ['from', 'to'].map((k) => (
+                <select
+                  key={k}
+                  aria-label={t(`mkt.range_${k}`)}
+                  value={range[k]}
+                  onChange={(e) => {
+                    const m = e.target.value;
+                    // Bulan awal tidak boleh melewati bulan akhir: ujung satunya ikut bergeser.
+                    setRange(k === 'from' ? { from: m, to: m > range.to ? m : range.to } : { from: m < range.from ? m : range.from, to: m });
+                  }}
+                  className={cx(inputCls, 'w-auto!')}
+                >
+                  {[...new Set([...allMonths, range[k]])].map((m) => <option key={m} value={m}>{t(`mkt.range_${k}`)} {month(m)}</option>)}
+                </select>
+              ))}
               {currencies.length > 1 && (
                 <select aria-label={t('mkt.role_currency')} value={data.currency} onChange={(e) => setCurrency(e.target.value)} className={cx(inputCls, 'w-auto!')}>
                   {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               )}
-              <p className="text-xs text-ink-3">{month(data.from)} – {month(data.to)}{currencies.length > 1 && `. ${t('mkt.currency_note', { currency: data.currency })}`}</p>
+              <p className="text-xs text-ink-3">{[
+                !range && (data.from === data.to ? month(data.to) : `${month(data.from)} – ${month(data.to)}`),
+                noData.length > 0 && t('mkt.no_data_in_period', { names: noData.map(channelName).join(', ') }),
+                currencies.length > 1 && t('mkt.currency_note', { currency: data.currency }),
+              ].filter(Boolean).join('. ')}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 max-lg:[&>:last-child]:col-span-2 lg:grid-cols-5">
