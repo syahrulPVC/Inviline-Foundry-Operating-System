@@ -45,7 +45,7 @@ const dyn = {
   // Sidebar: nama board, label & tooltip item dari src/components/sidebar/navConfig.js
   sidebar: ['general', 'production', 'designer', 'marketing', 'system'].flatMap((b) => [`board_${b}`, `board_${b}_short`])
     .concat(['production', 'designer', 'marketing', 'system'].map((b) => `board_${b}_team`))
-    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts', 'guidelines', 'reader', 'submissions', 'detections', 'review'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
+    .concat(['overview', 'readiness', 'catalog', 'lab', 'styles', 'watchdog', 'notes', 'release', 'coverage', 'bundle', 'cannibal', 'schedule', 'channels', 'listing', 'ledger', 'trends', 'analytics', 'settings', 'backup', 'csv', 'shortcuts', 'guidelines', 'reader', 'submissions', 'detections', 'review', 'ai_files'].flatMap((i) => [`item_${i}`, `hint_${i}`])),
   tab: ['details', 'styles', 'specimen', 'waterfall', 'metrics', 'glyphs', 'schedule'],
   coverage: ['uppercase', 'lowercase', 'numerals', 'punctuation', 'whitespace', 'latin1_accents', 'currency_symbols', 'typographic_punct', 'basic_latin'],
   schedule: ['target_launch_date', 'qc_pass_date', 'update_date'].flatMap((k) => [k, `${k}_hint`]).concat(['channel_scheduled', 'channel_live']),

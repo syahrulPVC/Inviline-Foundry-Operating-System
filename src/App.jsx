@@ -105,8 +105,8 @@ function Shell() {
   const roleError = useSession()?.roleError === true;
   // Role guard: rute khusus admin untuk sesi `team` → layar Admin Access Required.
   const blocked = !access.canRoute({ mod, view });
-  // font_designer (semua rute di luar modulnya) & modul setoran yang bukan haknya → dialihkan.
-  const redirectTo = blocked && (access.isDesigner || isScopedModule(mod)) ? homeFor(access.role) : null;
+  // font_designer & convert (semua rute di luar modulnya) & modul setoran yang bukan haknya → dialihkan.
+  const redirectTo = blocked && (access.isLimited || isScopedModule(mod)) ? homeFor(access.role) : null;
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [rail, setRail] = useState(() => storage.getPref('sidebar_collapsed', false) === true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -126,12 +126,12 @@ function Shell() {
 
   // Real-Time Database (Supabase Postgres + Realtime): auto-save & update langsung dari perangkat lain.
   // Tanpa Supabase → status OFF, data tetap di fallback lokal.
-  // font_designer tidak punya akses ke data workspace, jadi mesin sync tidak dijalankan.
-  useEffect(() => (access.isDesigner ? undefined : startRealtime()), [access.isDesigner]);
+  // font_designer & convert tidak punya akses ke data workspace, jadi mesin sync tidak dijalankan.
+  useEffect(() => (access.isLimited ? undefined : startRealtime()), [access.isLimited]);
   // Aturan tier terbaru untuk gerbang rilis; saat offline salinan lokal terakhir yang dipakai.
   useEffect(() => {
-    if (!access.isDesigner) import('./services/submissionService.js').then((m) => m.listGuidelines()).catch(() => {});
-  }, [access.isDesigner]);
+    if (!access.isLimited) import('./services/submissionService.js').then((m) => m.listGuidelines()).catch(() => {});
+  }, [access.isLimited]);
 
   useEffect(() => {
     if (!redirectTo) return;
