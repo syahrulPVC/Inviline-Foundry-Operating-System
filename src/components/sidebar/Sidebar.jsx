@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
-  ChevronRight,
   ChevronsUpDown,
   Check,
   PanelLeftClose,
@@ -28,6 +27,7 @@ import { useAccess, useSession } from '../../hooks/useAuth.js';
 import { useHolo } from '../holo/HoloProvider.jsx';
 import { RoleBadge } from '../auth/AdminAccessRequired.jsx';
 import { StorageStatusBadge } from '../storage/StorageSync.jsx';
+import { useRealtimeStatus } from '../../hooks/useCloudStorage.js';
 import { openQcAlerts } from '../../services/qcAlerts.js';
 import { logout } from '../../services/authService.js';
 import { cx } from '../ui.jsx';
@@ -60,17 +60,8 @@ function isTypingTarget(el) {
 const itemBase =
   'group relative flex w-full cursor-pointer items-center gap-2.5 rounded-md text-left text-[13px] transition-[color,background-color,box-shadow] duration-180 ease-out';
 const itemActive =
-  'bg-steel-2 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] ring-1 ring-line-bright/60 before:absolute before:inset-y-1.5 before:w-0.5 before:rounded-full before:bg-lime-400';
+  'bg-steel-2 font-medium text-ink';
 
-/** Warna penanda per board (kelas statis agar terbaca Tailwind). */
-const ACCENT = {
-  general: { dot: 'bg-chrome', icon: 'text-chrome', bar: 'bg-chrome', tint: 'from-white/[0.03]' },
-  lime: { dot: 'bg-lime-400', icon: 'text-lime-400', bar: 'bg-lime-400', tint: 'from-lime-400/[0.07]' },
-  violet: { dot: 'bg-violet-400', icon: 'text-violet-300', bar: 'bg-violet-400', tint: 'from-violet-400/[0.08]' },
-  sky: { dot: 'bg-sky-400', icon: 'text-sky-300', bar: 'bg-sky-400', tint: 'from-sky-400/[0.08]' },
-  steel: { dot: 'bg-ink-4', icon: 'text-ink-3', bar: 'bg-steel-4', tint: 'from-white/[0.03]' },
-};
-const BOARD_ACCENT = Object.fromEntries([['general', 'general'], ...NAV_BOARDS.map((b) => [b.id, b.accent])]);
 const COLLAPSE_PREF = 'sidebar_boards_collapsed';
 const itemIdle = 'text-ink-2 hover:bg-panel-2 hover:text-ink';
 
@@ -86,6 +77,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const openAlerts = useMemo(() => openQcAlerts(notes, fonts).length, [notes, fonts]);
   const backup = useBackupActions();
   const session = useSession();
+  const syncState = useRealtimeStatus().state;
   const access = useAccess();
   const { eco, setEco } = useHolo();
   const initials = (session?.email ?? 'IF').replace(/@.*/, '').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'IF';
@@ -184,12 +176,11 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
   const badgeFor = (item) => {
     if (item.badge === 'alerts' && openAlerts > 0)
       return <span className="rounded-full bg-ink px-1.5 font-mono text-[10px] leading-4 font-semibold text-forge tabular-nums">{openAlerts}</span>;
-    if (item.badge === 'lang') return <span className="rounded bg-forge px-1 font-mono text-[10px] leading-4 font-semibold text-ink-3 uppercase ring-1 ring-line">{lang}</span>;
     if (item.id === 'catalog') return <span className="font-mono text-[10px] text-ink-4 tabular-nums">{fonts.length}</span>;
     return null;
   };
 
-  const renderItem = (item, barPos) => {
+  const renderItem = (item) => {
     const active = item.active(route);
     const Icon = item.icon;
     const disabled = item.needsFont && !ctxFontId;
@@ -202,14 +193,13 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
           aria-current={active ? 'page' : undefined}
           title={locked ? t('access.locked_item', { item: label(item.id) }) : rail ? label(item.id) : disabled ? t('sidebar.needs_font') : t(`sidebar.hint_${item.id}`)}
           aria-label={rail || locked ? (locked ? t('access.locked_item', { item: label(item.id) }) : label(item.id)) : undefined}
-          className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? cx(itemActive, barPos) : itemIdle, disabled && 'opacity-75')}
+          className={cx(itemBase, 'h-8', rail ? 'justify-center px-0' : 'px-2', active ? itemActive : itemIdle, disabled && 'opacity-75')}
         >
           <Icon className={cx('size-4 shrink-0', active ? 'text-chrome' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
           {!rail && (
             <>
-              <span className={cx('min-w-0 flex-1 truncate', (item.sub || locked) && !active && 'text-ink-3')}>{label(item.id)}</span>
+              <span className={cx('min-w-0 flex-1 truncate', locked && !active && 'text-ink-3')}>{label(item.id)}</span>
               {badge}
-              {item.sub && <ChevronRight className={cx('size-3.5 shrink-0', active ? 'text-ink-3' : 'text-ink-4')} aria-hidden="true" />}
             </>
           )}
           {rail && item.badge === 'alerts' && openAlerts > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-ink" aria-hidden="true" />}
@@ -217,6 +207,11 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         </button>
       </li>
     );
+  };
+
+  const openSync = () => {
+    navigate('system', null, 'settings');
+    onClose?.();
   };
 
   const menuAction = (fn) => () => {
@@ -239,16 +234,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             <span className="grid size-7 shrink-0 place-items-center rounded-md bg-lime-400 font-display text-[12px] font-bold text-forge shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_0_0_1px_rgb(255_255_255/0.35)]">In</span>
             {!rail && (
               <>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-[12.5px] leading-tight font-semibold tracking-tight text-ink">Inviline Foundry OS</span>
-                  <span className="mt-0.5 flex items-center gap-1.5">
-                    <span className="rounded bg-forge px-1 font-mono text-[9.5px] leading-4 text-ink-3 ring-1 ring-line">{APP_VERSION}</span>
-                    <span className="flex items-center gap-1 rounded bg-lime-400/10 px-1 font-mono text-[9.5px] leading-4 font-semibold tracking-wider text-lime-300 uppercase ring-1 ring-lime-400/25">
-                      <span className="size-1.5 rounded-full bg-lime-400" aria-hidden="true" />
-                      {t('sidebar.status_local')}
-                    </span>
-                  </span>
-                </span>
+                <span className="min-w-0 flex-1 truncate font-display text-[13px] font-semibold tracking-tight text-ink">Inviline Foundry OS</span>
                 <ChevronsUpDown className="size-3.5 shrink-0 text-ink-4" aria-hidden="true" />
               </>
             )}
@@ -262,6 +248,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
                 <Check className="size-3.5 text-lime-400" aria-hidden="true" />
               </button>
               <p className="px-2 pt-1.5 pb-1 text-[11px] leading-snug text-ink-4">{t('sidebar.workspace_hint')}</p>
+              <p className="px-2 pb-1.5 font-mono text-[10px] text-ink-4">{APP_VERSION} · {t('sidebar.status_local')}</p>
             </div>
           )}
         </div>
@@ -353,10 +340,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
                         {r.kind === 'font' ? (
                           <span className="font-mono text-[10px] text-ink-4">{r.font.tracking_code}</span>
                         ) : (
-                          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-ink-4">
-                            <span className={cx('size-1.5 shrink-0 rounded-full', ACCENT[BOARD_ACCENT[r.item.board]].dot)} aria-hidden="true" />
-                            <span>{t(`sidebar.board_${r.item.board}_short`)}</span>
-                          </span>
+                          <span className="shrink-0 text-[11px] text-ink-4">{t(`sidebar.board_${r.item.board}_short`)}</span>
                         )}
                         {r.kind === 'menu' && isLocked(r.item) && lockIcon}
                         {cursor === i && <CornerDownLeft className="size-3 shrink-0 text-ink-4" aria-hidden="true" />}
@@ -368,17 +352,14 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             })}
           </div>
         ) : (
-          <div className={cx(rail ? 'space-y-2' : 'space-y-2.5')}>
-            <ul className="space-y-px">{pinned.map((item) => renderItem(item, 'before:-left-2'))}</ul>
+          <div className={cx(rail ? 'space-y-2' : 'space-y-4')}>
+            {pinned.length > 0 && <ul className="space-y-px">{pinned.map(renderItem)}</ul>}
             {boards.map((board) => {
-              const accent = ACCENT[board.accent];
-              const BoardIcon = board.icon;
               const boardName = t(`sidebar.board_${board.id}`);
               if (rail)
                 return (
                   <div key={board.id} role="group" aria-label={boardName} className="space-y-px border-t border-line pt-2">
-                    <span className={cx('mx-auto mb-1.5 block h-0.5 w-5 rounded-full', accent.bar)} title={boardName} aria-hidden="true" />
-                    <ul className="space-y-px">{board.items.map((item) => renderItem(item, 'before:-left-2'))}</ul>
+                    <ul className="space-y-px">{board.items.map(renderItem)}</ul>
                   </div>
                 );
               const collapsedBoard = collapsedBoards.includes(board.id);
@@ -386,31 +367,21 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
               const visible = collapsedBoard ? (activeItem ? [activeItem] : []) : board.items;
               const alertCount = board.items.some((it) => it.badge === 'alerts') ? openAlerts : 0;
               return (
-                <section key={board.id} aria-labelledby={`board-${board.id}`} className="relative rounded-lg bg-forge/70 ring-1 ring-line shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]">
-                  <span className={cx('absolute inset-y-2 left-0 w-[3px] rounded-r-full', accent.bar)} aria-hidden="true" />
+                <section key={board.id} aria-labelledby={`board-${board.id}`}>
                   <button
                     onClick={() => toggleBoard(board.id)}
                     aria-expanded={!collapsedBoard}
                     aria-controls={`board-items-${board.id}`}
-                    title={t(collapsedBoard ? 'sidebar.board_expand' : 'sidebar.board_collapse', { board: boardName })}
-                    className={cx(
-                      'flex w-full cursor-pointer items-center gap-2 rounded-t-lg bg-linear-to-r to-transparent py-1.5 pr-2 pl-3 text-left transition-colors duration-180 hover:bg-panel-2',
-                      accent.tint,
-                      collapsedBoard && !visible.length ? 'rounded-b-lg' : 'border-b border-line-soft',
-                    )}
+                    title={`${t(collapsedBoard ? 'sidebar.board_expand' : 'sidebar.board_collapse', { board: boardName })} · ${t(`sidebar.board_${board.id}_team`)}`}
+                    className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[11.5px] font-medium text-ink-3 transition-colors duration-180 hover:text-ink"
                   >
-                    <BoardIcon className={cx('size-4 shrink-0', accent.icon)} aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span id={`board-${board.id}`} className="block truncate text-[12px] leading-tight font-semibold text-ink">{boardName}</span>
-                      <span className="block truncate font-mono text-[9.5px] leading-tight tracking-[0.06em] text-ink-4 uppercase">{t(`sidebar.board_${board.id}_team`)}</span>
-                    </span>
+                    <span id={`board-${board.id}`} className="min-w-0 flex-1 truncate">{t(`sidebar.board_${board.id}_short`)}</span>
                     {collapsedBoard && alertCount > 0 && <span className="size-1.5 shrink-0 rounded-full bg-ink" aria-hidden="true" />}
-                    <span className="font-mono text-[10px] text-ink-4 tabular-nums">{board.items.length}</span>
                     <ChevronDown className={cx('size-3.5 shrink-0 text-ink-4 transition-transform duration-180', collapsedBoard && '-rotate-90')} aria-hidden="true" />
                   </button>
                   {visible.length > 0 && (
-                    <ul id={`board-items-${board.id}`} className="space-y-px p-1">
-                      {visible.map((item) => renderItem(item, 'before:-left-1'))}
+                    <ul id={`board-items-${board.id}`} className="space-y-px">
+                      {visible.map(renderItem)}
                     </ul>
                   )}
                 </section>
@@ -420,21 +391,15 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         )}
       </nav>
 
-      {/* ---- Status Storage & Sync (Supabase / fallback lokal) → Sistem › Pengaturan */}
-      {!access.isDesigner && (
-        <div className={cx('border-t border-line px-2 pt-2', rail && 'flex justify-center')}>
-          <StorageStatusBadge
-            compact={rail}
-            onClick={() => {
-              navigate('system', null, 'settings');
-              onClose?.();
-            }}
-          />
+      {/* ---- Status sinkron: tampil di sini hanya bila tidak Live; selalu ada di menu titik tiga. */}
+      {!access.isDesigner && syncState !== 'LIVE' && (
+        <div className={cx('px-3 py-1.5', rail && 'flex justify-center px-1!')}>
+          <StorageStatusBadge compact={rail} onClick={openSync} />
         </div>
       )}
 
       {/* ---- Profil & aksi bawah */}
-      <div className={cx('relative p-2', rail ? 'flex flex-col items-center gap-1' : 'flex flex-wrap items-center gap-1')} ref={menuRef}>
+      <div className={cx('relative p-2', rail ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1', 'border-t border-line')} ref={menuRef}>
         {rail && session && (
           <span title={`${session.email} · ${t(`auth.role_${session.role}`)}`}>
             <RoleBadge role={session.role} compact />
@@ -444,22 +409,18 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1" title={session ? `${session.email} · ${t(`auth.role_${session.role}`)}` : undefined}>
             <span className="relative grid size-7 shrink-0 place-items-center rounded-md bg-steel font-mono text-[10px] font-semibold text-ink ring-1 ring-line-strong">
               {initials}
-              <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-lime-400 ring-2 ring-forge" aria-hidden="true" />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-xs font-medium text-ink">{session?.email ?? 'Inviline Foundry'}</span>
               {session ? (
-                <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                  <RoleBadge role={session.role} />
-                  <span className="truncate font-mono text-[10px] text-ink-4">{t(`auth.role_short_${session.role}`)}</span>
-                </span>
+                <span className="block truncate text-[11px] text-ink-4">{t(`auth.badge_role_${session.role}`)}</span>
               ) : (
                 <span className="block truncate font-mono text-[10px] text-ink-4">{t('sidebar.profile_sub', { count: fonts.length })}</span>
               )}
             </span>
           </div>
         )}
-        {!access.isDesigner && (<>
+        {!access.isDesigner && (
         <button
           onClick={() => {
             navigate('notes');
@@ -474,6 +435,7 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
             <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-ink px-1 text-center font-mono text-[9px] leading-4 font-semibold text-forge tabular-nums">{openAlerts}</span>
           )}
         </button>
+        )}
         <button
           onClick={() => setMenuOpen((o) => !o)}
           aria-haspopup="menu"
@@ -484,72 +446,59 @@ export default function Sidebar({ route, navigate, rail, onToggleRail, drawer, o
         >
           <MoreHorizontal className="size-4" />
         </button>
-        </>)}
-        {menuOpen && !access.isDesigner && (
-          <div role="menu" className={cx('metal-panel absolute bottom-full z-50 mb-1 w-56 rounded-lg bg-panel p-1 ring-1 ring-line-strong', rail ? 'left-2' : 'right-2')}>
-            <p className="px-2 pt-1.5 pb-1 font-mono text-[10px] tracking-[0.16em] text-ink-4 uppercase">{t('backup.section')}</p>
-            {access.can('data_backup') ? (
+        {menuOpen && (
+          <div role="menu" className={cx('metal-panel absolute bottom-full z-50 mb-1 w-60 rounded-lg bg-panel p-1 ring-1 ring-line-strong', rail ? 'left-2' : 'right-2')}>
+            {!access.isDesigner && syncState === 'LIVE' && (
+              <div className="px-1 pt-1 pb-1.5">
+                <StorageStatusBadge onClick={menuAction(openSync)} />
+              </div>
+            )}
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={eco}
+              title={t('holo.switch')}
+              onClick={() => setEco(!eco)}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-ink-2 transition-colors duration-180 hover:bg-steel hover:text-ink"
+            >
+              <Leaf className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="flex-1">{t('holo.title')}</span>
+              <span className={eco ? 'font-medium text-ink' : 'text-ink-3'}>{eco ? t('holo.on') : t('holo.off')}</span>
+            </button>
+            {access.can('data_backup') && (
               <>
+                <div className="my-1 border-t border-line-soft" />
                 <MenuItem icon={Download} onClick={menuAction(backup.exportJson)}>{t('backup.export')}</MenuItem>
                 <MenuItem icon={Upload} onClick={menuAction(backup.pickImport)}>{t('backup.import')}</MenuItem>
                 <MenuItem icon={DatabaseBackup} onClick={menuAction(() => go(NAV_ITEMS.find((i) => i.id === 'backup')))}>{t('sidebar.item_backup')}</MenuItem>
               </>
-            ) : (
-              <p className="flex gap-2 px-2 py-1.5 text-[11.5px] leading-snug text-ink-3">
-                <LockKeyhole className="mt-0.5 size-3.5 shrink-0 text-amber-300/80" aria-hidden="true" />
-                {t('access.menu_locked')}
-              </p>
             )}
-            {access.can('data_reset') && (
-              <>
-                <div className="my-1 border-t border-line-soft" />
-                <MenuItem icon={RotateCcw} danger onClick={menuAction(backup.reset)}>{t('backup.reset')}</MenuItem>
-              </>
-            )}
+            {access.can('data_reset') && <MenuItem icon={RotateCcw} danger onClick={menuAction(backup.reset)}>{t('backup.reset')}</MenuItem>}
+            <div className="my-1 border-t border-line-soft" />
+            <MenuItem
+              icon={LogOut}
+              danger
+              title={t('auth.logout_hint')}
+              onClick={menuAction(() => {
+                onClose?.();
+                logout();
+              })}
+            >
+              {t('auth.logout_switch')}
+            </MenuItem>
           </div>
         )}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={eco}
-          aria-label={t('holo.switch')}
-          title={t('holo.switch')}
-          onClick={() => setEco(!eco)}
-          className={cx(
-            'flex cursor-pointer items-center gap-1.5 rounded-md ring-1 transition-colors duration-180',
-            eco ? 'bg-ink text-forge ring-ink' : 'text-ink-3 ring-line hover:bg-panel-2 hover:text-ink',
-            rail ? 'p-1.5' : 'h-7 basis-full justify-center px-2 text-[11.5px] font-medium',
-          )}
-        >
-          <Leaf className="size-3.5" aria-hidden="true" />
-          {!rail && <span>{t('holo.title')}: {eco ? t('holo.on') : t('holo.off')}</span>}
-        </button>
-        <button
-          onClick={() => {
-            setMenuOpen(false);
-            onClose?.();
-            logout();
-          }}
-          title={t('auth.logout_hint')}
-          aria-label={t('auth.logout_switch')}
-          className={cx(
-            'flex cursor-pointer items-center gap-1.5 rounded-md text-ink-3 ring-1 ring-line transition-colors duration-180 hover:bg-rose-500/10 hover:text-rose-300 hover:ring-rose-500/30',
-            rail ? 'p-1.5' : 'h-7 basis-full justify-center px-2 text-[11.5px] font-medium',
-          )}
-        >
-          <LogOut className="size-3.5" aria-hidden="true" />
-          {!rail && <span>{t('auth.logout_switch')}</span>}
-        </button>
         <input {...backup.inputProps} />
       </div>
     </div>
   );
 }
 
-function MenuItem({ icon: Icon, children, danger, onClick }) {
+function MenuItem({ icon: Icon, children, danger, onClick, title }) {
   return (
     <button
       role="menuitem"
+      title={title}
       onClick={onClick}
       className={cx(
         'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors duration-180',
